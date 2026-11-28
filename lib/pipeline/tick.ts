@@ -117,12 +117,19 @@ async function googleJobsStep({ sb, rows, deadline, environment }: Ctx): Promise
 async function enrichStep({ sb, rows, deadline }: Ctx): Promise<StepResult> {
   const remaining = CAPS.enrich - tonight(rows, "enrich")
   const s = await runEnrichment(sb, { limit: remaining, concurrency: 10, deadline, triggeredBy: TRIGGERED_BY })
-  const due = (await countWorklist(sb)).due
-  const detail = { runId: s.runId, attempted: s.attempted, enriched: s.succeeded, failed: s.failed, skippedShort: s.skippedShort, deferred: s.deferred, dueAfter: due, capRemaining: remaining - s.attempted }
+  // The counts are a summary, read after the work is done: one failing must not
+  // fail the step and lose its units and cost (2026-11-28). dueAfter is null when
+  // its count failed, so whether the cap left work is then unknown.
+  const counts = await countWorklist(sb)
+  const due = counts.due
+  const detail = {
+    runId: s.runId, attempted: s.attempted, enriched: s.succeeded, failed: s.failed, skippedShort: s.skippedShort, deferred: s.deferred, dueAfter: due, capRemaining: remaining - s.attempted,
+    ...(counts.errors.length ? { countErrors: counts.errors, warning: `summary count(s) failed: ${counts.errors.map((e) => `${e.count} (HTTP ${e.status})`).join(", ")}` } : {}),
+  }
   const base = { units: s.attempted, costUsd: s.costUsd }
   if (s.attempted > 0 && s.failed === s.attempted) return { ...base, status: "error", detail, error: `every posting failed (${s.failed}); first: ${s.rows.find((r) => r.error)?.error?.slice(0, 300)}` }
   if (s.deferred > 0) return { ...base, status: "capped", detail: { ...detail, capReason: "deadline" } }
-  if (due > 0 && s.attempted >= remaining) return { ...base, status: "capped", detail: { ...detail, capReason: "cap" } }
+  if (due !== null && due > 0 && s.attempted >= remaining) return { ...base, status: "capped", detail: { ...detail, capReason: "cap" } }
   return { ...base, status: "ok", detail }
 }
 
@@ -248,6 +255,21 @@ export function capEmail(step: TickStep, night: string, detail: Record<string, a
   }
 }
 
+/**
+ * The email for enrich summary counts that failed (detail.countErrors). The step
+ * itself finished; only the counts are missing. Pure, so the wording is testable.
+ */
+export function countWarningEmail(night: string, detail: Record<string, any>, environment: string): { subject: string; text: string } {
+  const errors: { count: string; status: number; message: string }[] = detail.countErrors ?? []
+  return {
+    subject: `Job sourcing pipeline: enrich summary count failed (${night})`,
+    text: `The enrich step finished and recorded its work and cost, but ${errors.length} of its summary count(s) failed and are null in the step detail:\n\n` +
+      errors.map((e) => `  ${e.count}: HTTP ${e.status}${e.message ? ` (${e.message})` : ""}`).join("\n") +
+      (errors.some((e) => e.count === "due") ? `\n\nThe due count is missing, so whether tonight's enrich cap left work undone is unknown; no cap email was sent for it.` : "") +
+      `\n\nDetail: ${JSON.stringify(detail, null, 1)}\nEnvironment: ${environment}`,
+  }
+}
+
 export async function runTick(sb: SupabaseClient, opts: { environment: string; send: Send; now?: Date }): Promise<TickResult> {
   const started = Date.now()
   const night = nightOf(opts.now)
@@ -275,6 +297,10 @@ export async function runTick(sb: SupabaseClient, opts: { environment: string; s
       await opts.send(e.subject, e.text)
     } else if (result.status === "capped" && result.detail?.capReason === "cap") {
       const e = capEmail(step, night, result.detail, opts.environment)
+      await opts.send(e.subject, e.text)
+    }
+    if (result.detail?.countErrors?.length) {
+      const e = countWarningEmail(night, result.detail, opts.environment)
       await opts.send(e.subject, e.text)
     }
     return { step, continuation, ...(retry ? { retry } : {}), result }

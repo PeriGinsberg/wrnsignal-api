@@ -4,7 +4,7 @@
 // under 20261029_postings_enrichment_v2.sql. Offline. Cases are the shapes seen
 // in the 2026-10-25 Haiku runs on prod postings.
 
-import { EnrichViolation, demoteRejected, postingText, toPatch } from "./enrichPostings"
+import { EnrichViolation, countWorklist, demoteRejected, postingText, toPatch } from "./enrichPostings"
 import type { EnrichFields } from "./enrich"
 
 let failures = 0
@@ -157,5 +157,29 @@ ok("majors with no quote: stored not stated and recorded", majNoQuote.patch.requ
 const majNoBasis = toPatch({ ...none, required_majors: ["Accounting"], majors_basis: "not_stated", majors_evidence: "Accounting degree" }, "t")
 ok("majors with no basis: stored not stated", majNoBasis.patch.required_majors === null && majNoBasis.patch.majors_basis === null)
 
-console.log(failures ? `\n${failures} failure(s)` : "\nall passed")
-if (failures) process.exit(1)
+// ── countWorklist (2026-11-28): a failed count is null and recorded, never thrown or 0.
+// The "due" view's unfiltered count fails as a HEAD does: empty message, status only.
+;(async () => {
+  const fakeSb = {
+    from: (table: string) => {
+      const filters: string[] = []
+      const q: any = {
+        select: () => q,
+        eq: (c: string) => { filters.push(c); return q },
+        not: (c: string) => { filters.push(c); return q },
+        is: (c: string) => { filters.push(c); return q },
+        then: (res: (v: unknown) => unknown) => res(table === "postings_enrichment_due" && !filters.length
+          ? { count: null, error: { message: "" }, status: 500 }
+          : { count: 7, error: null, status: 200 }),
+      }
+      return q
+    },
+  }
+  const c = await countWorklist(fakeSb as any)
+  ok("failed count is null, not 0", c.due === null)
+  ok("other counts still read", c.dueNew === 7 && c.total === 7)
+  ok("failure names the count and its HTTP status", c.errors.length === 1 && c.errors[0].count === "due" && c.errors[0].status === 500)
+
+  console.log(failures ? `\n${failures} failure(s)` : "\nall passed")
+  if (failures) process.exit(1)
+})()

@@ -332,38 +332,49 @@ export type EnrichSummary = {
   rows: EnrichRow[]
 }
 
+/** null: that count's query failed (see errors), not zero. */
 export type WorklistCounts = {
   /** Due now: never attempted, or description changed since the last attempt. */
-  due: number
-  dueNew: number
-  dueChanged: number
-  enriched: number
+  due: number | null
+  dueNew: number | null
+  dueChanged: number | null
+  enriched: number | null
   /** Last attempt failed on the description still stored. Not due until it changes. */
-  failed: number
+  failed: number | null
   /** Read, too short to extract from. Not due until it changes. */
-  skippedShort: number
+  skippedShort: number | null
   /** Nothing stored to read (description_md5 NULL). */
-  noDescription: number
-  total: number
+  noDescription: number | null
+  total: number | null
+  errors: CountError[]
 }
 
+/**
+ * A count that failed. These are HEAD requests: the response has no body, so
+ * supabase-js reports message "" and the HTTP status is the only clue
+ * (0: the request never got a response).
+ */
+export type CountError = { count: Exclude<keyof WorklistCounts, "errors">; status: number; message: string }
+
 export async function countWorklist(sb: SupabaseClient): Promise<WorklistCounts> {
-  const head = async (q: any) => {
-    const { count, error } = await q
-    if (error) throw new Error("count query failed: " + error.message)
+  const errors: CountError[] = []
+  const head = async (name: CountError["count"], q: any): Promise<number | null> => {
+    const { count, error, status } = await q
+    if (error) { errors.push({ count: name, status, message: String(error.message ?? "").slice(0, 300) }); return null }
     return count ?? 0
   }
   const p = () => sb.from("postings").select("id", { count: "exact", head: true })
   const due = () => sb.from("postings_enrichment_due").select("id", { count: "exact", head: true })
   return {
-    due: await head(due()),
-    dueNew: await head(due().eq("reason", "new")),
-    dueChanged: await head(due().eq("reason", "changed")),
-    enriched: await head(p().not("enriched_at", "is", null)),
-    failed: await head(p().not("enrichment_failed_at", "is", null)),
-    skippedShort: await head(p().is("enriched_at", null).is("enrichment_failed_at", null).not("enrichment_description_md5", "is", null)),
-    noDescription: await head(p().is("description_md5", null)),
-    total: await head(p()),
+    due: await head("due", due()),
+    dueNew: await head("dueNew", due().eq("reason", "new")),
+    dueChanged: await head("dueChanged", due().eq("reason", "changed")),
+    enriched: await head("enriched", p().not("enriched_at", "is", null)),
+    failed: await head("failed", p().not("enrichment_failed_at", "is", null)),
+    skippedShort: await head("skippedShort", p().is("enriched_at", null).is("enrichment_failed_at", null).not("enrichment_description_md5", "is", null)),
+    noDescription: await head("noDescription", p().is("description_md5", null)),
+    total: await head("total", p()),
+    errors,
   }
 }
 

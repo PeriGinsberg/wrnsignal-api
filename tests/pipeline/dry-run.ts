@@ -70,7 +70,7 @@ const usd = (n: number) => `$${n.toFixed(2)}`
   const enrichRuns = await sb.from("enrichment_runs").select("attempted, cost_usd").gt("attempted", 0).order("started_at", { ascending: false }).limit(20)
   const perPosting = (enrichRuns.data ?? []).reduce((n, r: any) => n + Number(r.cost_usd), 0) / Math.max(1, (enrichRuns.data ?? []).reduce((n, r: any) => n + r.attempted, 0))
   console.log(`\n2. Enrich: ${wl.due} due now (${wl.dueNew} new, ${wl.dueChanged} changed), plus whatever tonight's Google Jobs adds; cap ${CAPS.enrich}`)
-  console.log(`   at ${usd(perPosting)}... per posting (last 20 runs: $${perPosting.toFixed(5)}): ${usd(Math.min(wl.due, CAPS.enrich) * perPosting)} for what is due now`)
+  console.log(`   at ${usd(perPosting)}... per posting (last 20 runs: $${perPosting.toFixed(5)}): ${wl.due === null ? "unknown (due count failed)" : usd(Math.min(wl.due, CAPS.enrich) * perPosting)} for what is due now`)
 
   // 3. Match
   const { data: crit } = await sb.from("client_match_criteria").select("client_profile_id").eq("active", true).order("client_profile_id")

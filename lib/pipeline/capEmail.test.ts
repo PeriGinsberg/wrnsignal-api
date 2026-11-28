@@ -4,7 +4,7 @@
 // alert ("Nightly ingest sweep tripped"), which read as a sweep outside the
 // pipeline; it is now a pipeline email that says it is the pipeline.
 
-import { CAPS, capEmail } from "./tick"
+import { CAPS, capEmail, countWarningEmail } from "./tick"
 
 let failures = 0
 function ok(label: string, cond: boolean) {
@@ -28,6 +28,14 @@ ok("google_jobs: every pair started, the last one's pages wait", last.text.inclu
 
 const e = capEmail("enrich", "2026-11-02", { capReason: "cap" }, "production")
 ok("other steps keep the generic cap email", e.subject === "Job sourcing pipeline: enrich hit its nightly cap (2026-11-02)" && e.text.includes("Caps: "))
+
+// Enrich summary counts that failed (2026-11-28): a warning email naming each count and its HTTP status.
+const w = countWarningEmail("2026-11-28", { attempted: 40, countErrors: [{ count: "due", status: 500, message: "" }, { count: "total", status: 0, message: "FetchError: fetch failed" }] }, "production")
+ok("count warning: subject names the step and the night", w.subject === "Job sourcing pipeline: enrich summary count failed (2026-11-28)")
+ok("count warning: each count with its HTTP status", w.text.includes("  due: HTTP 500\n") && w.text.includes("  total: HTTP 0 (FetchError: fetch failed)"))
+ok("count warning: a missing due count says the cap outcome is unknown", w.text.includes("no cap email was sent"))
+const w2 = countWarningEmail("2026-11-28", { countErrors: [{ count: "enriched", status: 503, message: "" }] }, "production")
+ok("count warning: no cap sentence when due was read", !w2.text.includes("no cap email"))
 
 console.log(failures ? `\n${failures} failure(s)` : "\nall passed")
 if (failures) process.exit(1)
