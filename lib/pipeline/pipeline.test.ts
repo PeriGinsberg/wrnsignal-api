@@ -4,7 +4,7 @@
 // the watchdog reports, and the cost pace arithmetic and its once-per-period rule.
 
 import { pickPairs, projectLongestWaits, type ClientRoles, type LastSearch, type PairRow } from "./pairs"
-import { byClient, queueSettings } from "./queueRelease"
+import { byClient, queueReleaseStep, queueSettings } from "./queueRelease"
 import { closeStale, nextStep, MAX_CONTINUATIONS, MAX_RETRIES, STALE_RUNNING_MS, TICK_STEPS, type RunRow } from "./runs"
 import { failureEmail } from "./tick"
 import { watchdogFindings } from "./watchdog"
@@ -221,10 +221,12 @@ ok("weekly email: a client no longer active is left out of the queue section", !
 ok("weekly email: no queue section when none is given", !text.includes("Job Queue by client"))
 
 // ---- queue release
-ok("queue settings: defaults 60 / 8 / 7 / 50", JSON.stringify(queueSettings({})) === JSON.stringify({ floor: 60, limit: 8, expireNights: 7, deadlineMin: 50 }))
-ok("queue settings: from the environment; junk falls back", JSON.stringify(queueSettings({ PIPELINE_QUEUE_FLOOR: "55", PIPELINE_QUEUE_LIMIT: "10", PIPELINE_QUEUE_EXPIRE_NIGHTS: "x", PIPELINE_QUEUE_DEADLINE_MIN: "0" })) === JSON.stringify({ floor: 55, limit: 10, expireNights: 7, deadlineMin: 50 }))
-const bc = byClient({ released: { a: { released: 8, deadline: 2 } }, expired: { a: 3, b: 1 }, below_floor: { c: 40 } })
+ok("queue settings: defaults 60 / 8 / 7 / 50 / 14 days", JSON.stringify(queueSettings({})) === JSON.stringify({ floor: 60, limit: 8, expireNights: 7, deadlineMin: 50, maxPostedDays: 14 }))
+ok("queue settings: from the environment; junk falls back", JSON.stringify(queueSettings({ PIPELINE_QUEUE_FLOOR: "55", PIPELINE_QUEUE_LIMIT: "10", PIPELINE_QUEUE_EXPIRE_NIGHTS: "x", PIPELINE_QUEUE_DEADLINE_MIN: "0", PIPELINE_QUEUE_MAX_POSTED_DAYS: "21" })) === JSON.stringify({ floor: 55, limit: 10, expireNights: 7, deadlineMin: 50, maxPostedDays: 21 }))
+const bc = byClient({ released: { a: { released: 8, deadline: 2 } }, expired: { a: 3, b: 1 }, below_floor: { c: 40 }, held_by_age: { a: 5, d: 2 } })
 ok("release result per client: every client that had anything, zeros filled", bc.a.released === 8 && bc.a.deadline === 2 && bc.a.expired === 3 && bc.b.released === 0 && bc.b.expired === 1 && bc.c.belowFloor === 40)
+ok("release result per client: held by the age limit", bc.a.heldByAge === 5 && bc.d.heldByAge === 2 && bc.b.heldByAge === 0)
+ok("release result before 20261207 (no held_by_age): zero", byClient({ released: { a: { released: 1, deadline: 0 } } }).a.heldByAge === 0)
 ok("weekly email: no coverage section when none is given", !text.includes("Search coverage"))
 
 // ---- once per period, against an in-memory stand-in for the two tables runPaceCheck touches
@@ -257,6 +259,18 @@ function fakeDb(runs: { enrichment_runs: any[]; match_runs: any[] }) {
   let threw = false
   try { await runPaceCheck(db2, { now: at, send: async () => { throw new Error("postmark down") } }) } catch { threw = true }
   ok("pace: a failed email removes its record, so the next check retries", threw && db2.alerts.length === 0)
+
+  // The release passes the posted-age limit; settings recorded before 20261207 leave it to the function's default.
+  const rpcArgs: any[] = []
+  const relSb: any = {
+    from: () => { const q: any = { select: () => q, eq: () => q, order: () => q, limit: async () => ({ data: [], error: null }) }; return q },
+    rpc: async (_n: string, a: any) => { rpcArgs.push(a); return { data: { released: { a: { released: 2, deadline: 1 } }, held_by_age: { a: 4, b: 3 } }, error: null } },
+  }
+  const rel = await queueReleaseStep(relSb, queueSettings({ PIPELINE_QUEUE_MAX_POSTED_DAYS: "10" }))
+  ok("release detail: heldByAge totalled and per client", rel.detail?.heldByAge === 7 && rel.detail?.clients.b.heldByAge === 3)
+  await queueReleaseStep(relSb, { floor: 60, limit: 8, expireNights: 7, deadlineMin: 50 } as any)
+  ok("release: passes p_max_posted_days from the setting", rpcArgs[0].p_max_posted_days === 10)
+  ok("release: settings recorded before it omit it (function default 14)", !("p_max_posted_days" in rpcArgs[1]))
 
   console.log(failures ? `\n${failures} failure(s)` : "\nall passed")
   if (failures) process.exit(1)
