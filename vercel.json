@@ -22,6 +22,10 @@
       "schedule": "0,15,30,45 4 * * *"
     },
     {
+      "path": "/api/internal/ingest/sr-details",
+      "schedule": "50 4 * * *"
+    },
+    {
       "path": "/api/internal/automation/run",
       "schedule": "*/30 * * * *"
     },

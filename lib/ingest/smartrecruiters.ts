@@ -23,6 +23,7 @@
 
 import type { ControlResult, FetchResult, FetchedPosting, IngestPair, SourceAdapter } from "./types"
 import { httpJson } from "./http"
+import { htmlToText } from "./searchapi"
 
 const API = "https://api.smartrecruiters.com/v1/companies"
 
@@ -71,6 +72,32 @@ function mapPosting(j: any, org: string): FetchedPosting {
     posted_at: j.releasedDate ?? null,
     raw: j,
   }
+}
+
+/** The posting detail (GET .../companies/<org>/postings/<id>): one posting, with its job ad. */
+export const detailUrl = (org: string, id: string) => `${API}/${encodeURIComponent(org)}/postings/${encodeURIComponent(id)}`
+
+/** The ad's sections, role first, the company blurb last. Checked on AECOM2, 2026-11-29. */
+const SECTIONS = ["jobDescription", "qualifications", "additionalInformation", "companyDescription"] as const
+
+/**
+ * The detail's job ad as plain text: each non-empty section under its title.
+ * "" when the ad has no text. The list endpoint has no job ad at all, which is
+ * why SmartRecruiters postings went unscored (lib/ingest/srDetails.ts).
+ */
+export function detailText(detail: any): string {
+  const sections = detail?.jobAd?.sections ?? {}
+  return SECTIONS.map((k) => {
+    const s = sections[k]
+    const text = htmlToText(String(s?.text ?? ""))
+    if (!text) return ""
+    const title = String(s?.title ?? "").trim()
+    return title ? `${title}\n${text}` : text
+  }).filter(Boolean).join("\n\n")
+}
+
+export async function fetchDetail(org: string, id: string): Promise<{ json: any; attempts: number }> {
+  return get(detailUrl(org, id))
 }
 
 export const smartRecruitersAdapter: SourceAdapter = {
