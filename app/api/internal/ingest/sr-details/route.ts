@@ -37,15 +37,22 @@ export async function GET(req: NextRequest) {
 
   try {
     const s = await fillSmartRecruitersDetails(sb, { limit, deadline: Date.now() + TICK_BUDGET_MS })
+    const summary = { ...s, errors: s.errors.length }
+    // One line per run, so `vercel logs` shows every run, not only failures.
+    console.log(`[sr-details] ${JSON.stringify(summary)}`)
     if (s.errors.length) {
-      await sendPipelineEmail(`Job sourcing: SmartRecruiters details failed for ${s.errors.length} posting(s)`,
-        `${s.errors.length} of ${s.picked} SmartRecruiters detail fetches failed; they are retried next run.\n\n` +
+      const batches = s.errors.filter((e) => e.id.startsWith("batch:")).length
+      await sendPipelineEmail(`Job sourcing: SmartRecruiters details had ${s.errors.length} error(s)`,
+        `${s.errors.length} error(s) in this run: ${batches} batch(es) skipped after a selection query failed, ` +
+        `${s.errors.length - batches} posting fetch(es) failed. Nothing failed is stamped, so the next run retries it.` +
+        `${s.more ? " Postings are still left: run it again." : ""}\n\n` +
         s.errors.slice(0, 10).map((e) => `${e.id}: ${e.error}`).join("\n") +
-        `\n\nSummary: ${JSON.stringify({ ...s, errors: s.errors.length })}\nEnvironment: ${environment}`).catch(() => {})
+        `\n\nSummary: ${JSON.stringify(summary)}\nEnvironment: ${environment}`).catch(() => {})
     }
-    return Response.json({ ok: true, environment, ...s, errors: s.errors.length, firstErrors: s.errors.slice(0, 5) })
+    return Response.json({ ok: true, environment, ...summary, firstErrors: s.errors.slice(0, 5) })
   } catch (err: any) {
     const message = String(err?.message || err).slice(0, 500)
+    console.error(`[sr-details] run failed: ${message}`)
     await sendPipelineEmail("Job sourcing: SmartRecruiters details run failed", `${message}\nEnvironment: ${environment}`).catch(() => {})
     return Response.json({ ok: false, environment, error: message }, { status: 500 })
   }
