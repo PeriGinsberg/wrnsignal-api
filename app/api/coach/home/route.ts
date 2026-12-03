@@ -30,7 +30,7 @@ import {
   type HeuristicClient,
   type EngagementSignal,
 } from "../../_lib/coachEngagementHeuristics"
-import { resolveDelegation } from "@/lib/collab/delegation"
+import { practiceCoachIds, resolveDelegation } from "@/lib/collab/delegation"
 import { getAuthedUser, getProfileRowOrNull } from "@/lib/collab/identity"
 import { errorStatus } from "@/app/api/_lib/routeError"
 import { nightlySearchClientIds } from "@/lib/match/nightlySearch"
@@ -268,7 +268,10 @@ export async function GET(req: NextRequest) {
     const coachProfileId = coach.id as string
     // Which coaches this caller may act as: themselves, plus any principal
     // whose practice they are a delegate in. One lookup per request.
-    const { actingIds } = await resolveDelegation(supabase, coachProfileId)
+    const delegation = await resolveDelegation(supabase, coachProfileId)
+    const { actingIds } = delegation
+    // Recommendations by anyone in the practice count as coach-sourced.
+    const practiceIds = await practiceCoachIds(supabase, delegation)
 
     // Phase timings, emitted as one line per request at the end.
     //
@@ -370,7 +373,7 @@ export async function GET(req: NextRequest) {
             supabase
               .from("coach_job_recommendations")
               .select("id, client_profile_id")
-              .in("coach_profile_id", actingIds)
+              .in("coach_profile_id", practiceIds)
               .in("client_profile_id", chunk)
               .eq("client_status", "new")
               .order("id", { ascending: true })
@@ -414,7 +417,7 @@ export async function GET(req: NextRequest) {
               supabase
                 .from("coach_job_recommendations")
                 .select("id, client_profile_id, client_responded_at")
-                .in("coach_profile_id", actingIds)
+                .in("coach_profile_id", practiceIds)
                 .in("client_profile_id", chunk)
                 .gt("client_responded_at", earliestBaseline)
                 .order("id", { ascending: true })

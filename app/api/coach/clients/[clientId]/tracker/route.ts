@@ -2,7 +2,7 @@
 import { type NextRequest } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { corsOptionsResponse, withCorsJson } from "../../../../_lib/cors"
-import { resolveDelegation } from "@/lib/collab/delegation"
+import { practiceCoachIds, resolveDelegation } from "@/lib/collab/delegation"
 import { getAuthedUser, getProfileId } from "@/lib/collab/identity"
 import { errorStatus } from "@/app/api/_lib/routeError"
 
@@ -150,7 +150,8 @@ export async function GET(
     const { data: recommendations } = await supabase
       .from("coach_job_recommendations")
       .select("*")
-      .in("coach_profile_id", (await resolveDelegation(supabase, profileId)).actingIds)
+      // Anyone in the practice: a principal sees her delegate's sourced jobs as coach-sourced.
+      .in("coach_profile_id", await practiceCoachIds(supabase, await resolveDelegation(supabase, profileId)))
       .eq("client_profile_id", clientProfileId)
       .order("created_at", { ascending: false })
 

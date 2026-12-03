@@ -2,7 +2,7 @@
 import { type NextRequest } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { corsOptionsResponse, withCorsJson } from "../../_lib/cors"
-import { resolveDelegation } from "@/lib/collab/delegation"
+import { practiceCoachIds, resolveDelegation } from "@/lib/collab/delegation"
 import { getAuthedUser, getProfileId } from "@/lib/collab/identity"
 import { errorStatus } from "@/app/api/_lib/routeError"
 
@@ -82,7 +82,10 @@ export async function GET(req: NextRequest) {
     const supabase = getSupabaseAdmin()
     // Which coaches this caller may act as: themselves, plus any principal
     // whose practice they are a delegate in. One lookup per request.
-    const { actingIds } = await resolveDelegation(supabase, profileId)
+    const delegation = await resolveDelegation(supabase, profileId)
+    const { actingIds } = delegation
+    // Recommendations by anyone in the practice count as coach-sourced.
+    const practiceIds = await practiceCoachIds(supabase, delegation)
 
     const isCoach = await verifyCoach(profileId, supabase)
     if (!isCoach) {
@@ -144,7 +147,7 @@ export async function GET(req: NextRequest) {
               .from("coach_job_recommendations")
               .select("id, client_profile_id, created_at")
               .in("client_profile_id", chunk)
-              .in("coach_profile_id", actingIds)
+              .in("coach_profile_id", practiceIds)
               .eq("client_status", "new")
               .order("id", { ascending: true })
           )

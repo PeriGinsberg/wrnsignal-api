@@ -69,6 +69,24 @@ export function owningCoachId(d: Delegation, explicit?: string | null): string {
 }
 
 /**
+ * Every coach in the caller's practice: the acting ids plus each of their active
+ * delegates. For READING coach-sourced work ("jobs our practice sourced"), where
+ * a principal must see her delegate's recommendations as coach-sourced just as
+ * the delegate sees hers. Acting ids only run delegate to principal, so a
+ * principal's view used to drop every job her delegate sourced. Attribution is
+ * unchanged: rows still carry whoever created them.
+ */
+export async function practiceCoachIds(supabase: SupabaseClient, d: Delegation): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("coach_delegates")
+    .select("delegate_coach_profile_id")
+    .in("principal_coach_profile_id", d.actingIds)
+    .eq("status", "active")
+  if (error) throw new Error(`Delegation lookup failed: ${error.message}`)
+  return Array.from(new Set([...d.actingIds, ...(data ?? []).map((r) => r.delegate_coach_profile_id as string).filter(Boolean)]))
+}
+
+/**
  * Every coach on a client's team: each coach with an active link to the client,
  * plus each of their active delegates. Used where the question is "did someone
  * on this client's team do it" rather than "did I": a principal and her

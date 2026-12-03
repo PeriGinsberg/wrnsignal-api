@@ -19,7 +19,7 @@ import { type NextRequest } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { corsOptionsResponse, withCorsJson } from "../../../../_lib/cors"
 import { describeClientStatus } from "@/lib/coachRecommendations"
-import { resolveDelegation } from "@/lib/collab/delegation"
+import { practiceCoachIds, resolveDelegation } from "@/lib/collab/delegation"
 import { getAuthedUser, getProfileId } from "@/lib/collab/identity"
 import { errorStatus } from "@/app/api/_lib/routeError"
 
@@ -103,7 +103,7 @@ export async function GET(
     const { data: recResponses } = await supabase
       .from("coach_job_recommendations")
       .select("id, company_name, job_title, client_status, client_responded_at")
-      .in("coach_profile_id", (await resolveDelegation(supabase, profileId)).actingIds)
+      .in("coach_profile_id", await practiceCoachIds(supabase, await resolveDelegation(supabase, profileId)))
       .eq("client_profile_id", clientProfileId)
       .gt("client_responded_at", baseline)
       .order("client_responded_at", { ascending: false })
