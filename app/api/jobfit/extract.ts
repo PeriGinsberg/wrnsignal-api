@@ -482,6 +482,10 @@ const CAPABILITY_RULES: CapabilityRule[] = [
     profilePhrases: [
       "guest experience",
       "guest services",
+      "served members",
+      "served customers",
+      "served guests",
+      "member services",
       "fan services",
       "fan engagement",
       "guest issues",
@@ -796,6 +800,13 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       "sales presentations",
       "closed new accounts",
       "closed new advertising accounts",
+      // Real estate brokerage pursuit work
+      "tenant representation",
+      "landlord representation",
+      "landlord pitch",
+      "pitched properties",
+      "pitch properties",
+      "requirement meetings",
     ],
     profileWeakPhrases: ["client communication", "client meetings", "scheduling client meetings"],
     // jobPhrases broadened to include pharmaceutical / medical / field
@@ -1119,6 +1130,8 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       "client-facing",
       "relationship building",
       "stakeholder management",
+      "client relationships",
+      "client requirements",
     ],
     profileWeakPhrases: [
       "client communication",
@@ -1732,7 +1745,7 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       "briefing documents",
       "bylined articles",
       "opinion pieces",
-      "documentation",
+      { phrase: "documentation", negativeContext: ["terminology", "understanding of", "familiarity with", "knowledge of"] },
       "memo",
       "presentation deck",
     ],
@@ -4173,7 +4186,7 @@ function inferJobSalesSubFamily(
 
   // Real estate sales
   const reSalesRe =
-    /\b(real estate (sales|agent|broker)|commercial real estate (sales|broker)|leasing (agent|sales)|residential real estate|cre sales)\b/i
+    /\b(real estate (sales|agent|broker)|commercial real estate (sales|broker)|leasing (agent|sales)|residential real estate|cre sales|(sales|leasing) (and\/or |and |or )?(sales |leasing )?in commercial real estate)\b/i
   if (reSalesRe.test(combined)) return "real_estate"
 
   // Industrial / B2B distribution
@@ -4594,7 +4607,14 @@ export function extractJobSignals(
   // firms") reads as a finance title. Fine as a family hint, not as grounds
   // to invent a core financial_analysis requirement below.
   const actualTitleIsFinance = FINANCE_TITLE_RX.test(userTitleNorm || norm(jobTitle || ""))
+  // Real estate brokerage titles ("New Grad Broker", "Leasing Associate") are sales roles.
+  // Title only: JD bodies mention "broker-dealer", "customs broker" etc. in other fields.
+  const brokerTitle = userTitleNorm || normalized.slice(0, 120)
+  const jobTitleIsBrokerage =
+    /\b(broker|brokerage associate|brokerage analyst|leasing (associate|agent|consultant|representative))\b/i.test(brokerTitle) &&
+    !/\b(broker[- ]dealer|customs broker|data broker|mortgage broker)\b/i.test(brokerTitle)
   const jobTitleIsSales =
+    jobTitleIsBrokerage ||
     /\b(sales intern|account executive|account manager|business development|territory manager|sales representative|sales associate|insurance agent|insurance sales|sales agent|sales consultant)\b/i.test(jobTitleSlice)
 
   // Marketing title detection — prevents BD-support language in marketing roles
@@ -5511,7 +5531,18 @@ export function extractJobSignals(
     "i"
   )
 
-  const domainMatch = domainRequirementPattern.exec(jobTextLower)
+  // Skip negated mentions: "No prior commercial real estate experience needed",
+  // "without real estate experience", "... experience is not required".
+  const domainMatchRe = new RegExp(domainRequirementPattern.source, "gi")
+  let domainMatch: RegExpExecArray | null = null
+  for (let m = domainMatchRe.exec(jobTextLower); m; m = domainMatchRe.exec(jobTextLower)) {
+    const before = jobTextLower.slice(Math.max(0, m.index - 30), m.index)
+    const after = jobTextLower.slice(m.index + m[0].length, m.index + m[0].length + 30)
+    const negated =
+      /\b(no|not|without|don't need|do not need)\b(?:\s+[\w-]+){0,2}\s*$/.test(before) ||
+      /^\s*(is |are )?(not (required|necessary|needed)|needed\?)/.test(after)
+    if (!negated) { domainMatch = m; break }
+  }
   const requiresDomainIndustryExperience = !!domainMatch
   const detectedDomain = domainMatch
     ? (domainMatch[1] || domainMatch[5] || "").trim() || "industry-specific"
