@@ -353,6 +353,10 @@ const CAPABILITY_RULES: CapabilityRule[] = [
     profilePhrases: [
       "guest experience",
       "guest services",
+      "served members",
+      "served customers",
+      "served guests",
+      "member services",
       "fan services",
       "fan engagement",
       "guest issues",
@@ -533,6 +537,13 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       "sales presentations",
       "closed new accounts",
       "closed new advertising accounts",
+      // Real estate brokerage pursuit work
+      "tenant representation",
+      "landlord representation",
+      "landlord pitch",
+      "pitched properties",
+      "pitch properties",
+      "requirement meetings",
     ],
     profileWeakPhrases: ["client communication", "client meetings", "scheduling client meetings"],
     // jobPhrases broadened to include pharmaceutical / medical / field
@@ -849,6 +860,8 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       "client-facing",
       "relationship building",
       "stakeholder management",
+      "client relationships",
+      "client requirements",
     ],
     profileWeakPhrases: [
       "client communication",
@@ -1305,7 +1318,7 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       "briefing documents",
       "bylined articles",
       "opinion pieces",
-      "documentation",
+      { phrase: "documentation", negativeContext: ["terminology", "understanding of", "familiarity with", "knowledge of"] },
       "memo",
       "presentation deck",
     ],
@@ -3400,7 +3413,7 @@ function inferJobSalesSubFamily(
 
   // Real estate sales
   const reSalesRe =
-    /\b(real estate (sales|agent|broker)|commercial real estate (sales|broker)|leasing (agent|sales)|residential real estate|cre sales)\b/i
+    /\b(real estate (sales|agent|broker)|commercial real estate (sales|broker)|leasing (agent|sales)|residential real estate|cre sales|(sales|leasing) (and\/or |and |or )?(sales |leasing )?in commercial real estate)\b/i
   if (reSalesRe.test(combined)) return "real_estate"
 
   // Industrial / B2B distribution
@@ -3766,7 +3779,14 @@ export function extractJobSignals(
     : normalized.slice(0, 1500)
   const jobTitleIsFinance =
     /\b(finance intern|financial analyst|fp&a|fpa intern|fpa analyst|fpa associate|treasury analyst|treasury associate|treasury|investment banking|accounting intern|financial intern|finance associate|finance coordinator|corporate finance|financial planning|financial reporting|project finance|investor relations|investment analyst|investment associate|capital markets|private equity analyst|private equity associate|private equity|venture capital analyst|vc analyst|asset management analyst|asset management|portfolio analyst|portfolio associate|wealth management|wealth advisor|financial advisor|financial professional|financial consultant|financial planner|client associate|client service associate|advisor development|wealth relationship|relationship manager|series 7|finra|securities|broker dealer|credit analyst|credit associate|risk analyst|risk associate|controller|assistant controller|budget analyst|financial coordinator)\b/i.test(jobTitleSlice)
+  // Real estate brokerage titles ("New Grad Broker", "Leasing Associate") are sales roles.
+  // Title only: JD bodies mention "broker-dealer", "customs broker" etc. in other fields.
+  const titleOnly = userTitleNorm || normalized.slice(0, 120)
+  const jobTitleIsBrokerage =
+    /\b(broker|brokerage associate|brokerage analyst|leasing (associate|agent|consultant|representative))\b/i.test(titleOnly) &&
+    !/\b(broker[- ]dealer|customs broker|data broker|insurance broker|mortgage broker)\b/i.test(titleOnly)
   const jobTitleIsSales =
+    jobTitleIsBrokerage ||
     /\b(sales intern|account executive|account manager|business development|territory manager|sales representative|sales associate)\b/i.test(jobTitleSlice)
 
   // Marketing title detection — prevents BD-support language in marketing roles
