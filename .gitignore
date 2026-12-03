@@ -85,3 +85,6 @@ logo/sample signature.png
 
 # SerpApi Phase 0 sourcing test credentials (tests/job-sourcing/serpapi-phase0.ts)
 .env.phase0
+
+# Intel backfill dry-run output: contains contact names, never commit
+tests/intel/out/
