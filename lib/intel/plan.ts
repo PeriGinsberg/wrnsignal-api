@@ -1,11 +1,12 @@
-// tests/intel/plan.ts
+// lib/intel/plan.ts
 //
-// The intel backfill plan: which shared companies and contacts to create from
+// The intel plan: which shared companies and contacts should exist for
 // signal_applications, network_companies and network_contacts, and which rows
-// link to them. Pure: it takes the loaded rows and returns the plan. Both
-// backfill.ts (report, then --apply) and backfill-check.ts (verify) build the
-// same plan from the same rules, so the check compares the database with
-// exactly what the backfill meant to write.
+// link to them. Pure: it takes the loaded rows and returns the plan. The
+// nightly sync (lib/intel/sync.ts), the backfill script (tests/intel/sync.ts)
+// and the check (tests/intel/backfill-check.ts) all build the same plan from
+// the same rules, so the check compares the database with exactly what the
+// sync meant to write.
 //
 // Rules, from docs/intel-database-decisions.md and the 2026-12-03 decisions:
 //   - test profiles are left out entirely (excluded-profiles.csv lists them)
@@ -20,22 +21,7 @@
 //   - an application whose board company resolves elsewhere follows the board
 //     company (board wins) and is listed for Review
 
-import { createClient, type SupabaseClient } from "@supabase/supabase-js"
-
-// ── connection ───────────────────────────────────────────────────────────────
-export const REFS = { dev: "zydrqckpwidipwbhrfgd", prod: "ejhnokcnahauvrcbcmic" } as const
-export type Target = keyof typeof REFS
-export const arg = (n: string) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : undefined)
-
-export function connect(): { db: SupabaseClient; target: Target; url: string } {
-  const target = arg("--target") as Target
-  const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
-  if (!target || !REFS[target]) throw new Error("Pass --target dev or --target prod")
-  if (!url || !key) throw new Error("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in the shell")
-  if (!url.includes(REFS[target])) throw new Error(`--target ${target} but SUPABASE_URL is ${url}. Aborting.`)
-  return { db: createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } }), target, url }
-}
+import type { SupabaseClient } from "@supabase/supabase-js"
 
 export async function all<T>(db: SupabaseClient, table: string, cols: string): Promise<T[]> {
   const out: T[] = []
@@ -49,18 +35,23 @@ export async function all<T>(db: SupabaseClient, table: string, cols: string): P
 
 // ── rows ─────────────────────────────────────────────────────────────────────
 export type App = { id: string; profile_id: string; company_name: string | null; job_title: string | null; job_url: string | null; company_id: string | null; created_at: string }
-export type NCo = { id: string; client_profile_id: string; name: string; domain: string | null }
+// created_by_role / edited_by_role / edited_at: who added and who last edited a
+// board row (20260903_network_attribution.sql). The sync copies coach edits
+// only, never client edits.
+export type NCo = { id: string; client_profile_id: string; name: string; domain: string | null
+  created_by_role: string; edited_by_role: string | null }
 export type NCt = { id: string; client_profile_id: string; company_id: string | null; first_name: string; last_name: string; title: string | null
   email: string | null; linkedin_url: string | null; relationship: string | null; segment: string | null; source: string | null
-  notes: string | null; additional_info: string | null; created_by_role: string; created_by_id: string | null; created_at: string }
+  notes: string | null; additional_info: string | null; created_by_role: string; created_by_id: string | null; created_at: string
+  edited_by_role: string | null; edited_at: string | null }
 export type Profile = { id: string; name: string | null; email: string | null }
 export type Loaded = { apps: App[]; ncos: NCo[]; ncts: NCt[]; aliases: { alias: string; canonical: string }[]; profiles: Profile[] }
 
 export async function load(db: SupabaseClient): Promise<Loaded> {
   const [apps, ncos, ncts, aliases, profiles] = await Promise.all([
     all<App>(db, "signal_applications", "id, profile_id, company_name, job_title, job_url, company_id, created_at"),
-    all<NCo>(db, "network_companies", "id, client_profile_id, name, domain"),
-    all<NCt>(db, "network_contacts", "id, client_profile_id, company_id, first_name, last_name, title, email, linkedin_url, relationship, segment, source, notes, additional_info, created_by_role, created_by_id, created_at"),
+    all<NCo>(db, "network_companies", "id, client_profile_id, name, domain, created_by_role, edited_by_role"),
+    all<NCt>(db, "network_contacts", "id, client_profile_id, company_id, first_name, last_name, title, email, linkedin_url, relationship, segment, source, notes, additional_info, created_by_role, created_by_id, created_at, edited_by_role, edited_at"),
     all<{ alias: string; canonical: string }>(db, "employer_aliases", "id, alias, canonical"),
     all<Profile>(db, "client_profiles", "id, name, email"),
   ])

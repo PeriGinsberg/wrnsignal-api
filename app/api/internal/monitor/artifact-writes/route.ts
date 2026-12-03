@@ -48,6 +48,9 @@ const WATCHED_TABLES = [
   "coverletter_runs",
   "networking_runs",
   "interview_prep_runs",
+  // Not an artifact: the nightly intel sync's run log (lib/intel/run.ts). A row
+  // is written every run, healthy or not, so zero in 24h means it never ran.
+  "intel_sync_runs",
 ] as const
 
 const MONITOR_NAME = "artifact-writes"

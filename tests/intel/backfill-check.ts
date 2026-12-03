@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 // tests/intel/backfill-check.ts
 //
-// READ-ONLY. After tests/intel/backfill.ts --apply, checks the database against
+// READ-ONLY. After tests/intel/sync.ts --apply, checks the database against
 // the same plan (tests/intel/plan.ts). Prints PASS / FAIL per check and exits 1
 // on any FAIL.
 //
@@ -17,14 +17,15 @@
 // must be exact.
 
 import { createClient } from "@supabase/supabase-js"
-import { all, buildPlan, connect, load } from "./plan"
+import { all, buildPlan, load } from "../../lib/intel/plan"
+import { connect } from "./cli"
 
 async function main() {
   const { db, target, url } = connect()
   console.log(`[intel check] target=${target}, read-only`)
   const d = await load(db)
   const p = buildPlan(d)
-  const [cos, aliases, cts, gives, appLinks, ncoLinks, nctLinks] = await Promise.all([
+  const [cos, aliases, cts, gives, appLinks, ncoLinks, nctLinks, evidence, runs] = await Promise.all([
     all<{ id: string; name: string; merged_into_id: string | null }>(db, "intel_companies", "id, name, merged_into_id"),
     all<{ id: string; company_id: string }>(db, "intel_company_aliases", "id, company_id"),
     all<{ id: string; source: string }>(db, "intel_contacts", "id, source"),
@@ -33,6 +34,8 @@ async function main() {
     all<{ id: string; client_profile_id: string; intel_company_id: string | null }>(db, "network_companies", "id, client_profile_id, intel_company_id"),
     all<{ id: string; client_profile_id: string; created_by_role: string; relationship: string | null; first_name: string; last_name: string; intel_contact_id: string | null }>(
       db, "network_contacts", "id, client_profile_id, created_by_role, relationship, first_name, last_name, intel_contact_id"),
+    all<{ id: string; signal_application_id: string | null; company_id: string }>(db, "intel_job_evidence", "id, signal_application_id, company_id"),
+    all<{ id: string; status: string; started_at: string; error: string | null }>(db, "intel_sync_runs", "id, status, started_at, error"),
   ])
 
   let failed = 0
@@ -81,12 +84,22 @@ async function main() {
   check(ctSplit === 0, "each shared contact's rows point at one intel contact", `${ctSplit}`)
   check(gives.filter((g) => g.client_profile_id && isTest.has(g.client_profile_id)).length === 0, "no give to a test profile")
 
+  // Evidence and the run log (20261210).
+  const evOf = new Map(evidence.filter((e) => e.signal_application_id).map((e) => [e.signal_application_id!, e.company_id]))
+  const evMissing = [...p.appKey.keys()].filter((id) => !evOf.has(id)).length
+  check(evMissing === 0, "every planned saved job has evidence", `${p.appKey.size - evMissing} of ${p.appKey.size}`)
+  const evWrong = [...p.appKey.keys()].filter((id) => evOf.has(id) && evOf.get(id) !== appCo.get(id)).length
+  check(evWrong === 0, "evidence sits on the saved job's company", `${evWrong} elsewhere`)
+  const last = [...runs].sort((a, b) => b.started_at.localeCompare(a.started_at))[0]
+  check(!last || last.status !== "failed", "the last sync run did not fail", last ? `${last.status} at ${last.started_at}${last.error ? `: ${last.error}` : ""}` : "no runs yet")
+  check(!runs.some((x) => x.status === "running" && Date.now() - Date.parse(x.started_at) > 15 * 60_000), "no sync run stuck in 'running'")
+
   // Clients cannot read the new tables (RLS on, no policies).
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? process.env.SUPABASE_ANON_KEY
   if (!anon) console.log("SKIPPED  access check (no NEXT_PUBLIC_SUPABASE_ANON_KEY in the shell)")
   else {
     const pub = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } })
-    for (const t of ["intel_companies", "intel_company_aliases", "intel_contacts", "intel_contact_gives"]) {
+    for (const t of ["intel_companies", "intel_company_aliases", "intel_contacts", "intel_contact_gives", "intel_job_evidence", "intel_sync_runs"]) {
       const { data, error } = await pub.from(t).select("id").limit(1)
       check(!!error || (data ?? []).length === 0, `a signed-out request reads nothing from ${t}`, error ? `refused: ${error.message}` : "0 rows")
     }

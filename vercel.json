@@ -52,6 +52,10 @@
     {
       "path": "/api/internal/job-queue/weekly",
       "schedule": "0 12 * * 1"
+    },
+    {
+      "path": "/api/internal/intel/sync",
+      "schedule": "0 8 * * *"
     }
   ]
 }
