@@ -4609,10 +4609,10 @@ export function extractJobSignals(
   const actualTitleIsFinance = FINANCE_TITLE_RX.test(userTitleNorm || norm(jobTitle || ""))
   // Real estate brokerage titles ("New Grad Broker", "Leasing Associate") are sales roles.
   // Title only: JD bodies mention "broker-dealer", "customs broker" etc. in other fields.
-  const titleOnly = userTitleNorm || normalized.slice(0, 120)
+  const brokerTitle = userTitleNorm || normalized.slice(0, 120)
   const jobTitleIsBrokerage =
-    /\b(broker|brokerage associate|brokerage analyst|leasing (associate|agent|consultant|representative))\b/i.test(titleOnly) &&
-    !/\b(broker[- ]dealer|customs broker|data broker|mortgage broker)\b/i.test(titleOnly)
+    /\b(broker|brokerage associate|brokerage analyst|leasing (associate|agent|consultant|representative))\b/i.test(brokerTitle) &&
+    !/\b(broker[- ]dealer|customs broker|data broker|mortgage broker)\b/i.test(brokerTitle)
   const jobTitleIsSales =
     jobTitleIsBrokerage ||
     /\b(sales intern|account executive|account manager|business development|territory manager|sales representative|sales associate|insurance agent|insurance sales|sales agent|sales consultant)\b/i.test(jobTitleSlice)

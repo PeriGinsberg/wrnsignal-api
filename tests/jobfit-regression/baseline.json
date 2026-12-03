@@ -16989,6 +16989,13 @@
         "label": "event planning, coordination, and bookings"
       },
       {
+        "id": "4552ddf688ca4d94",
+        "key": "client_commercial_work",
+        "kind": "stakeholder",
+        "strength": 10,
+        "label": "generic client-facing or commercial support work"
+      },
+      {
         "id": "46b5bd3f5dd549ee",
         "key": "visual_communication",
         "kind": "function",
@@ -17036,6 +17043,13 @@
         "kind": "execution",
         "strength": 10,
         "label": "event planning, coordination, and bookings"
+      },
+      {
+        "id": "8ea16bcf655c6a53",
+        "key": "client_commercial_work",
+        "kind": "stakeholder",
+        "strength": 10,
+        "label": "generic client-facing or commercial support work"
       },
       {
         "id": "907fbb2150259a1d",
@@ -37118,6 +37132,13 @@
         "kind": "execution",
         "strength": 4,
         "label": "operations, process, and workflow execution"
+      },
+      {
+        "id": "db0527decd068dc2",
+        "key": "client_commercial_work",
+        "kind": "stakeholder",
+        "strength": 10,
+        "label": "generic client-facing or commercial support work"
       },
       {
         "id": "f99c87af955a1bc5",
