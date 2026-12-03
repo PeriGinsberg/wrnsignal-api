@@ -149,6 +149,19 @@ async function write(db: SupabaseClient, d: Loaded, p: Plan): Promise<string> {
   for (const part of chunks(newCompanies, 200)) must(await db.from("intel_companies").insert(part), "insert intel_companies")
   note(`Companies created: ${newCompanies.length}`)
 
+  // 2a. A company's own name always belongs to that company. Repairs the first
+  //     prod run (2026-12-03), where a "board wins" application lent its
+  //     spelling ("UTA") to the board company (United Talent Agency) and the
+  //     separate company of that name was left with no alias.
+  let repointed = 0
+  for (const c of p.cos.values()) {
+    const n = norm(c.name), cid = companyId.get(c.key)!, holder = byAlias.get(n)
+    if (!n || !holder || holder === cid) continue
+    must(await db.from("intel_company_aliases").update({ company_id: cid, note: "re-pointed: this is the company's own name" }).eq("alias_norm", n), "re-point alias")
+    byAlias.set(n, cid); repointed++
+  }
+  note(`Aliases handed back to the company they name: ${repointed}`)
+
   // 2. Aliases: every spelling, the display name, and employer_aliases
   //    spellings that resolve to a company here. One row per normalized text.
   const newAliases = new Map<string, Record<string, unknown>>()

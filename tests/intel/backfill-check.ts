@@ -25,7 +25,7 @@ async function main() {
   const d = await load(db)
   const p = buildPlan(d)
   const [cos, aliases, cts, gives, appLinks, ncoLinks, nctLinks] = await Promise.all([
-    all<{ id: string; merged_into_id: string | null }>(db, "intel_companies", "id, merged_into_id"),
+    all<{ id: string; name: string; merged_into_id: string | null }>(db, "intel_companies", "id, name, merged_into_id"),
     all<{ id: string; company_id: string }>(db, "intel_company_aliases", "id, company_id"),
     all<{ id: string; source: string }>(db, "intel_contacts", "id, source"),
     all<{ id: string; contact_id: string; client_profile_id: string | null; source: string }>(db, "intel_contact_gives", "id, contact_id, client_profile_id, source"),
@@ -64,7 +64,9 @@ async function main() {
   }
   check(split === 0, "no planned company is split across two intel companies", `${split}`)
   check(shared === 0, "no intel company holds two planned companies", `${shared}`)
-  check(cos.every((c) => aliases.some((a) => a.company_id === c.id)), "every company has at least one alias")
+  const withAlias = new Set(aliases.map((a) => a.company_id))
+  const noAlias = cos.filter((c) => !withAlias.has(c.id)).map((c) => c.name)
+  check(noAlias.length === 0, "every company has at least one alias", noAlias.length ? `${noAlias.length}: ${noAlias.slice(0, 5).join(", ")}` : "")
 
   // Nothing that must stay out got in.
   check(appLinks.filter((a) => isTest.has(a.profile_id) && a.intel_company_id).length === 0, "no test profile's saved job is linked")

@@ -157,7 +157,7 @@ export const liKey = (u: string | null) => {
 }
 
 // ── the plan ─────────────────────────────────────────────────────────────────
-export type Row = { raw: string; client: string; app?: App; link: Link; nco?: NCo; k2: string; k3: string; k4: string; key: string; fromLink: boolean }
+export type Row = { raw: string; client: string; app?: App; link: Link; nco?: NCo; k2: string; k3: string; k4: string; key: string; fromLink: boolean; boardWins?: boolean }
 export type Spelling = { n: number; via: string }
 export type Co = {
   key: string; name: string; spellings: Map<string, Spelling>; appIds: string[]; ncoIds: string[]
@@ -220,6 +220,7 @@ export function buildPlan(d: Loaded): Plan {
     if (bk && r.key && bk !== r.key) {
       review.push({ type: "application and its board company disagree (board wins)", detail: `saved "${r.app.company_name}" vs board "${ncos.find((n) => n.id === r.app!.company_id)?.name}"`, weight: 2 })
       r.key = bk
+      r.boardWins = true // linked to the board company, but its spelling is NOT that company's name
     }
   }
   const appKey = new Map(rows.filter((r) => r.app && r.key).map((r) => [r.app!.id, r.key]))
@@ -235,7 +236,7 @@ export function buildPlan(d: Loaded): Plan {
     if (!r.key) continue
     let c = cos.get(r.key)
     if (!c) { c = { key: r.key, name: "", spellings: new Map(), appIds: [], ncoIds: [], clients: new Set(), boards: new Set(), namedBoards: new Set(), lastSeen: "", boardOnly: true }; cos.set(r.key, c) }
-    const name = r.fromLink ? (r.raw && !PLATFORM_NAME.test(r.k2) ? r.raw : "") : r.raw
+    const name = r.boardWins ? "" : r.fromLink ? (r.raw && !PLATFORM_NAME.test(r.k2) ? r.raw : "") : r.raw
     if (name) { const s = c.spellings.get(name) ?? { n: 0, via: viaOf(r) }; s.n++; c.spellings.set(name, s) }
     c.clients.add(r.client)
     if (r.app) { c.boardOnly = false; c.appIds.push(r.app.id); if (r.app.created_at > c.lastSeen) c.lastSeen = r.app.created_at }
