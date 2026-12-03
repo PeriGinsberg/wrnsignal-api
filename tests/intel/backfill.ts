@@ -139,7 +139,9 @@ async function write(db: SupabaseClient, d: Loaded, p: Plan): Promise<string> {
   const companyId = new Map<string, string>() // plan key -> intel_companies.id
   const newCompanies: Record<string, unknown>[] = []
   for (const c of p.cos.values()) {
-    const hit = [c.name, ...c.spellings.keys()].map((s) => byAlias.get(norm(s))).find(Boolean) ?? byNameNorm.get(norm(c.name))
+    // The company's exact name first: a spelling can point elsewhere (the first
+    // prod run filed "UTA" under United Talent Agency), a name cannot.
+    const hit = byNameNorm.get(norm(c.name)) ?? [c.name, ...c.spellings.keys()].map((s) => byAlias.get(norm(s))).find(Boolean)
     if (hit) { companyId.set(c.key, hit); continue }
     const id = randomUUID()
     companyId.set(c.key, id); byNameNorm.set(norm(c.name), id)
