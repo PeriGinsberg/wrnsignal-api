@@ -228,9 +228,10 @@ async function write(db: SupabaseClient, d: Loaded, p: Plan): Promise<string> {
     given_by: x.row.created_by_role === "coach" && x.row.created_by_id && profileIds.has(x.row.created_by_id) ? x.row.created_by_id : null,
     source: "backfill",
   })))
+  let givesNew = 0
   for (const part of chunks(gives, 500))
-    must(await db.from("intel_contact_gives").upsert(part, { onConflict: "contact_id,client_profile_id", ignoreDuplicates: true }), "insert intel_contact_gives")
-  note(`Gives written (existing ones skipped): ${gives.length}`)
+    givesNew += (must(await db.from("intel_contact_gives").upsert(part, { onConflict: "contact_id,client_profile_id", ignoreDuplicates: true }).select("id"), "insert intel_contact_gives") ?? []).length
+  note(`Gives created: ${givesNew}; already there (skipped): ${gives.length - givesNew}`)
 
   note(`Done in ${Math.round((Date.now() - t0) / 1000)}s. Verify with tests/intel/backfill-check.ts.`)
   return log.join("\n") + "\n"
