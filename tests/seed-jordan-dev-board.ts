@@ -374,7 +374,7 @@ async function seed() {
     // Created BEFORE its first action, so created_at never post-dates history.
     const createdAt = ago(Math.max(...c.steps.map((x) => x.days)) + 2)
     const { data: row, error } = await s.from("network_contacts").insert({
-      client_profile_id: PROFILE_ID, company_id: companyId,
+      client_profile_id: PROFILE_ID, company_id: companyId, created_by_role: "client",
       first_name: c.first, last_name: c.last, title: c.title,
       relationship: c.relationship, priority: c.priority,
       stage: "identified",              // every contact starts here; history moves it

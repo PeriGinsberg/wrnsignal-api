@@ -81,7 +81,7 @@ async function main() {
   if (co.error) throw co.error
   const companyId = co.data.id
   const ct = await admin.from("network_contacts").insert({
-    client_profile_id: ownerId, company_id: companyId, first_name: "Test", last_name: "Person", stage: "sequence_active",
+    client_profile_id: ownerId, created_by_role: "client", company_id: companyId, first_name: "Test", last_name: "Person", stage: "sequence_active",
   }).select("id").single()
   if (ct.error) throw ct.error
   const contactId = ct.data.id
@@ -399,10 +399,10 @@ async function main() {
     // Plant deterministic rows: three standalone with known activity times, one
     // company-attached. last_action_at drives the sort; stage drives the filter.
     const plant = await admin.from("network_contacts").insert([
-      { client_profile_id: ownerId, first_name: "Zed", last_name: "Nullson", stage: "identified", last_action_at: null },
-      { client_profile_id: ownerId, first_name: "Amy", last_name: "Freshly", stage: "identified", last_action_at: ago(1) },
-      { client_profile_id: ownerId, first_name: "Bob", last_name: "Staleman", stage: "identified", last_action_at: ago(30) },
-      { client_profile_id: ownerId, first_name: "Cara", last_name: "Cohen", stage: "sequence_active", last_action_at: ago(5), company_id: rosterCoId },
+      { client_profile_id: ownerId, created_by_role: "client", first_name: "Zed", last_name: "Nullson", stage: "identified", last_action_at: null },
+      { client_profile_id: ownerId, created_by_role: "client", first_name: "Amy", last_name: "Freshly", stage: "identified", last_action_at: ago(1) },
+      { client_profile_id: ownerId, created_by_role: "client", first_name: "Bob", last_name: "Staleman", stage: "identified", last_action_at: ago(30) },
+      { client_profile_id: ownerId, created_by_role: "client", first_name: "Cara", last_name: "Cohen", stage: "sequence_active", last_action_at: ago(5), company_id: rosterCoId },
     ]).select("id, first_name")
     if (plant.error) throw plant.error
     const id = (n: string) => plant.data.find((c) => c.first_name === n)!.id
@@ -455,7 +455,7 @@ async function main() {
   console.log("\n══ MIGRATION 3  first-reached milestones ══")
   {
     const mk = async (first: string, last: string) =>
-      (await admin.from("network_contacts").insert({ client_profile_id: ownerId, first_name: first, last_name: last, stage: "identified" }).select("id").single()).data!.id
+      (await admin.from("network_contacts").insert({ client_profile_id: ownerId, created_by_role: "client", first_name: first, last_name: last, stage: "identified" }).select("id").single()).data!.id
 
     // (a) stage path: sequence_active → replied → chat_scheduled stamp each once
     const aId = await mk("Milestone", "Stage")
@@ -598,7 +598,7 @@ async function main() {
     check("contact + its actions + its comments all gone (not orphaned)", gone === 0 && actAfter === 0 && comAfter === 0, `contact ${gone}, act ${actAfter}, com ${comAfter}`)
 
     // (b) batch delete
-    const mk = async (fn: string) => (await admin.from("network_contacts").insert({ client_profile_id: ownerId, first_name: fn, last_name: "Batch" }).select("id").single()).data!.id
+    const mk = async (fn: string) => (await admin.from("network_contacts").insert({ client_profile_id: ownerId, created_by_role: "client", first_name: fn, last_name: "Batch" }).select("id").single()).data!.id
     const b1 = await mk("Bee1"), b2 = await mk("Bee2"), b3 = await mk("Bee3")
     r = await batchDelete(mkReq("/api/network/contacts/delete", token, { method: "POST", body: JSON.stringify({ ids: [b1, b2, b3] }) }))
     j = await r.json()
@@ -613,7 +613,7 @@ async function main() {
 
     // (d) owner-only: a foreign board's contact can't be deleted, single or batch.
     const foreignProfile = (await admin.from("client_profiles").insert({ email: `nt-foreign-${stamp}@example.com`, profile_text: "", name: "Foreign" }).select("id").single()).data!.id
-    const foreignContact = (await admin.from("network_contacts").insert({ client_profile_id: foreignProfile, first_name: "Not", last_name: "Yours" }).select("id").single()).data!.id
+    const foreignContact = (await admin.from("network_contacts").insert({ client_profile_id: foreignProfile, created_by_role: "client", first_name: "Not", last_name: "Yours" }).select("id").single()).data!.id
     r = await deleteContact(mkReq(`/api/network/contacts/${foreignContact}`, token, { method: "DELETE" }), P({ contactId: foreignContact }))
     check("single delete of a foreign contact -> 403", r.status === 403, r.status)
     r = await batchDelete(mkReq("/api/network/contacts/delete", token, { method: "POST", body: JSON.stringify({ ids: [foreignContact] }) }))

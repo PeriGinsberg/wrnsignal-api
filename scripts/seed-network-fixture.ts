@@ -169,6 +169,7 @@ async function main() {
   for (const c of CONTACTS) {
     const { data: contact, error: insErr } = await db.from("network_contacts").insert({
       client_profile_id: owner,
+      created_by_role: "client",
       company_id: c.company ? companyId.get(c.company)! : null,
       first_name: c.fn, last_name: c.ln, title: c.title,
       relationship: c.rel, segment: c.seg, priority: c.pri,

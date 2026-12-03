@@ -70,8 +70,8 @@ async function main() {
 
   const stamp = Date.now()
   const { data: made, error: cErr } = await admin.from("network_contacts").insert([
-    { client_profile_id: aId, first_name: "Smoke", last_name: `Alpha${stamp}`, title: "Director {of} Things" },
-    { client_profile_id: bId, first_name: "Smoke", last_name: `Bravo${stamp}` },
+    { client_profile_id: aId, created_by_role: "client", first_name: "Smoke", last_name: `Alpha${stamp}`, title: "Director {of} Things" },
+    { client_profile_id: bId, created_by_role: "client", first_name: "Smoke", last_name: `Bravo${stamp}` },
   ]).select("id, client_profile_id")
   if (cErr || !made) throw new Error(`create contacts: ${cErr?.message}`)
   const contactA = made.find((c) => c.client_profile_id === aId)!.id as string

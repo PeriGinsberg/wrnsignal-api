@@ -101,8 +101,8 @@ async function main() {
 
   // Two contacts: the one we edit, and one holding an address to collide with.
   const { data: seeded, error: seedErr } = await admin.from("network_contacts").insert([
-    { client_profile_id: client.id, first_name: "Edit", last_name: "Probe", email: "edit.probe@probe.test" },
-    { client_profile_id: client.id, first_name: "Taken", last_name: "Address", email: "taken.address@probe.test" },
+    { client_profile_id: client.id, created_by_role: "client", first_name: "Edit", last_name: "Probe", email: "edit.probe@probe.test" },
+    { client_profile_id: client.id, created_by_role: "client", first_name: "Taken", last_name: "Address", email: "taken.address@probe.test" },
   ]).select("id, first_name")
   if (seedErr) throw new Error(`seed failed: ${seedErr.message}`)
   const target = seeded!.find((r) => r.first_name === "Edit")!.id
