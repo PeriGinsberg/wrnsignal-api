@@ -5531,7 +5531,18 @@ export function extractJobSignals(
     "i"
   )
 
-  const domainMatch = domainRequirementPattern.exec(jobTextLower)
+  // Skip negated mentions: "No prior commercial real estate experience needed",
+  // "without real estate experience", "... experience is not required".
+  const domainMatchRe = new RegExp(domainRequirementPattern.source, "gi")
+  let domainMatch: RegExpExecArray | null = null
+  for (let m = domainMatchRe.exec(jobTextLower); m; m = domainMatchRe.exec(jobTextLower)) {
+    const before = jobTextLower.slice(Math.max(0, m.index - 30), m.index)
+    const after = jobTextLower.slice(m.index + m[0].length, m.index + m[0].length + 30)
+    const negated =
+      /\b(no|not|without|don't need|do not need)\b(?:\s+[\w-]+){0,2}\s*$/.test(before) ||
+      /^\s*(is |are )?(not (required|necessary|needed)|needed\?)/.test(after)
+    if (!negated) { domainMatch = m; break }
+  }
   const requiresDomainIndustryExperience = !!domainMatch
   const detectedDomain = domainMatch
     ? (domainMatch[1] || domainMatch[5] || "").trim() || "industry-specific"
