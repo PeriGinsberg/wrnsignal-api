@@ -3,6 +3,7 @@
 import { type NextRequest } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
+import { practiceCoachIds, resolveDelegation } from "@/lib/collab/delegation"
 import { getAuthedUser, getProfileId } from "@/lib/collab/identity"
 import { errorStatus } from "@/app/api/_lib/routeError"
 
@@ -39,7 +40,9 @@ export async function PATCH(
       .single()
 
     if (recErr || !rec) return withCorsJson(req, { error: "Recommendation not found" }, 404)
-    if (rec.coach_profile_id !== profileId) return withCorsJson(req, { error: "Forbidden" }, 403)
+    // Anyone in the practice may edit it: a principal and her delegate work each other's jobs.
+    const practiceIds = await practiceCoachIds(supabase, await resolveDelegation(supabase, profileId))
+    if (!practiceIds.includes(rec.coach_profile_id)) return withCorsJson(req, { error: "Forbidden" }, 403)
 
     const body = await req.json().catch(() => null)
     if (!body || typeof body !== "object") return withCorsJson(req, { error: "Invalid body" }, 400)
