@@ -19,6 +19,16 @@ export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString([], { m
 
 export const linkStyle: CSSProperties = { color: T.INK_LINK, fontWeight: 700, textDecoration: "none", overflowWrap: "anywhere" }
 
+/** LinkedIn's "in" mark, for a contact's profile link. Decorative: the link carries the label. */
+export function LinkedInIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect width="24" height="24" rx="4" fill="#0A66C2" />
+      <path fill="#fff" d="M7.1 9.6h-2.6v8.3h2.6V9.6zM5.8 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM19.5 13.3c0-2.5-1.3-3.9-3.4-3.9-1.5 0-2.3.8-2.6 1.4V9.6H11v8.3h2.6v-4.4c0-1.2.5-2 1.6-2s1.6.8 1.6 2v4.4h2.6v-4.6z" />
+    </svg>
+  )
+}
+
 /** A Section that folds to its header (CollapseToggle). Open on every load, like Coach Home. */
 export function CollapsibleSection({ title, count, extra, children }: { title: string; count?: string; extra?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(true)

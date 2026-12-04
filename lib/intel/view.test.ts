@@ -2,7 +2,7 @@
 //
 // The Company Intel page helpers (lib/intel/view.ts) on made-up rows.
 
-import { boardUrl, displayName, giveStatus, shortDate, groupRoles, isIntelViewer, roleKey, topLocations, verifyState, websiteUrl, type EvidenceRow } from "./view"
+import { boardUrl, displayName, giveStatus, mergeJobs, safeUrl, shortDate, groupRoles, isIntelViewer, roleKey, topLocations, verifyState, websiteUrl, type EvidenceRow } from "./view"
 
 let failures = 0
 function ok(label: string, cond: boolean, detail?: unknown) {
@@ -50,7 +50,20 @@ console.log("\nLocations")
 const locs = topLocations([ev("x", "2026-01-01", "New York, NY"), ev("x", "2026-01-01", "new york ny"), ev("x", "2026-01-01", "Boston, MA"), ev("x", "2026-01-01", " "), ev("x", "2026-01-01", null)])
 ok("spellings merged, blanks dropped, most frequent first", locs.length === 2 && locs[0].location === "New York, NY" && locs[0].count === 2, locs)
 
+console.log("\nOne row per job")
+const job = (job_title: string | null, location: string | null, saved_at: string, client: string) => ({ job_title, location, saved_at, client })
+const merged = mergeJobs([
+  job("Analyst", "New York City", "2026-05-29T10:00:00Z", "Ana"), job("analyst", "new york city", "2026-05-29T18:00:00Z", "Ben"),
+  job("Analyst", "New York City", "2026-05-29T19:00:00Z", "Ana"), job("Analyst", "Chicago", "2026-05-29T10:00:00Z", "Cy"),
+  job("Analyst", "New York City", "2026-06-02T10:00:00Z", "Dee"),
+])
+ok("same title, location and day: one row", merged.length === 3, merged)
+ok("counts distinct clients", merged.find((m) => m.location?.toLowerCase() === "new york city" && m.saved_at.startsWith("2026-05-29"))?.clients === 2)
+ok("another location or day stays apart, newest first", merged[0].saved_at.startsWith("2026-06-02") && merged.some((m) => m.location === "Chicago" && m.clients === 1))
+
 console.log("\nLinks")
+ok("http links only", safeUrl(" https://www.linkedin.com/in/x ") === "https://www.linkedin.com/in/x" && safeUrl("javascript:alert(1)") === null && safeUrl(null) === null && safeUrl("Jane Doe") === null)
+ok("a link saved without https gets it", safeUrl("linkedin.com/in/x") === "https://linkedin.com/in/x" && safeUrl("www.linkedin.com/in/x") === "https://www.linkedin.com/in/x")
 ok("greenhouse board", boardUrl("greenhouse", "acme") === "https://job-boards.greenhouse.io/acme")
 ok("subdomain board", boardUrl("bamboohr", "acme") === "https://acme.bamboohr.com/careers")
 ok("workday has no link from a slug", boardUrl("workday", "acme") === null)

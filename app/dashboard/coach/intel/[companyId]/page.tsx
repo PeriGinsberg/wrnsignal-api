@@ -15,9 +15,10 @@ import { T, btnSecondary, card } from "../../../../../lib/dashboard-theme"
 import { TYPE } from "../../../../../lib/theme/surfaces"
 import { authFetch } from "../../_tasks/taskClient"
 import { SlideInPanel } from "../../../../../components/ui/SlideInPanel"
-import { boardUrl, displayName, giveStatus, GIVE_LIMIT, GIVE_WINDOW_DAYS, shortDate, topLocations, verifyState, websiteUrl } from "../../../../../lib/intel/view"
+import { boardUrl, displayName, giveStatus, GIVE_LIMIT, GIVE_WINDOW_DAYS, mergeJobs, safeUrl, shortDate, topLocations, verifyState, websiteUrl } from "../../../../../lib/intel/view"
+import { EmailIcon } from "../../../../../components/icons"
 import type { IntelCompanyPage } from "../../../../api/coach/intel/companies/[companyId]/route"
-import { chip, chipOk, chipWarn, CollapsibleSection, fmtDate, linkStyle } from "../ui"
+import { chip, chipOk, chipWarn, CollapsibleSection, fmtDate, linkStyle, LinkedInIcon } from "../ui"
 
 const TOP_JOBS = 10
 const TOP_LOCATIONS = 3
@@ -61,6 +62,13 @@ export default function CompanyIntelCompanyPage() {
   // column of "Not given".
   const anyLocation = locations.length > 0
   const jobCols = anyLocation ? "minmax(220px, 3fr) minmax(140px, 2fr) 110px" : "minmax(220px, 1fr) 110px"
+  // Several clients saving the same posting is one row with "N clients".
+  const jobs = useMemo(() => mergeJobs(data?.evidence ?? []), [data])
+  // Role and Verified only when at least one contact has one.
+  const anyRole = !!data?.contacts.some((c) => c.role_tag)
+  const anyVerified = !!data?.contacts.some((c) => c.verified_at)
+  const contactHead = ["Name", ...(anyRole ? ["Role"] : []), ...(anyVerified ? ["Verified"] : []), "Given to", "Status"]
+  const contactCols = ["minmax(200px, 2fr)", ...(anyRole ? ["130px"] : []), ...(anyVerified ? ["130px"] : []), "minmax(160px, 2fr)", "150px"].join(" ")
 
   const frame = { padding: "24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 1280, margin: "0 auto", color: T.TEXT, display: "flex", flexDirection: "column" as const, gap: 16 }
   const back = <a href="/dashboard/coach/intel" style={{ ...linkStyle, fontSize: TYPE.secondary }}>← Company Intel</a>
@@ -68,6 +76,7 @@ export default function CompanyIntelCompanyPage() {
   if (!data) return <div style={frame}>{back}<div style={{ color: T.MUTED }}>Loading…</div></div>
 
   const { company, spellings, evidence, contacts } = data
+  const contactLi = safeUrl(contact?.linkedin_url)
   const site = websiteUrl(company.domain)
   const board = boardUrl(company.board_source, company.board_slug)
   const now = Date.now()
@@ -117,17 +126,20 @@ export default function CompanyIntelCompanyPage() {
           ) : (
             <>
               <Table head={anyLocation ? ["Job", "Location", "Saved"] : ["Job", "Saved"]} cols={jobCols}>
-                {(allJobs ? evidence : evidence.slice(0, TOP_JOBS)).map((e) => (
+                {(allJobs ? jobs : jobs.slice(0, TOP_JOBS)).map((e) => (
                   <Row key={e.id} cols={jobCols}>
-                    <b>{e.job_title || "Untitled job"}</b>
+                    <span>
+                      <b>{e.job_title || "Untitled job"}</b>
+                      {e.clients > 1 && <span style={{ color: T.MUTED }}> · {e.clients} clients</span>}
+                    </span>
                     {anyLocation && <span style={{ color: e.location ? T.TEXT : T.MUTED }}>{e.location || "Not given"}</span>}
                     <span style={{ color: T.MUTED, whiteSpace: "nowrap" }}>{shortDate(e.saved_at, now)}</span>
                   </Row>
                 ))}
               </Table>
-              {evidence.length > TOP_JOBS && (
+              {jobs.length > TOP_JOBS && (
                 <button type="button" style={{ ...btnSecondary, marginTop: 12 }} onClick={() => setAllJobs((v) => !v)}>
-                  {allJobs ? `Show the latest ${TOP_JOBS}` : `Show all ${evidence.length} jobs`}
+                  {allJobs ? `Show the latest ${TOP_JOBS}` : `Show all ${jobs.length} jobs`}
                 </button>
               )}
             </>
@@ -140,20 +152,26 @@ export default function CompanyIntelCompanyPage() {
           {contacts.length === 0 ? (
             <div style={{ color: T.MUTED }}>No shared contacts at this company yet.</div>
           ) : (
-            <Table head={["Name", "Role", "Verified", "Given to", "Status"]} cols="minmax(200px, 2fr) 130px 130px minmax(160px, 2fr) 150px">
+            <Table head={contactHead} cols={contactCols}>
               {contacts.map((c) => {
                 const st = giveStatus(c.gives.map((g) => g.given_at), now)
                 const v = verifyState(c.verified_at, now)
+                const li = safeUrl(c.linkedin_url)
+                const name = `${c.first_name} ${c.last_name}`
                 return (
-                  <Row key={c.id} cols="minmax(200px, 2fr) 130px 130px minmax(160px, 2fr) 150px">
+                  <Row key={c.id} cols={contactCols}>
                     <span style={{ minWidth: 0 }}>
-                      <button type="button" onClick={() => setContact(c)} style={{ ...linkStyle, background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textAlign: "left" }}>
-                        {c.first_name} {c.last_name}
-                      </button>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <button type="button" onClick={() => setContact(c)} style={{ ...linkStyle, background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textAlign: "left" }}>
+                          {name}
+                        </button>
+                        {li && <a href={li} target="_blank" rel="noopener noreferrer" aria-label={`${name} on LinkedIn`} title="LinkedIn" style={{ display: "inline-flex" }}><LinkedInIcon size={18} /></a>}
+                        {c.email && <a href={`mailto:${c.email}`} aria-label={`Email ${name}`} title={c.email} style={{ display: "inline-flex" }}><EmailIcon size={20} /></a>}
+                      </span>
                       {c.title && <div style={{ color: T.MUTED, fontSize: TYPE.label }}>{c.title}</div>}
                     </span>
-                    <span>{c.role_tag ? <span style={chip}>{c.role_tag}</span> : NOT_TAGGED}</span>
-                    <span>{v === "never" ? <span style={{ color: T.MUTED }}>Not verified</span> : v === "stale" ? <span style={chipWarn}>Re-verify</span> : fmtDate(c.verified_at!)}</span>
+                    {anyRole && <span>{c.role_tag ? <span style={chip}>{c.role_tag}</span> : NOT_TAGGED}</span>}
+                    {anyVerified && <span>{v === "never" ? <span style={{ color: T.MUTED }}>Not verified</span> : v === "stale" ? <span style={chipWarn}>Re-verify</span> : fmtDate(c.verified_at!)}</span>}
                     <span style={{ minWidth: 0 }}>{c.gives.length ? c.gives.map((g) => g.client).join(", ") : <span style={{ color: T.MUTED }}>Nobody yet</span>}</span>
                     <span>{st.atLimit ? <span style={chipWarn} title={`Given to ${GIVE_LIMIT} clients in ${GIVE_WINDOW_DAYS} days`}>At limit until {fmtDate(st.freeOn!)}</span> : <span style={chipOk}>Available</span>}</span>
                   </Row>
@@ -183,7 +201,7 @@ export default function CompanyIntelCompanyPage() {
           <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
             <Field label="Title">{contact.title || <span style={{ color: T.MUTED }}>Not known</span>}</Field>
             <Field label="Role">{contact.role_tag || NOT_TAGGED}</Field>
-            <Field label="LinkedIn">{contact.linkedin_url ? <a href={contact.linkedin_url} target="_blank" rel="noopener noreferrer" style={linkStyle}>{contact.linkedin_url.replace(/^https?:\/\/(www\.)?/, "")}</a> : <span style={{ color: T.MUTED }}>None</span>}</Field>
+            <Field label="LinkedIn">{contactLi ? <a href={contactLi} target="_blank" rel="noopener noreferrer" style={linkStyle}>{contactLi.replace(/^https?:\/\/(www\.)?/, "")}</a> : <span style={{ color: T.MUTED }}>None</span>}</Field>
             <Field label="Email">{contact.email ? <a href={`mailto:${contact.email}`} style={linkStyle}>{contact.email}</a> : <span style={{ color: T.MUTED }}>None</span>}</Field>
             <Field label="Verified">{contact.verified_at ? fmtDate(contact.verified_at) : <span style={{ color: T.MUTED }}>Not verified</span>}</Field>
             <Field label={`Given to (${contact.gives.length})`}>

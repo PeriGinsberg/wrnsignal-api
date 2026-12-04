@@ -70,6 +70,29 @@ export function groupRoles(rows: EvidenceRow[]): RoleGroup[] {
   }).sort((a, b) => b.count - a.count || b.lastSeen.localeCompare(a.lastSeen))
 }
 
+/**
+ * One row per job: saved jobs with the same title, location and day are the
+ * same posting saved by several clients. Newest first; `clients` counts
+ * distinct clients (a client saving it twice is still one).
+ */
+export function mergeJobs<E extends { job_title: string | null; location: string | null; saved_at: string; client: string }>(rows: E[]): (E & { clients: number })[] {
+  const by = new Map<string, { row: E; who: Set<string> }>()
+  for (const r of [...rows].sort((a, b) => b.saved_at.localeCompare(a.saved_at))) {
+    const k = `${squash(r.job_title ?? "")}|${squash(r.location ?? "")}|${r.saved_at.slice(0, 10)}`
+    const g = by.get(k)
+    if (g) g.who.add(r.client)
+    else by.set(k, { row: r, who: new Set([r.client]) })
+  }
+  return [...by.values()].map((g) => ({ ...g.row, clients: g.who.size }))
+}
+
+/** Only http(s) links reach an href; "linkedin.com/in/x" gets https:// in front. */
+export function safeUrl(u: string | null | undefined): string | null {
+  const s = (u ?? "").trim()
+  if (/^https?:\/\/\S+$/i.test(s)) return s
+  return /^(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+\/\S*$/i.test(s) ? `https://${s}` : null
+}
+
 /** Where saved jobs were, most frequent first; spellings that differ only in case or punctuation are one. */
 export function topLocations(rows: EvidenceRow[]): { location: string; count: number }[] {
   const by = new Map<string, { location: string; count: number }>()
