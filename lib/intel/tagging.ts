@@ -35,7 +35,7 @@ ${ROLE_TAGS.map((r) => `- ${r.tag}: ${r.scope}`).join("\n")}
 
 export const COMPANY_SYSTEM = `You tag companies for a career coaching firm's company database.
 
-Given a company name, its website if known, job titles saved there and an excerpt from one of its job descriptions, return industry_tags: one tag, or two when the company clearly spans both, from this list. Tag the company's own business, not the roles: a bank hiring software engineers is Banking. If you cannot tell, return ["${NOT_CLEAR}"].
+Given a company name, its website if known, job titles saved there and an excerpt from one of its job descriptions, return industry_tags: one tag, or two when the company clearly spans both, from this list. Tag the company's own business, not the roles: a bank hiring software engineers is Banking. If you cannot tell, return ["${NOT_CLEAR}"]. Use only the details given and what is widely known about this company. Do not guess from the name alone, and do not pick a closest fit: if no tag clearly fits, return ["${NOT_CLEAR}"].
 
 ${INDUSTRY_TAGS.map((t) => `- ${t}`).join("\n")}
 
