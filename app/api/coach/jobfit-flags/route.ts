@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
       note: body.note ? String(body.note).trim() || null : null,
     }
 
-    const { data: flag, error } = await supabase.from("jobfit_flags").insert(row).select("id").single()
+    const { data: flag, error } = await supabase.from("jobfit_flags").insert(row).select("id, flag_number").single()
     if (error) throw new Error(`jobfit_flags insert failed: ${error.message}`)
 
     // The flag is saved either way; a failed email is logged, not returned.
@@ -71,6 +71,7 @@ export async function POST(req: NextRequest) {
       }
       await sendJobfitFlagAlert({
         flagId: flag.id,
+        flagNumber: flag.flag_number,
         flaggedBy: nameOf(auth.coachProfileId),
         clientName: nameOf(clientProfileId),
         jobTitle,
@@ -85,7 +86,7 @@ export async function POST(req: NextRequest) {
       console.error("[jobfit-flags] alert email failed:", e?.message || e)
     }
 
-    return withCorsJson(req, { ok: true, id: flag.id })
+    return withCorsJson(req, { ok: true, id: flag.id, flag_number: flag.flag_number })
   } catch (e: any) {
     return withCorsJson(req, { ok: false, error: e?.message || String(e) }, errStatus(e))
   }
@@ -100,7 +101,7 @@ export async function GET(req: NextRequest) {
     const coachIds = await practiceCoachIds(supabase, auth.delegation)
     const { data: flags, error } = await supabase
       .from("jobfit_flags")
-      .select("id, client_profile_id, flagged_by_profile_id, persona_id, job_title, company_name, job_url, decision, score, note, status, rerun_at, latest_result_json, sent_at, created_at, updated_at")
+      .select("id, flag_number, client_profile_id, flagged_by_profile_id, persona_id, job_title, company_name, job_url, decision, score, note, status, rerun_at, latest_result_json, sent_at, created_at, updated_at")
       .in("flagged_by_profile_id", coachIds)
       .order("created_at", { ascending: false })
       .limit(500)

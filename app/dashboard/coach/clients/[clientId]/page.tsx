@@ -353,7 +353,7 @@ export default function CoachClientPage() {
   const [showFlagBox, setShowFlagBox] = useState(false)
   const [flagNote, setFlagNote] = useState("")
   const [flagging, setFlagging] = useState(false)
-  const [flagSaved, setFlagSaved] = useState(false)
+  const [flagSaved, setFlagSaved] = useState<number | false>(false)
   const [selectedPersona, setSelectedPersona] = useState("")
   const [running, setRunning] = useState(false)
   const [runResult, setRunResult] = useState<any>(null)
@@ -740,7 +740,7 @@ export default function CoachClientPage() {
           note: flagNote,
         }),
       })
-      if (res.ok) { setFlagSaved(true); setShowFlagBox(false) }
+      if (res.ok) { const j = await res.json().catch(() => ({})); setFlagSaved(j.flag_number ?? 0); setShowFlagBox(false) }
       else {
         const j = await res.json().catch(() => ({}))
         setRunError(j.error || "Could not save the flag.")
@@ -2178,7 +2178,7 @@ export default function CoachClientPage() {
                 >
                   Add Coaching Note & Send →
                 </button>
-                {!flagSaved && (
+                {flagSaved === false && (
                   <button
                     onClick={() => setShowFlagBox((v) => !v)}
                     style={{ ...btnSecondary, fontSize: TYPE.secondary }}
@@ -2194,13 +2194,13 @@ export default function CoachClientPage() {
                 </button>
               </div>
 
-              {flagSaved && (
+              {flagSaved !== false && (
                 <p style={{ fontSize: TYPE.secondary, color: T.TEXT, marginTop: 12 }}>
-                  Flagged. Peri has been emailed. Nothing was sent to the client; this result is on the JobFit Flags page.
+                  Flagged{flagSaved ? ` as #${flagSaved}` : ""}. Peri has been emailed. Nothing was sent to the client; this result is on the JobFit Flags page.
                 </p>
               )}
 
-              {showFlagBox && !flagSaved && (
+              {showFlagBox && flagSaved === false && (
                 <div style={{ marginTop: 14 }}>
                   <div style={{ ...label, marginBottom: 6 }}>What looks wrong? (optional)</div>
                   <textarea

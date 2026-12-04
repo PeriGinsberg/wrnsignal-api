@@ -22,6 +22,7 @@ const STATUS_LABEL: Record<Status, string> = {
 
 type Flag = {
   id: string
+  flag_number: number
   client_profile_id: string
   client_name: string
   flagged_by_name: string
@@ -235,7 +236,7 @@ export default function JobfitFlagsPage() {
           <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 15, fontWeight: 900, color: T.TEXT }}>
-                {f.job_title} <span style={{ fontWeight: 400, color: T.MUTED }}>at</span> {f.company_name}
+                <span style={{ color: T.INK_EMPHASIS }}>#{f.flag_number}</span> {f.job_title} <span style={{ fontWeight: 400, color: T.MUTED }}>at</span> {f.company_name}
               </div>
               <div style={{ fontSize: 13, color: T.MUTED, marginTop: 4 }}>
                 For {f.client_name} · flagged by {f.flagged_by_name} · {shortDate(f.created_at)}

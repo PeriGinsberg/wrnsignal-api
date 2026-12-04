@@ -11,6 +11,7 @@ function esc(s: string): string {
 
 export async function sendJobfitFlagAlert(p: {
   flagId: string
+  flagNumber: number
   flaggedBy: string
   clientName: string
   jobTitle: string
@@ -24,7 +25,7 @@ export async function sendJobfitFlagAlert(p: {
   const { postmarkClient, MESSAGE_STREAM } = await import("../postmark")
   const result = [p.decision, p.score != null ? String(p.score) : null].filter(Boolean).join(", ") || "none"
 
-  const text = `${p.flaggedBy} flagged a JobFit result.
+  const text = `${p.flaggedBy} flagged a JobFit result: Flag #${p.flagNumber}.
 
 Client: ${p.clientName}
 Job: ${p.jobTitle} at ${p.companyName}
@@ -42,7 +43,7 @@ Flag id: ${p.flagId}`
 
   const html = `<!DOCTYPE html><html><body style="margin:0;background:#f6f7f9;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#13294A;">
 <div style="max-width:600px;margin:24px auto;padding:0 20px;">
-  <div style="font-size:16px;font-weight:600;margin-bottom:14px;">${esc(p.flaggedBy)} flagged a JobFit result</div>
+  <div style="font-size:16px;font-weight:600;margin-bottom:14px;">${esc(p.flaggedBy)} flagged a JobFit result: Flag #${p.flagNumber}</div>
   <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:16px;">
     ${row("Client", esc(p.clientName))}
     ${row("Job", `${esc(p.jobTitle)} at ${esc(p.companyName)}`)}
@@ -56,7 +57,7 @@ Flag id: ${p.flagId}`
   await postmarkClient.sendEmail({
     From: FROM,
     To: TO,
-    Subject: `[JobFit Flag] ${p.jobTitle} at ${p.companyName} for ${p.clientName}`,
+    Subject: `[JobFit Flag #${p.flagNumber}]${p.jobTitle} at ${p.companyName} for ${p.clientName}`,
     TextBody: text,
     HtmlBody: html,
     MessageStream: MESSAGE_STREAM,
