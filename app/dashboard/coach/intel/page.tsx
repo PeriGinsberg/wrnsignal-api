@@ -12,7 +12,8 @@ import { TYPE } from "../../../../lib/theme/surfaces"
 import { authFetch } from "../_tasks/taskClient"
 import { BackToDashboard } from "../BackToDashboard"
 import type { IntelListCompany } from "../../../api/coach/intel/companies/route"
-import { chip, fmtDate } from "./ui"
+import { displayName, shortDate } from "../../../../lib/intel/view"
+import { chip } from "./ui"
 
 const PAGE = 50
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
@@ -77,13 +78,13 @@ export default function CompanyIntelPage() {
               {rows.slice(0, shown).map((c) => (
                 <a key={c.id} className="ci-row" href={`/dashboard/coach/intel/${c.id}`}>
                   <span style={{ flex: "1 1 240px", minWidth: 0, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                    <b style={{ fontSize: TYPE.body }}>{c.name}</b>
+                    <b style={{ fontSize: TYPE.body }}>{displayName(c.name)}</b>
                     {c.industry.map((t) => <span key={t} style={chip}>{t}</span>)}
                   </span>
                   <Stat n={c.jobs} word="saved job" />
                   <Stat n={c.clients} word="client" />
-                  <Stat n={c.contacts} word="contact" />
-                  <span style={{ width: 130, color: T.MUTED, fontSize: TYPE.secondary }}>{c.lastSeen ? `Last seen ${fmtDate(c.lastSeen)}` : "Networking only"}</span>
+                  <span style={{ width: 96 }}>{c.contacts > 0 && <Stat n={c.contacts} word="contact" />}</span>
+                  <span style={{ width: 150, whiteSpace: "nowrap", color: T.MUTED, fontSize: TYPE.secondary }}>{c.lastSeen ? `Last seen ${shortDate(c.lastSeen)}` : "Networking only"}</span>
                 </a>
               ))}
             </div>

@@ -13,12 +13,37 @@ export function isIntelViewer(profileId: string, list = process.env.INTEL_VIEWER
   return (list ?? "").split(",").map((s) => s.trim()).filter(Boolean).includes(profileId)
 }
 
+import { LEGAL_WORDS } from "./names"
+
 const DAY = 86_400_000
 export const GIVE_LIMIT = 2
 export const GIVE_WINDOW_DAYS = 90
 export const REVERIFY_DAYS = 183 // about 6 months
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+
+/**
+ * The name to show: the stored name without a Workday entity code in front,
+ * ".jobs" at the end, or trailing legal and careers words ("Tapestry, Inc.",
+ * "KPMG Careers", "1000 Merck Sharp & Dohme LLC"). Case and the rest of the
+ * spelling are kept. The sync already prefers a clean spelling when one exists;
+ * this covers companies that never had one.
+ */
+export function displayName(name: string): string {
+  let s = name.trim().replace(/^(?:\d{4,}|[A-Za-z]{2}\d{3,})\s+(?=[A-Za-z])/, "").replace(/\.jobs$/i, "")
+  const t = s.split(/\s+/)
+  const droppable = (w: string) => { const n = squash(w).replace(/ /g, ""); return !n || LEGAL_WORDS.has(n) }
+  while (t.length > 1 && droppable(t[t.length - 1])) t.pop()
+  s = t.join(" ").replace(/[\s,;:|\-–—]+$/, "")
+  return s || name.trim()
+}
+
+/** "May 29" this year, "May 29, 2025" otherwise. */
+export function shortDate(iso: string, now = Date.now()): string {
+  const d = new Date(iso)
+  const sameYear = d.getFullYear() === new Date(now).getFullYear()
+  return d.toLocaleDateString("en-US", sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" })
+}
 
 /** One role across spellings: case, punctuation, (brackets) and requisition numbers do not count. */
 export function roleKey(title: string | null | undefined): string {

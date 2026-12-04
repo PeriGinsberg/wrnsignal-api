@@ -22,6 +22,7 @@
 //     company (board wins) and is listed for Review
 
 import type { SupabaseClient } from "@supabase/supabase-js"
+import { LEGAL_WORDS } from "./names"
 
 export async function all<T>(db: SupabaseClient, table: string, cols: string): Promise<T[]> {
   const out: T[] = []
@@ -73,8 +74,7 @@ export const norm = (v: string | null | undefined) =>
 // dohme llc", "le001 the team"), legal words, "careers" / "jobs" at the end, a
 // leading "the", then spacing and "&"/"and". The code must be 4+ digits or
 // letters + 3 digits, so "100 Thieves" and "84 Lumber" keep their numbers.
-const LEGAL = new Set(["inc", "incorporated", "llc", "ltd", "limited", "corp", "corporation", "co", "company",
-  "plc", "lp", "llp", "pllc", "pc", "sa", "ag", "gmbh", "nv", "bv", "na", "usa", "us", "careers", "career", "jobs"])
+const LEGAL = LEGAL_WORDS
 export function clean(n: string): string {
   const t = n.replace(/^(?:\d{4,}|[a-z]{2}\d{3,}) (?=[a-z])/, "")
     .replace(/\bl l c\b/g, "llc").replace(/\bn a\b/g, "na").replace(/\bl p\b/g, "lp").split(" ").filter(Boolean)

@@ -4,19 +4,23 @@
 // (docs/intel-database-decisions.md, "Company page"): header, Jobs we have
 // proof of, Contacts. Programs and the one-line description come later: nothing
 // stores them yet. Data: app/api/coach/intel/companies/[companyId].
+//
+// Jobs are listed one row per saved job while role tags are empty (nothing
+// tags them yet: "Hires for" is a parked item). Once evidence carries a role
+// tag, group them by role here (lib/intel/view.ts groupRoles).
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { T, btnSecondary, card } from "../../../../../lib/dashboard-theme"
 import { TYPE } from "../../../../../lib/theme/surfaces"
 import { authFetch } from "../../_tasks/taskClient"
-import { InfoCard } from "../../InfoCard"
 import { SlideInPanel } from "../../../../../components/ui/SlideInPanel"
-import { boardUrl, giveStatus, GIVE_LIMIT, GIVE_WINDOW_DAYS, groupRoles, topLocations, verifyState, websiteUrl } from "../../../../../lib/intel/view"
+import { boardUrl, displayName, giveStatus, GIVE_LIMIT, GIVE_WINDOW_DAYS, shortDate, topLocations, verifyState, websiteUrl } from "../../../../../lib/intel/view"
 import type { IntelCompanyPage } from "../../../../api/coach/intel/companies/[companyId]/route"
 import { chip, chipOk, chipWarn, CollapsibleSection, fmtDate, linkStyle } from "../ui"
 
-const TOP_ROLES = 10
+const TOP_JOBS = 10
+const TOP_LOCATIONS = 3
 type Contact = IntelCompanyPage["contacts"][number]
 const NOT_TAGGED = <span style={{ color: T.MUTED }}>Not tagged yet</span>
 
@@ -26,7 +30,8 @@ export default function CompanyIntelCompanyPage() {
   const companyId = params.companyId as string
   const [data, setData] = useState<IntelCompanyPage | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [allRoles, setAllRoles] = useState(false)
+  const [allJobs, setAllJobs] = useState(false)
+  const [showSpellings, setShowSpellings] = useState(false)
   const [jobsOpen, setJobsOpen] = useState(false)
   const [contact, setContact] = useState<Contact | null>(null)
   const closeJobs = useCallback(() => setJobsOpen(false), [])
@@ -51,7 +56,6 @@ export default function CompanyIntelCompanyPage() {
     return () => { live = false }
   }, [companyId, router])
 
-  const roles = useMemo(() => groupRoles(data?.evidence ?? []), [data])
   const locations = useMemo(() => topLocations(data?.evidence ?? []), [data])
 
   const frame = { padding: "24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 1280, margin: "0 auto", color: T.TEXT, display: "flex", flexDirection: "column" as const, gap: 16 }
@@ -63,58 +67,63 @@ export default function CompanyIntelCompanyPage() {
   const site = websiteUrl(company.domain)
   const board = boardUrl(company.board_source, company.board_slug)
   const now = Date.now()
+  const ext = (href: string, text: string) => <a href={href} target="_blank" rel="noopener noreferrer" style={linkStyle}>{text}</a>
+  // One line under the name: only the facts we have.
+  const facts: ReactNode[] = [
+    ...company.industry.map((t) => <span style={chip}>{t}</span>),
+    locations.length > 0 && (
+      <span title={locations.length > TOP_LOCATIONS ? locations.map((l) => l.location).join("; ") : undefined} style={{ color: T.TEXT }}>
+        {locations.slice(0, TOP_LOCATIONS).map((l) => l.location).join("; ")}
+        {locations.length > TOP_LOCATIONS && <span style={{ color: T.MUTED }}> +{locations.length - TOP_LOCATIONS} more</span>}
+      </span>
+    ),
+    site && ext(site, company.domain!),
+    board && ext(board, "Job board"),
+  ].filter(Boolean)
 
   return (
     <div style={frame}>
       {back}
-      <h1 style={{ fontSize: TYPE.title, fontWeight: 900, margin: 0 }}>{company.name}</h1>
-
-      <div>
-        <InfoCard
-          title="Company"
-          groups={[
-            {
-              title: "Profile",
-              rows: [
-                { label: "Industry", value: company.industry.length ? <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>{company.industry.map((t) => <span key={t} style={chip}>{t}</span>)}</span> : NOT_TAGGED },
-                { label: "Locations", clamp: 2, value: locations.length ? locations.map((l) => `${l.location} (${l.count})`).join(" · ") : NOT_TAGGED },
-                { label: "Also saved as", clamp: 2, show: spellings.length > 0, value: spellings.join(" · ") },
-              ],
-            },
-            {
-              title: "Links",
-              rows: [
-                { label: "Website", value: site ? <a href={site} target="_blank" rel="noopener noreferrer" style={linkStyle}>{company.domain}</a> : NOT_TAGGED },
-                { label: "Job board", value: board ? <a href={board} target="_blank" rel="noopener noreferrer" style={linkStyle}>{board.replace(/^https:\/\//, "")}</a> : <span style={{ color: T.MUTED }}>Not found yet</span> },
-              ],
-            },
-          ]}
-        />
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <h1 style={{ fontSize: TYPE.title, fontWeight: 900, margin: 0 }}>{displayName(company.name)}</h1>
+        {facts.length > 0 && (
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 10px", fontSize: TYPE.secondary, color: T.MUTED }}>
+            {facts.map((f, i) => <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>{i > 0 && <span aria-hidden="true">·</span>}{f}</span>)}
+          </div>
+        )}
+        {spellings.length > 0 && (
+          <div style={{ fontSize: TYPE.label }}>
+            <button type="button" onClick={() => setShowSpellings((v) => !v)} aria-expanded={showSpellings}
+              style={{ ...linkStyle, background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit" }}>
+              {showSpellings ? "Hide other spellings" : `Other spellings (${spellings.length})`}
+            </button>
+            {showSpellings && <div style={{ color: T.MUTED, marginTop: 4 }}>{spellings.join(" · ")}</div>}
+          </div>
+        )}
       </div>
 
       <div>
         <CollapsibleSection
           title="Jobs we have proof of"
-          count={evidence.length ? `${roles.length} ${roles.length === 1 ? "role" : "roles"} · ${evidence.length} saved ${evidence.length === 1 ? "job" : "jobs"}` : undefined}
-          extra={evidence.length ? <button type="button" style={{ ...btnSecondary, minHeight: 30, padding: "0 12px", fontSize: TYPE.secondary }} onClick={() => setJobsOpen(true)}>See every saved job</button> : undefined}
+          count={evidence.length ? `${evidence.length} saved ${evidence.length === 1 ? "job" : "jobs"}` : undefined}
+          extra={evidence.length ? <button type="button" style={{ ...btnSecondary, minHeight: 30, padding: "0 12px", fontSize: TYPE.secondary }} onClick={() => setJobsOpen(true)}>Who saved them</button> : undefined}
         >
-          {roles.length === 0 ? (
+          {evidence.length === 0 ? (
             <div style={{ color: T.MUTED }}>No saved jobs yet. This company is on a networking board only.</div>
           ) : (
             <>
-              <Table head={["Role", "Saved", "Last seen", "Latest title"]} cols="minmax(180px, 2fr) 70px 120px minmax(160px, 2fr)">
-                {(allRoles ? roles : roles.slice(0, TOP_ROLES)).map((r) => (
-                  <Row key={r.key} cols="minmax(180px, 2fr) 70px 120px minmax(160px, 2fr)">
-                    <b>{r.role}</b>
-                    <span>{r.count}×</span>
-                    <span style={{ color: T.MUTED }}>{fmtDate(r.lastSeen)}</span>
-                    <span style={{ color: T.MUTED }}>{r.example === r.role ? "Same" : r.example}</span>
+              <Table head={["Job", "Location", "Saved"]} cols="minmax(220px, 3fr) minmax(140px, 2fr) 110px">
+                {(allJobs ? evidence : evidence.slice(0, TOP_JOBS)).map((e) => (
+                  <Row key={e.id} cols="minmax(220px, 3fr) minmax(140px, 2fr) 110px">
+                    <b>{e.job_title || "Untitled job"}</b>
+                    <span style={{ color: e.location ? T.TEXT : T.MUTED }}>{e.location || "Not given"}</span>
+                    <span style={{ color: T.MUTED, whiteSpace: "nowrap" }}>{shortDate(e.saved_at, now)}</span>
                   </Row>
                 ))}
               </Table>
-              {roles.length > TOP_ROLES && (
-                <button type="button" style={{ ...btnSecondary, marginTop: 12 }} onClick={() => setAllRoles((v) => !v)}>
-                  {allRoles ? `Show the top ${TOP_ROLES}` : `Show all ${roles.length} roles`}
+              {evidence.length > TOP_JOBS && (
+                <button type="button" style={{ ...btnSecondary, marginTop: 12 }} onClick={() => setAllJobs((v) => !v)}>
+                  {allJobs ? `Show the latest ${TOP_JOBS}` : `Show all ${evidence.length} jobs`}
                 </button>
               )}
             </>

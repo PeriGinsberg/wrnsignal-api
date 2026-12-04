@@ -2,7 +2,7 @@
 //
 // The Company Intel page helpers (lib/intel/view.ts) on made-up rows.
 
-import { boardUrl, giveStatus, groupRoles, isIntelViewer, roleKey, topLocations, verifyState, websiteUrl, type EvidenceRow } from "./view"
+import { boardUrl, displayName, giveStatus, shortDate, groupRoles, isIntelViewer, roleKey, topLocations, verifyState, websiteUrl, type EvidenceRow } from "./view"
 
 let failures = 0
 function ok(label: string, cond: boolean, detail?: unknown) {
@@ -15,6 +15,20 @@ ok("listed id may", isIntelViewer("p1", "p0, p1 ,p2"))
 ok("unlisted id may not", !isIntelViewer("p3", "p0,p1"))
 ok("unset list means nobody", !isIntelViewer("p1", undefined) && !isIntelViewer("p1", ""))
 ok("no partial match", !isIntelViewer("p1", "p10"))
+
+console.log("\nDisplay names")
+ok("legal words dropped, case kept", displayName("Tapestry, Inc.") === "Tapestry" && displayName("Acme Holdings LLC") === "Acme Holdings")
+ok("careers words and .jobs dropped", displayName("KPMG Careers") === "KPMG" && displayName("Lockheed Martin Jobs") === "Lockheed Martin" && displayName("Acme.jobs") === "Acme")
+ok("dotted legal forms and dangling separators", displayName("Acme L.L.C.") === "Acme" && displayName("Initech - Careers") === "Initech")
+ok("Workday code in front dropped", displayName("1000 Merck Sharp & Dohme LLC") === "Merck Sharp & Dohme")
+ok("a name that is only a legal word is kept", displayName("Company") === "Company")
+ok("numbers that are the name are kept", displayName("100 Thieves") === "100 Thieves" && displayName("84 Lumber") === "84 Lumber")
+ok("a clean name is untouched", displayName("JPMorgan Chase") === "JPMorgan Chase")
+
+console.log("\nDates")
+const Y = Date.parse("2026-12-04T12:00:00Z")
+ok("this year: month and day", shortDate("2026-05-29T12:00:00Z", Y) === "May 29")
+ok("another year: with the year", shortDate("2025-05-29T12:00:00Z", Y) === "May 29, 2025")
 
 console.log("\nRoles")
 ok("case, punctuation and brackets ignored", roleKey("Analyst (Summer 2027)") === roleKey("analyst"))
