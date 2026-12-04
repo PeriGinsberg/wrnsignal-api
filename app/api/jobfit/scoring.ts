@@ -16,6 +16,7 @@ import type {
   WhyCode,
 } from "./signals"
 import { hasRequiredDegree, jobHasNoReadableRequirements } from "./signals"
+import { GRAD_GATE_MONTHS, gradScreen, monthLabel, windowLabel } from "./gradWindow"
 import { getFinanceSubFamilyDistance, NON_DIFFERENTIATING_JOB_TOOLS } from "./extract"
 import { familyDisplayName } from "./deterministicBulletRendererV4"
 
@@ -105,6 +106,7 @@ const ADJACENCY: Record<string, string[]> = {
   accounting_operations: ["analysis_reporting", "operations_execution"],
   operations_execution: ["stakeholder_coordination", "analysis_reporting", "drafting_documentation"],
   event_coordination: ["operations_execution", "event_operations_live_execution"],
+  product_management_delivery: ["stakeholder_coordination", "strategy_problem_solving", "software_engineering"],
   procurement_sourcing: ["operations_execution"],
   strategy_problem_solving: ["analysis_reporting", "consumer_research", "stakeholder_coordination"],
   stakeholder_coordination: ["operations_execution", "communications_writing", "account_management"],
@@ -1025,6 +1027,8 @@ export function scoreJobFit(
 
   // Fallback constraint detection from raw intake form text
   const profileHeaderText = (((profile as any)?.profileHeaderText as string) || "").toLowerCase()
+  // What the candidate has done, not what they target: the résumé body.
+  const resumeEvidenceText = (profile.resumeEvidenceText || "").toLowerCase()
   const hardNoSalesEffective =
     profile.constraints.hardNoSales ||
     profileHeaderText.includes("no sales roles") ||
@@ -1188,8 +1192,8 @@ export function scoreJobFit(
     const ADVISORY_FIRM_RE = /\b(mckinsey|bain\b|bcg|boston consulting|deloitte|pwc|pricewaterhouse|ey\b|ernst\s*&\s*young|kpmg|accenture|oliver wyman|l\.?e\.?k\.?|roland berger|goldman sachs|morgan stanley|j\.?p\.?\s*morgan|jpmorgan|citi(group)?|bank of america|barclays|credit suisse|ubs|deutsche bank|lazard|evercore|moelis|centerview|rothschild|houlihan lokey|guggenheim|jefferies|perella|blackstone|kkr|carlyle)\b/i
     const ADVISORY_DISCIPLINE_RE = /\b(management consulting|strategy consulting|investment banking|financial analyst|banking analyst|equity research|m&a advisory|corporate finance advisory|restructuring advisory|transaction advisory)\b/i
     const profileHasAdvisory =
-      ADVISORY_FIRM_RE.test(profileHeaderText) ||
-      ADVISORY_DISCIPLINE_RE.test(profileHeaderText)
+      ADVISORY_FIRM_RE.test(resumeEvidenceText) ||
+      ADVISORY_DISCIPLINE_RE.test(resumeEvidenceText)
     if (!profileHasAdvisory) {
       const amt = 12
       penalties.push({
@@ -1267,7 +1271,7 @@ export function scoreJobFit(
   // requirement.
   if ((job as any)?.mentionsPharmaTraining) {
     const PHARMA_EXPOSURE_RE = /\b(pharmaceutical|pharma (sales|rep)|drug rep|prescriber|formulary|cso|therapeutic area)\b/i
-    if (!PHARMA_EXPOSURE_RE.test(profileHeaderText)) {
+    if (!PHARMA_EXPOSURE_RE.test(resumeEvidenceText)) {
       riskOnlyCodes.push({
         code: "RISK_MISSING_TRAINING",
         job_fact: "Job prefers candidates who have completed pharmaceutical sales training or education.",
@@ -1284,8 +1288,9 @@ export function scoreJobFit(
   // finance work. If the JD asks for it and the profile doesn't show
   // narrative evidence of financial modeling, fire a medium risk.
   if ((job as any).requiresFinancialModeling) {
-    const FIN_MODELING_RE = /\b(financial model(s|ing)?|three[-\s]?statement|3[-\s]?statement|dcf|discounted cash flow|valuation(s)?|lbo|m&a (model|analysis)|equity research|sec filings?|10[-\s]?k\b|10[-\s]?q\b|forecasting models?|corporate finance)\b/i
-    const profileHasFinModeling = FIN_MODELING_RE.test(profileHeaderText)
+    // "10-K" must read as a filing: "$10K budget" is a dollar figure.
+    const FIN_MODELING_RE = /\b(financial model(s|ing)?|three[-\s]?statement|3[-\s]?statement|dcf|discounted cash flow|valuation(s)?|lbo|m&a (model|analysis)|equity research|sec filings?|(?<!\$)10-[kq]s?\b|form 10[-\s]?[kq]\b|10[-\s]?[kq] (?:filings?|reports?)|forecasting models?|corporate finance)\b/i
+    const profileHasFinModeling = FIN_MODELING_RE.test(resumeEvidenceText)
     if (!profileHasFinModeling) {
       const amt = 6
       penalties.push({
@@ -1451,9 +1456,28 @@ export function scoreJobFit(
     }
   }
 
-  // Degree requirement risk
-  if (hasRequiredDegree(job.degrees, "bachelor") && profile.degreeStatus === "in_progress") {
-    const isGradThisYear = profile.gradYear === new Date().getFullYear()
+  // Degree requirement risk. Not a risk when the posting is written for
+  // students or new grads, or when the candidate's graduation date falls in
+  // the window it screens for; a date outside the window is RISK_GRAD_WINDOW
+  // below, not this (DEF-051).
+  const gradFitResult = gradScreen(job, profile)
+  const postingForStudents =
+    Boolean(job.targetsStudents) || Boolean(job.isTrainingProgram) || Boolean(job.internship?.isInternship)
+  if (
+    hasRequiredDegree(job.degrees, "bachelor") &&
+    profile.degreeStatus === "in_progress" &&
+    !postingForStudents &&
+    gradFitResult.kind === "unknown"
+  ) {
+    // Graduating within 12 months reads as "confirm the start date", not as
+    // "still working toward the degree". Month assumed June when only the year is known.
+    const now = new Date()
+    const gradYm = profile.gradDate
+      ? Number(profile.gradDate.slice(0, 4)) * 12 + Number(profile.gradDate.slice(5, 7)) - 1
+      : profile.gradYear
+        ? profile.gradYear * 12 + 5
+        : null
+    const isGradThisYear = gradYm !== null && gradYm - (now.getFullYear() * 12 + now.getMonth()) <= 12
     const amt = isGradThisYear ? computePenaltyAmount("grad_window_mismatch") : computePenaltyAmount("mba_required")
     penalties.push({
       key: "degree_in_progress",
@@ -1506,24 +1530,28 @@ export function scoreJobFit(
     })
   }
 
-  if (job.gradYearHint !== null && profile.gradYear !== null) {
-    const delta = Math.abs(profile.gradYear - job.gradYearHint)
-    if (delta >= 2) {
-      const amt = computePenaltyAmount("grad_window_mismatch")
-      penalties.push({
-        key: "grad_window_mismatch",
-        amount: amt,
-        note: "Graduation window mismatch",
-        risk: {
-          code: "RISK_GRAD_WINDOW",
-          job_fact: `Posting screens for graduation year around ${job.gradYearHint}.`,
-          profile_fact: `Profile graduation year is ${profile.gradYear}.`,
-          risk: "Graduation timing likely does not match what the posting is screening for.",
-          severity: "high",
-          weight: -amt,
-        },
-      })
-    }
+  // Graduation window (DEF-051): far outside or an excluded year is high (the
+  // gate also force-passes it); a few months outside is medium at half weight.
+  if (gradFitResult.kind === "outside" || gradFitResult.kind === "excluded") {
+    const far = gradFitResult.kind === "excluded" || gradFitResult.months > GRAD_GATE_MONTHS
+    const full = computePenaltyAmount("grad_window_mismatch")
+    const amt = far ? full : Math.round(full / 2)
+    const profileGrad = profile.gradDate ? monthLabel(profile.gradDate) : String(profile.gradYear)
+    penalties.push({
+      key: "grad_window_mismatch",
+      amount: amt,
+      note: "Graduation window mismatch",
+      risk: {
+        code: "RISK_GRAD_WINDOW",
+        job_fact: `Posting screens for graduation ${windowLabel(job)}.`,
+        profile_fact: `Profile graduation date is ${profileGrad}.`,
+        risk: far
+          ? "Graduation timing does not match what the posting is screening for."
+          : "Your graduation date falls just outside the window this posting screens for. Confirm with the recruiter whether they flex on it before you apply.",
+        severity: far ? "high" : "medium",
+        weight: -amt,
+      },
+    })
   }
 
   if (hasExplicitTools) {

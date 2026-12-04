@@ -296,6 +296,9 @@ export default function CoachClientPage() {
     // From the Job Queue: every copy of the job this client has. Sending the
     // job marks them all Fit (recommend-job, posting_match_ids).
     matchIds: (searchParams.get("match") || "").split(",").map((s) => s.trim()).filter(Boolean),
+    // From JobFit Flags ("Send to client"): the flag's id. Its job description,
+    // persona and posting are loaded from the flag on mount.
+    flag: searchParams.get("flag") || null,
   }))
 
   const initialStatus = searchParams.get("status") as StatusFilter | null
@@ -343,6 +346,14 @@ export default function CoachClientPage() {
   // successful send can mark that row. Null for a hand-pasted job.
   const [laneResultId, setLaneResultId] = useState<string | null>(null)
   const [jobQueueMatchIds, setJobQueueMatchIds] = useState<string[]>([])
+  // Set when the job on the form came from a JobFit flag; a successful send
+  // marks that flag sent.
+  const [fromFlagId, setFromFlagId] = useState<string | null>(null)
+  // "Flag this result": saves the run for Peri, nothing reaches the client.
+  const [showFlagBox, setShowFlagBox] = useState(false)
+  const [flagNote, setFlagNote] = useState("")
+  const [flagging, setFlagging] = useState(false)
+  const [flagSaved, setFlagSaved] = useState<number | false>(false)
   const [selectedPersona, setSelectedPersona] = useState("")
   const [running, setRunning] = useState(false)
   const [runResult, setRunResult] = useState<any>(null)
@@ -469,9 +480,9 @@ export default function CoachClientPage() {
       // Archived personas should never be auto-selected for new analyses.
       const personas = profileData.personas || []
       const activePersonas = personas.filter((p: ClientPersona) => !p.archived_at)
-      if (activePersonas.length > 0 && !selectedPersona) {
+      if (activePersonas.length > 0) {
         const def = activePersonas.find((p: ClientPersona) => p.is_default) || activePersonas[0]
-        setSelectedPersona(def.id)
+        setSelectedPersona((cur) => cur || def.id)
       }
     } catch {
       setError("Failed to load client data")
@@ -617,6 +628,22 @@ export default function CoachClientPage() {
   // Apply the Score prefill on first mount only. Not a dependency-driven effect:
   // re-running it would overwrite whatever the coach has since typed.
   useEffect(() => {
+    if (initialSource.flag) {
+      authFetch(`/api/coach/jobfit-flags/${encodeURIComponent(initialSource.flag)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => {
+          const f = j?.flag
+          if (!f) return
+          setSourceTitle(f.job_title || "")
+          setSourceCompany(f.company_name || "")
+          setSourceUrl(f.job_url || "")
+          setSourceJD(f.job_description || "")
+          if (f.persona_id) setSelectedPersona(f.persona_id)
+          setFromFlagId(f.id)
+        })
+        .catch(() => {})
+      return
+    }
     if (!initialSource.title && !initialSource.company && !initialSource.url) return
     setSourceTitle(initialSource.title)
     setSourceCompany(initialSource.company)
@@ -638,6 +665,8 @@ export default function CoachClientPage() {
     setSourceUrl(''); setSourceCompany(''); setSourceTitle(''); setSourceJD('')
     setLaneResultId(null)
     setJobQueueMatchIds([])
+    setFromFlagId(null)
+    setShowFlagBox(false); setFlagNote(''); setFlagSaved(false)
     {
       const active = clientPersonas.filter(p => !p.archived_at)
       setSelectedPersona(active.find(p => p.is_default)?.id || active[0]?.id || '')
@@ -654,6 +683,7 @@ export default function CoachClientPage() {
   async function runDryAnalysis(confirmedText?: string) {
     if (!sourceJD.trim() || !selectedPersona) return
     setRunning(true); setRunResult(null); setRunError(''); setSendSuccess(false); setShowAnnotation(false)
+    setShowFlagBox(false); setFlagNote(''); setFlagSaved(false)
     if (!confirmedText) setNeedsConfirm(null)
     try {
       const res = await authFetch("/api/coach/recommend-job", {
@@ -693,6 +723,32 @@ export default function CoachClientPage() {
     setRunning(false)
   }
 
+  async function flagResult() {
+    if (!runResult) return
+    setFlagging(true); setRunError('')
+    try {
+      const res = await authFetch("/api/coach/jobfit-flags", {
+        method: "POST",
+        body: JSON.stringify({
+          client_profile_id: clientId,
+          persona_id: selectedPersona || null,
+          company_name: sourceCompany,
+          job_title: sourceTitle,
+          job_description: sourceJD,
+          job_url: sourceUrl || null,
+          result_json: runResult,
+          note: flagNote,
+        }),
+      })
+      if (res.ok) { const j = await res.json().catch(() => ({})); setFlagSaved(j.flag_number ?? 0); setShowFlagBox(false) }
+      else {
+        const j = await res.json().catch(() => ({}))
+        setRunError(j.error || "Could not save the flag.")
+      }
+    } catch { setRunError("Network error.") }
+    setFlagging(false)
+  }
+
   async function sendToClientDashboard() {
     if (annNote.trim().length < 20) return
     setSending(true)
@@ -728,6 +784,13 @@ export default function CoachClientPage() {
             body: JSON.stringify({ id: laneResultId, action: "push" }),
           }).catch(() => {})
           setLaneResultId(null)
+        }
+        if (fromFlagId) {
+          await authFetch(`/api/coach/jobfit-flags/${encodeURIComponent(fromFlagId)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ sent: true }),
+          }).catch(() => {})
+          setFromFlagId(null)
         }
         await loadAll({ silent: true })
         setTimeout(() => clearSourceForm(), 3000)
@@ -1627,6 +1690,13 @@ export default function CoachClientPage() {
             </div>
           )}
 
+          {fromFlagId && (
+            <div style={{ ...card, padding: "12px 16px", marginBottom: 16, borderColor: T.ORANGE_BORDER, background: T.WARNING_BG, fontSize: TYPE.secondary, color: T.TEXT }}>
+              From a JobFit flag: title, company, link, description and persona are filled in. Run the analysis again, then send it.
+              The flag is marked sent when the job reaches the client&apos;s tracker.
+            </div>
+          )}
+
           {laneResultId && (
             <div
               style={{
@@ -2108,6 +2178,14 @@ export default function CoachClientPage() {
                 >
                   Add Coaching Note & Send →
                 </button>
+                {flagSaved === false && (
+                  <button
+                    onClick={() => setShowFlagBox((v) => !v)}
+                    style={{ ...btnSecondary, fontSize: TYPE.secondary }}
+                  >
+                    Flag this result
+                  </button>
+                )}
                 <button
                   onClick={clearSourceForm}
                   style={{ fontSize: TYPE.secondary, color: T.DIM, background: "none", border: "none", cursor: "pointer", textDecoration: "underline", padding: "8px 4px" }}
@@ -2115,6 +2193,39 @@ export default function CoachClientPage() {
                   Discard
                 </button>
               </div>
+
+              {flagSaved !== false && (
+                <p style={{ fontSize: TYPE.secondary, color: T.TEXT, marginTop: 12 }}>
+                  Flagged{flagSaved ? ` as #${flagSaved}` : ""}. Peri has been emailed. Nothing was sent to the client; this result is on the JobFit Flags page.
+                </p>
+              )}
+
+              {showFlagBox && flagSaved === false && (
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ ...label, marginBottom: 6 }}>What looks wrong? (optional)</div>
+                  <textarea
+                    style={{ ...textarea, minHeight: 70 }}
+                    value={flagNote}
+                    onChange={(e) => setFlagNote(e.target.value)}
+                    placeholder="For example: strong fit, should not be Pass. The grad date risk is wrong."
+                  />
+                  <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+                    <button
+                      onClick={flagResult}
+                      disabled={flagging}
+                      style={{ ...btnPrimary, fontSize: TYPE.secondary, opacity: flagging ? 0.5 : 1 }}
+                    >
+                      {flagging ? "Saving..." : "Save flag"}
+                    </button>
+                    <button
+                      onClick={() => setShowFlagBox(false)}
+                      style={{ fontSize: TYPE.secondary, color: T.DIM, background: "none", border: "none", cursor: "pointer", textDecoration: "underline", padding: "8px 4px" }}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

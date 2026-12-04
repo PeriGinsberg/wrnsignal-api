@@ -2,6 +2,7 @@
 
 import type { GateTriggered, StructuredJobSignals, StructuredProfileSignals } from "./signals"
 import { hasRequiredDegree } from "./signals"
+import { GRAD_GATE_MONTHS, gradScreen } from "./gradWindow"
 
 /**
  * Gate philosophy:
@@ -212,12 +213,14 @@ if (job.credentialRequired) {
   // With your updated extract.ts, "Marketing Insights" style roles will now correctly trip this.
  
 
-  // Graduation window mismatch (job explicitly screening)
-  if (profile.gradYear && job.gradYearHint) {
-    const delta = Math.abs(profile.gradYear - job.gradYearHint)
-    if (delta >= 2) {
-      return { type: "force_pass", gateCode: "GATE_GRAD_MISMATCH", detail: "Graduation window mismatch" }
-    }
+  // Graduation window mismatch (job explicitly screening). Excluded year, or
+  // more than GRAD_GATE_MONTHS outside the stated window (DEF-051).
+  const gradFitResult = gradScreen(job, profile)
+  if (
+    gradFitResult.kind === "excluded" ||
+    (gradFitResult.kind === "outside" && gradFitResult.months > GRAD_GATE_MONTHS)
+  ) {
+    return { type: "force_pass", gateCode: "GATE_GRAD_MISMATCH", detail: "Graduation window mismatch" }
   }
 
   // ---------------- Soft overrides (Apply -> Review) ----------------

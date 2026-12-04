@@ -33,6 +33,7 @@ import type {
 } from "./signals"
 import type { LLMJobExtraction, LLMRequirementUnit } from "./jdExtractionPrompt"
 import { stableHash, compressJobSnippet, extractJobTitle } from "./extract"
+import { parseGradWindow, postingTargetsStudents } from "./gradWindow"
 
 // Runtime mirror of the FunctionTag union (signals.ts). LLM function tags are
 // free strings; anything outside this set is dropped (no blind cast).
@@ -45,6 +46,7 @@ const VALID_FUNCTION_TAGS: ReadonlySet<string> = new Set<FunctionTag>([
   "data_analytics_bi",
   "growth_performance",
   "product_marketing",
+  "product_management",
   "sales_bd",
   "government_cleared",
   "legal_regulatory",
@@ -242,6 +244,9 @@ export function llmJobExtractionToSignals(
     credentialDetail: s.credentialDetail,
     credentialSponsored: s.credentialSponsored,
     gradYearHint: s.gradYearHint,
+    // Deterministic on both paths: the LLM schema has only a single year.
+    gradWindow: parseGradWindow(ctx.jobText),
+    targetsStudents: postingTargetsStudents(ctx.jobText, parseGradWindow(ctx.jobText)),
     requiredTools,
     preferredTools,
     reportingSignals: {

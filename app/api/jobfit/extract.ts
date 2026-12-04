@@ -17,6 +17,7 @@
 import crypto from "crypto"
 import { languagesShownInProfile, requiredLanguagesFromJob } from "./languageRequirement"
 import { POLICY } from "./policy"
+import { parseGradWindow, postingTargetsStudents } from "./gradWindow"
 import type {
   DegreeRequirement,
   EvidenceKind,
@@ -473,6 +474,53 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       "product positioning",
     ],
     adjacentKeys: ["brand_messaging"],
+  },
+  // Product management (DEF-056, C019). The work of owning a feature from
+  // discovery to launch: requirements, user stories, acceptance criteria, UAT,
+  // roadmap. Compound phrases only; "requirements" / "launch" / "shipped" on
+  // their own appear on BA, marketing and logistics lines. The tag does not
+  // score toward any family: the family comes from the title (DEF-055), so a
+  // BA or IT posting that mentions user stories is not pulled into PM.
+  {
+    key: "product_management_delivery",
+    label: "product management: discovery, requirements, and feature delivery",
+    kind: "function",
+    functionTag: "product_management",
+    profilePhrases: [
+      "product manager",
+      "product management",
+      "product owner",
+      "product roadmap",
+      "product requirements",
+      "product strategy",
+      { phrase: "product discovery", requiresNearby: ["stakeholder", "stakeholders", "user", "users", "requirements", "feature", "features", "roadmap", "engineering", "workflows"], negativeContext: ["announcements", "conversion"] },
+      "product build",
+      "product concepting",
+      "user stories",
+      "acceptance criteria",
+      "user research",
+      "minimum viable product",
+      { phrase: "shipped", requiresNearby: ["platform", "app", "product", "feature", "features", "tool", "prototype", "website"] },
+      { phrase: "launched", requiresNearby: ["app", "platform", "product", "feature", "features", "beta"] },
+    ],
+    jobPhrases: [
+      { phrase: "product discovery", requiresNearby: ["stakeholder", "stakeholders", "user", "users", "requirements", "feature", "features", "roadmap", "engineering", "workflows"], negativeContext: ["announcements", "conversion"] },
+      "product requirements",
+      "product roadmap",
+      "user stories",
+      "acceptance criteria",
+      "prioritized feature",
+      "feature prioritization",
+      "product initiative",
+      "product backlog",
+      "product specifications",
+      "minimum viable product",
+      { phrase: "product development lifecycle", requiresNearby: ["software", "feature", "features", "user", "users", "launch"] },
+    ],
+    // "support product discovery, conversion, and revenue growth" on an
+    // e-commerce posting means shoppers finding products, and "product discovery
+    // announcements" is in-app marketing: hence requiresNearby / negativeContext.
+    adjacentKeys: ["stakeholder_coordination", "strategy_problem_solving", "software_engineering"],
   },
   {
     key: "customer_service_guest_experience",
@@ -4724,7 +4772,7 @@ export function extractJobSignals(
   const jobTitleIsProductManagement =
     /\b(product manager|associate product manager|apm|product owner|senior product manager|principal product manager|group product manager|staff product manager|technical product manager|growth product manager|product lead|head of product|vp of product|vp product|director of product|chief product officer)\b/i.test(
       jobTitleSlice
-    )
+    ) || /\b(product management|product intern|pm intern)\b/i.test(userTitleNorm || "")
 
   // PR / communications agency "account" titles. At a PR or comms
   // agency, "Account Coordinator / Executive / Supervisor / Director"
@@ -4954,6 +5002,8 @@ export function extractJobSignals(
   const location = detectLocationMode(jobTextRaw)
   const yearsRequired = extractYearsRequired(normalized)
   const gradYearHint = extractGradYearHint(normalized)
+  const gradWindow = parseGradWindow(jobTextRaw)
+  const targetsStudents = postingTargetsStudents(jobTextRaw, gradWindow)
 
   const mbaKeywords = asStringArray((POLICY as any)?.extraction?.mba?.keywords).map(norm)
   const govKeywords = asStringArray((POLICY as any)?.extraction?.government?.keywords).map(norm)
@@ -5704,6 +5754,8 @@ return {
     credentialDetail,
     credentialSponsored,
     gradYearHint,
+    gradWindow,
+    targetsStudents,
     requiredTools: required,
     flaggableTools,
     preferredTools: preferred,
@@ -5850,6 +5902,9 @@ export function extractProfileSignals(
 
   return {
     ...merged,
+    // Set after the merge so an override cannot replace it with the intake
+    // header (DEF-054).
+    resumeEvidenceText,
     financeSubFamily: profileFinanceSubFamily,
     languagesShown: languagesShownInProfile(profileTextRaw),
     ...(salesTargetSubsegments.length > 0 ? { salesTargetSubsegments } : {}),

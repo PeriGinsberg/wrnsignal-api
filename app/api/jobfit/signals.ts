@@ -5,6 +5,7 @@
 // Deterministic only. No prose generation logic here.
 
 import type { GateLedgerEntry } from "./gateLedger"
+import type { GradWindow } from "./gradWindow"
 
 export type Decision = "Priority Apply" | "Apply" | "Review" | "Pass"
 export type LocationConstraint = "constrained" | "not_constrained" | "unclear"
@@ -69,6 +70,7 @@ export type FunctionTag =
   | "data_analytics_bi"
   | "growth_performance"
   | "product_marketing"
+  | "product_management"
   | "sales_bd"
   | "government_cleared"
   | "legal_regulatory"
@@ -149,6 +151,9 @@ export type StructuredProfileSignals = {
   }
   tools: string[]
   gradYear: number | null
+  // "YYYY-MM" from the stored grad date when known; month-level graduation
+  // window checks use it (DEF-051).
+  gradDate?: string | null
   degreeStatus: "has_degree" | "in_progress" | "no_degree" | "unknown"
   yearsExperienceApprox: number | null
 
@@ -181,6 +186,11 @@ export type StructuredProfileSignals = {
 
   // Raw intake form text for fallback constraint detection in scoring
   profileHeaderText?: string
+
+  // Resume body with intake-header lines stripped. Résumé-evidence regexes
+  // (advisory background, pharma exposure, financial modeling) read this,
+  // never profileHeaderText, which holds only the intake form (DEF-054).
+  resumeEvidenceText?: string
 }
 
 export type DegreeRequirement = {
@@ -258,6 +268,10 @@ credentialRequired: boolean
   credentialDetail: string | null
   credentialSponsored: boolean
   gradYearHint: number | null
+  // Graduation window the posting screens for, and whether it is written for
+  // current students / new grads (DEF-051). Optional: absent on old payloads.
+  gradWindow?: GradWindow | null
+  targetsStudents?: boolean
   requiredTools: string[]
   /**
    * Tools that may be surfaced as a MISSING-tool risk. Subset of

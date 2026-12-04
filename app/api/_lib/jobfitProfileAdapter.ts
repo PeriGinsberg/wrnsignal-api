@@ -561,6 +561,7 @@ export function mapClientProfileToOverrides(args: {
   }
 
   const storedGradYear = Number(String(args.gradDate ?? "").slice(0, 4))
+  const storedGradMonth = /^\d{4}-\d{2}/.test(String(args.gradDate ?? "")) ? String(args.gradDate).slice(0, 7) : null
   const gradYear =
     (storedGradYear >= 2000 && storedGradYear <= 2100 ? storedGradYear : null) ||
     (Number.isFinite(ps?.gradYear) ? Number(ps.gradYear) : null) ||
@@ -589,6 +590,7 @@ export function mapClientProfileToOverrides(args: {
     locationPreference,
     tools,
     gradYear,
+    gradDate: storedGradMonth,
     yearsExperienceApprox: ps?.yearsExperienceApprox ?? null,
     // Fully exposed interest signals
     targetRolesRaw,

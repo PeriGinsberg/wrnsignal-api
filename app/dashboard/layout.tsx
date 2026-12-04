@@ -105,6 +105,7 @@ const COACH_NAV: NavGroup[] = [
       // lit: a coach arriving from a Required Action lands on a round, and the
       // nav going blank there reads as having left the section.
       { href: "/dashboard/coach/practice", label: "Practice", matchPrefix: true },
+      { href: "/dashboard/coach/jobfit-flags", label: "JobFit Flags" },
     ],
   },
   {
