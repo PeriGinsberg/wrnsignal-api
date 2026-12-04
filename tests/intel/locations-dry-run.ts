@@ -44,7 +44,7 @@ async function main() {
   console.log(`\nevidence rows: ${ev.length}`)
   console.log(`with a location now: ${ev.length - empty.length} (never changed)`)
   console.log(`empty now: ${empty.length}${empty.length - linked.length ? ` (${empty.length - linked.length} with no saved job left)` : ""}`)
-  console.log(`\nempty rows the rule ${check ? "says should be" : "would"} fill: ${fills}`)
+  console.log(`\nempty rows the rule ${check ? "says should" : "would"} fill: ${fills}`)
   for (const s of ["saved job", "jobfit city", "job queue posting", "remote"]) {
     const g = by.get(s)
     const top = g ? [...g.samples].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([l, n]) => `${l} ${n}`).join(" | ") : ""
