@@ -70,6 +70,7 @@ export type FunctionTag =
   | "data_analytics_bi"
   | "growth_performance"
   | "product_marketing"
+  | "product_management"
   | "sales_bd"
   | "government_cleared"
   | "legal_regulatory"

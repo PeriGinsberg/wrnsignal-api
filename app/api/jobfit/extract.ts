@@ -475,6 +475,53 @@ const CAPABILITY_RULES: CapabilityRule[] = [
     ],
     adjacentKeys: ["brand_messaging"],
   },
+  // Product management (DEF-056, C019). The work of owning a feature from
+  // discovery to launch: requirements, user stories, acceptance criteria, UAT,
+  // roadmap. Compound phrases only; "requirements" / "launch" / "shipped" on
+  // their own appear on BA, marketing and logistics lines. The tag does not
+  // score toward any family: the family comes from the title (DEF-055), so a
+  // BA or IT posting that mentions user stories is not pulled into PM.
+  {
+    key: "product_management_delivery",
+    label: "product management: discovery, requirements, and feature delivery",
+    kind: "function",
+    functionTag: "product_management",
+    profilePhrases: [
+      "product manager",
+      "product management",
+      "product owner",
+      "product roadmap",
+      "product requirements",
+      "product strategy",
+      { phrase: "product discovery", requiresNearby: ["stakeholder", "stakeholders", "user", "users", "requirements", "feature", "features", "roadmap", "engineering", "workflows"], negativeContext: ["announcements", "conversion"] },
+      "product build",
+      "product concepting",
+      "user stories",
+      "acceptance criteria",
+      "user research",
+      "minimum viable product",
+      { phrase: "shipped", requiresNearby: ["platform", "app", "product", "feature", "features", "tool", "prototype", "website"] },
+      { phrase: "launched", requiresNearby: ["app", "platform", "product", "feature", "features", "beta"] },
+    ],
+    jobPhrases: [
+      { phrase: "product discovery", requiresNearby: ["stakeholder", "stakeholders", "user", "users", "requirements", "feature", "features", "roadmap", "engineering", "workflows"], negativeContext: ["announcements", "conversion"] },
+      "product requirements",
+      "product roadmap",
+      "user stories",
+      "acceptance criteria",
+      "prioritized feature",
+      "feature prioritization",
+      "product initiative",
+      "product backlog",
+      "product specifications",
+      "minimum viable product",
+      { phrase: "product development lifecycle", requiresNearby: ["software", "feature", "features", "user", "users", "launch"] },
+    ],
+    // "support product discovery, conversion, and revenue growth" on an
+    // e-commerce posting means shoppers finding products, and "product discovery
+    // announcements" is in-app marketing: hence requiresNearby / negativeContext.
+    adjacentKeys: ["stakeholder_coordination", "strategy_problem_solving", "software_engineering"],
+  },
   {
     key: "customer_service_guest_experience",
     label: "customer service, guest experience, and issue resolution",
