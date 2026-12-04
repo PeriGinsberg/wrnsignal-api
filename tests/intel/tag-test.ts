@@ -20,7 +20,7 @@ import Anthropic from "@anthropic-ai/sdk"
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod"
 import { z } from "zod"
 import { all } from "../../lib/intel/plan"
-import { INDUSTRY_TAGS, NOT_CLEAR, NO_ROLE_TAG, ROLE_TAGS, ROLE_TAG_NAMES } from "../../lib/intel/roles"
+import { COMPANY_SYSTEM, CompanyOut, JOB_SYSTEM, JobOut } from "../../lib/intel/tagging"
 import { arg, connect } from "./cli"
 
 // $ per million tokens: input, output, cache read, cache write (5 min)
@@ -32,41 +32,7 @@ type Model = keyof typeof MODELS
 const FULL_JOBS = 2309
 const FULL_COMPANIES = 2452
 
-// ── prompts ───────────────────────────────────────────────────────────────────
-const JOB_SYSTEM = `You tag saved job postings for a career coaching firm's company database.
-
-From the job title and the full job description, return:
-
-1. role_tag: the ONE tag from the list below that best fits what this person would do day to day. Judge by the work, not the company's industry: a marketing coordinator at a hospital is Brand marketing, not a healthcare tag. Seniority (intern, co-op, entry level, full time) does not change the tag. If no tag fits, or the posting is too thin to tell, return "${NO_ROLE_TAG}".
-
-Start from the job title. If the title names a specific role that matches one tag (for example "Direct Lending Specialist", "Brand Manager", "Recruiter"), use that tag. If the title is broad (for example "Marketing Coordinator", "Client Solutions", "Operations & Strategy") and the description clearly shows what the work is, tag by the description. If the title is unknown or generic ("Unknown Role", "Associate", "Analyst", "Intern") and the description does not clearly state the role, return "${NO_ROLE_TAG}".
-
-${ROLE_TAGS.map((r) => `- ${r.tag}: ${r.scope}`).join("\n")}
-
-2. cities: where this job is based, each as "City, ST" for the US (two-letter state) or "City, Country" elsewhere. Only a stated job location counts: a location line for this posting, or a sentence saying where this role works ("based in", "this role is located in", "work from our Chicago office"). These do NOT count: where the company is headquartered, a list of the company's offices, a pay or legal disclosure that names a city or state, and anything you know about the company. If the posting states several locations for this job, return all of them, in the order named. If no job location is stated, return an empty list.
-
-3. work_mode: "remote", "hybrid" or "onsite" only when the description says so; otherwise "not stated".
-
-4. why: at most 15 words, quoting or pointing to what decided the role tag and the cities.`
-
-const COMPANY_SYSTEM = `You tag companies for a career coaching firm's company database.
-
-Given a company name, its website if known, job titles saved there and an excerpt from one of its job descriptions, return industry_tags: one tag, or two when the company clearly spans both, from this list. Tag the company's own business, not the roles: a bank hiring software engineers is Banking. If you cannot tell, return ["${NOT_CLEAR}"].
-
-${INDUSTRY_TAGS.map((t) => `- ${t}`).join("\n")}
-
-Also return why: at most 15 words.`
-
-const JobOut = z.object({
-  role_tag: z.enum([...ROLE_TAG_NAMES, NO_ROLE_TAG] as [string, ...string[]]),
-  cities: z.array(z.string()),
-  work_mode: z.enum(["remote", "hybrid", "onsite", "not stated"]),
-  why: z.string(),
-})
-const CompanyOut = z.object({
-  industry_tags: z.array(z.enum([...INDUSTRY_TAGS, NOT_CLEAR] as unknown as [string, ...string[]])),
-  why: z.string(),
-})
+// prompts and answer shapes: lib/intel/tagging.ts (the same ones the backfill uses)
 
 // ── calls ─────────────────────────────────────────────────────────────────────
 type Usage = { calls: number; failed: number; in: number; out: number; cacheRead: number; cacheWrite: number }
