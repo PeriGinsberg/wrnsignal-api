@@ -185,6 +185,11 @@ export type StructuredProfileSignals = {
 
   // Raw intake form text for fallback constraint detection in scoring
   profileHeaderText?: string
+
+  // Resume body with intake-header lines stripped. Résumé-evidence regexes
+  // (advisory background, pharma exposure, financial modeling) read this,
+  // never profileHeaderText, which holds only the intake form (DEF-054).
+  resumeEvidenceText?: string
 }
 
 export type DegreeRequirement = {

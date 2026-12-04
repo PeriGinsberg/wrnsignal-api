@@ -1026,6 +1026,8 @@ export function scoreJobFit(
 
   // Fallback constraint detection from raw intake form text
   const profileHeaderText = (((profile as any)?.profileHeaderText as string) || "").toLowerCase()
+  // What the candidate has done, not what they target: the résumé body.
+  const resumeEvidenceText = (profile.resumeEvidenceText || "").toLowerCase()
   const hardNoSalesEffective =
     profile.constraints.hardNoSales ||
     profileHeaderText.includes("no sales roles") ||
@@ -1189,8 +1191,8 @@ export function scoreJobFit(
     const ADVISORY_FIRM_RE = /\b(mckinsey|bain\b|bcg|boston consulting|deloitte|pwc|pricewaterhouse|ey\b|ernst\s*&\s*young|kpmg|accenture|oliver wyman|l\.?e\.?k\.?|roland berger|goldman sachs|morgan stanley|j\.?p\.?\s*morgan|jpmorgan|citi(group)?|bank of america|barclays|credit suisse|ubs|deutsche bank|lazard|evercore|moelis|centerview|rothschild|houlihan lokey|guggenheim|jefferies|perella|blackstone|kkr|carlyle)\b/i
     const ADVISORY_DISCIPLINE_RE = /\b(management consulting|strategy consulting|investment banking|financial analyst|banking analyst|equity research|m&a advisory|corporate finance advisory|restructuring advisory|transaction advisory)\b/i
     const profileHasAdvisory =
-      ADVISORY_FIRM_RE.test(profileHeaderText) ||
-      ADVISORY_DISCIPLINE_RE.test(profileHeaderText)
+      ADVISORY_FIRM_RE.test(resumeEvidenceText) ||
+      ADVISORY_DISCIPLINE_RE.test(resumeEvidenceText)
     if (!profileHasAdvisory) {
       const amt = 12
       penalties.push({
@@ -1268,7 +1270,7 @@ export function scoreJobFit(
   // requirement.
   if ((job as any)?.mentionsPharmaTraining) {
     const PHARMA_EXPOSURE_RE = /\b(pharmaceutical|pharma (sales|rep)|drug rep|prescriber|formulary|cso|therapeutic area)\b/i
-    if (!PHARMA_EXPOSURE_RE.test(profileHeaderText)) {
+    if (!PHARMA_EXPOSURE_RE.test(resumeEvidenceText)) {
       riskOnlyCodes.push({
         code: "RISK_MISSING_TRAINING",
         job_fact: "Job prefers candidates who have completed pharmaceutical sales training or education.",
@@ -1285,8 +1287,9 @@ export function scoreJobFit(
   // finance work. If the JD asks for it and the profile doesn't show
   // narrative evidence of financial modeling, fire a medium risk.
   if ((job as any).requiresFinancialModeling) {
-    const FIN_MODELING_RE = /\b(financial model(s|ing)?|three[-\s]?statement|3[-\s]?statement|dcf|discounted cash flow|valuation(s)?|lbo|m&a (model|analysis)|equity research|sec filings?|10[-\s]?k\b|10[-\s]?q\b|forecasting models?|corporate finance)\b/i
-    const profileHasFinModeling = FIN_MODELING_RE.test(profileHeaderText)
+    // "10-K" must read as a filing: "$10K budget" is a dollar figure.
+    const FIN_MODELING_RE = /\b(financial model(s|ing)?|three[-\s]?statement|3[-\s]?statement|dcf|discounted cash flow|valuation(s)?|lbo|m&a (model|analysis)|equity research|sec filings?|(?<!\$)10-[kq]s?\b|form 10[-\s]?[kq]\b|10[-\s]?[kq] (?:filings?|reports?)|forecasting models?|corporate finance)\b/i
+    const profileHasFinModeling = FIN_MODELING_RE.test(resumeEvidenceText)
     if (!profileHasFinModeling) {
       const amt = 6
       penalties.push({

@@ -5855,6 +5855,9 @@ export function extractProfileSignals(
 
   return {
     ...merged,
+    // Set after the merge so an override cannot replace it with the intake
+    // header (DEF-054).
+    resumeEvidenceText,
     financeSubFamily: profileFinanceSubFamily,
     languagesShown: languagesShownInProfile(profileTextRaw),
     ...(salesTargetSubsegments.length > 0 ? { salesTargetSubsegments } : {}),
