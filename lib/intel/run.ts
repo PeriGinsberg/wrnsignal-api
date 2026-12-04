@@ -4,14 +4,25 @@
 // the "shared tables never shrink" check around lib/intel/sync.ts. Used by the
 // nightly route and by tests/intel/sync.ts. Alerting and the Healthchecks ping
 // stay in the route: a script run should not page anyone.
+//
+// After a good sync, Claude tags what is still untagged (lib/intel/tagging.ts
+// tagNew): the night's new saved jobs and companies. Only where
+// INTEL_TAGGING_ENABLED=true (set on the production project only), so staging,
+// which runs this cron against dev, never pays to tag dev rows. A tagging
+// failure is a warning on an ok run, never a failed sync: untagged rows are
+// picked up the next night.
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { syncIntel, type Counts, type Totals } from "./sync"
+import { tagNew, type TagCounts } from "./tagging"
 
 const STALE_MS = 15 * 60_000
+// No new tagging call starts after this much of the run; with a 60 s call
+// timeout and one retry the route still ends inside its 300 s limit.
+const TAG_BUDGET_MS = 150_000
 
 export type RunOutcome =
-  | { status: "ok"; runId: string; counts: Counts; totals: Totals; warnings: string[]; ms: number; crashed: string[] }
+  | { status: "ok"; runId: string; counts: Counts & Partial<TagCounts>; totals: Totals; warnings: string[]; ms: number; crashed: string[] }
   | { status: "skipped"; runId: string; reason: string }
   | { status: "failed"; runId: string | null; error: string; crashed: string[] }
 
@@ -48,12 +59,22 @@ export async function runIntelSync(db: SupabaseClient, trigger: "cron" | "manual
       if (shrank.length) throw new Error(`shared tables shrank since the last good run: ${shrank.map((k) => `${k} ${prev[k]} -> ${result.before[k]}`).join(", ")}`)
     }
 
+    const warnings = [...result.warnings]
+    let counts: Counts & Partial<TagCounts> = result.counts
+    if (process.env.INTEL_TAGGING_ENABLED === "true") {
+      if (!process.env.ANTHROPIC_API_KEY) warnings.push("tagging skipped: no ANTHROPIC_API_KEY")
+      else {
+        try { counts = { ...counts, ...(await tagNew(db, t0 + TAG_BUDGET_MS)) } }
+        catch (e: any) { warnings.push(`tagging failed: ${e?.message ?? e}`) }
+      }
+    }
+
     const ms = Date.now() - t0
     const { error: uErr } = await db.from("intel_sync_runs").update({
-      status: "ok", finished_at: new Date().toISOString(), counts: result.counts, totals: result.after, warnings: result.warnings,
+      status: "ok", finished_at: new Date().toISOString(), counts, totals: result.after, warnings,
     }).eq("id", runId)
     if (uErr) throw new Error(`finish intel_sync_runs: ${uErr.message}`)
-    return { status: "ok", runId: runId!, counts: result.counts, totals: result.after, warnings: result.warnings, ms, crashed }
+    return { status: "ok", runId: runId!, counts, totals: result.after, warnings, ms, crashed }
   } catch (e: any) {
     const error = e?.message ?? String(e)
     if (runId) await db.from("intel_sync_runs").update({ status: "failed", finished_at: new Date().toISOString(), error }).eq("id", runId)

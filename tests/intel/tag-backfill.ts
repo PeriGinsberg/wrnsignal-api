@@ -30,69 +30,27 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import Anthropic from "@anthropic-ai/sdk"
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { all } from "../../lib/intel/plan"
 import {
   COMPANY_SYSTEM, CompanyOut, JOB_SYSTEM, JobOut, TAG_MODEL, companyParams, companyPatch, jobParams, jobPatch,
-  loadDescriptions, readAnswer, usageCost, type CompanyInput, type CompanyTag, type JobInput, type JobTag,
+  loadTagInputs, readAnswer, usageCost, writeCompanyTag, writeJobTag, type CompanyTag, type JobTag, type TagCo, type TagEv,
 } from "../../lib/intel/tagging"
 import { arg, connect } from "./cli"
 
-type Ev = { id: string; signal_application_id: string | null; company_id: string | null; job_title: string | null; company_name: string | null; location: string | null; tagged_at: string | null }
-type Co = { id: string; name: string; domain: string | null; industry_source: string | null }
+type Ev = TagEv
+type Co = TagCo
 
 const client = new Anthropic()
 const money = (x: number) => `$${x.toFixed(2)}`
-const blank = (v: string | null) => !(v ?? "").trim()
-
 async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
   let i = 0
   await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) await fn(items[i++]) }))
 }
 
-// ── inputs ────────────────────────────────────────────────────────────────────
-async function inputs(db: SupabaseClient, jobsN: number | null, companiesN: number | null) {
-  const ev = await all<Ev>(db, "intel_job_evidence", "id, signal_application_id, company_id, job_title, company_name, location, tagged_at")
-  const cos = await all<Co>(db, "intel_companies", "id, name, domain, industry_source")
-  const jobs = ev.filter((e) => !e.tagged_at).slice(0, jobsN ?? undefined)
-  const comps = cos.filter((c) => !c.industry_source).slice(0, companiesN ?? undefined)
-
-  // descriptions for the jobs to tag and for the evidence of the companies to tag
-  const compIds = new Set(comps.map((c) => c.id))
-  const compEv = ev.filter((e) => e.company_id && compIds.has(e.company_id))
-  const appIds = [...new Set([...jobs, ...compEv].map((e) => e.signal_application_id).filter((x): x is string => !!x))]
-  const desc = await loadDescriptions(db, appIds)
-  const d = (e: Ev) => (e.signal_application_id ? desc.get(e.signal_application_id) ?? null : null)
-
-  const jobIn = new Map<string, JobInput>(jobs.map((e) => [e.id, { title: e.job_title, company: e.company_name, description: d(e) }]))
-  const compIn = new Map<string, CompanyInput>()
-  for (const c of comps) {
-    const mine = compEv.filter((e) => e.company_id === c.id)
-    const titles = [...new Set(mine.map((e) => e.job_title).filter((t): t is string => !!t))].slice(0, 5)
-    const withDesc = mine.find((e) => d(e))
-    compIn.set(c.id, { name: c.name, domain: c.domain, titles, excerpt: withDesc ? d(withDesc)!.slice(0, 1500) : null })
-  }
-  const untagged = { jobs: ev.filter((e) => !e.tagged_at).length, companies: cos.filter((c) => !c.industry_source).length }
-  return { jobs, comps, jobIn, compIn, untagged, withDesc: jobs.filter((e) => d(e)).length }
-}
-
-// ── writes ────────────────────────────────────────────────────────────────────
-async function writeJob(db: SupabaseClient, e: Ev, t: JobTag, at: string): Promise<{ tagged: boolean; locationFilled: boolean }> {
-  const p = jobPatch(t, at)
-  const { data, error } = await db.from("intel_job_evidence").update(p).eq("id", e.id).is("tagged_at", null).select("id")
-  if (error) throw new Error(`job ${e.id}: ${error.message}`)
-  let locationFilled = false
-  if (data?.length && p.ai_cities.length && blank(e.location)) {
-    const { data: l, error: lErr } = await db.from("intel_job_evidence").update({ location: p.ai_cities[0] }).eq("id", e.id).or("location.is.null,location.eq.").select("id")
-    if (lErr) throw new Error(`job ${e.id} location: ${lErr.message}`)
-    locationFilled = !!l?.length
-  }
-  return { tagged: !!data?.length, locationFilled }
-}
-async function writeCompany(db: SupabaseClient, c: Co, t: CompanyTag, at: string): Promise<boolean> {
-  const { data, error } = await db.from("intel_companies").update(companyPatch(t, at)).eq("id", c.id).is("industry_source", null).select("id")
-  if (error) throw new Error(`company ${c.id}: ${error.message}`)
-  return !!data?.length
-}
+const inputs = (db: SupabaseClient, jobs: number | null, companies: number | null) =>
+  loadTagInputs(db, { jobs: jobs ?? undefined, companies: companies ?? undefined })
+const writeJob = writeJobTag
+const writeCompany = writeCompanyTag
+const blank = (v: string | null) => !(v ?? "").trim()
 
 // ── dry run ───────────────────────────────────────────────────────────────────
 async function dryRun(db: SupabaseClient, target: string) {

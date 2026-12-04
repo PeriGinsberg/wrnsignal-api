@@ -7,9 +7,10 @@
 // (tests/intel/tag-test.ts, 49 of 50 right, 2026-12-04). Used by the backfill
 // (tests/intel/tag-backfill.ts) and, next, the nightly sync.
 
-import type Anthropic from "@anthropic-ai/sdk"
+import Anthropic from "@anthropic-ai/sdk"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { z } from "zod"
+import { all } from "./plan"
 import { INDUSTRY_TAGS, MAX_INDUSTRY_TAGS, NOT_CLEAR, NO_ROLE_TAG, ROLE_TAGS, ROLE_TAG_NAMES } from "./roles"
 
 export const TAG_MODEL = "claude-opus-5-5"
@@ -179,5 +180,104 @@ export async function loadDescriptions(db: SupabaseClient, appIds: string[]): Pr
     if (error) throw new Error(`jobfit_runs: ${error.message}`)
     for (const r of data ?? []) { const d = usable(r.job_description); if (d && !out.has(r.application_id)) out.set(r.application_id, d) }
   }
+  return out
+}
+
+// ── what to tag ───────────────────────────────────────────────────────────────
+export type TagEv = { id: string; signal_application_id: string | null; company_id: string | null; job_title: string | null; company_name: string | null; location: string | null; tagged_at: string | null }
+export type TagCo = { id: string; name: string; domain: string | null; industry_source: string | null }
+
+/**
+ * Untagged saved jobs (tagged_at empty) and companies (industry_source empty),
+ * oldest id first, with what each call needs: a job's full description, a
+ * company's saved titles (up to 5) and a 1,500-character excerpt.
+ */
+export async function loadTagInputs(db: SupabaseClient, limit: { jobs?: number; companies?: number } = {}) {
+  const ev = await all<TagEv>(db, "intel_job_evidence", "id, signal_application_id, company_id, job_title, company_name, location, tagged_at")
+  const cos = await all<TagCo>(db, "intel_companies", "id, name, domain, industry_source")
+  const untaggedJobs = ev.filter((e) => !e.tagged_at), untaggedComps = cos.filter((c) => !c.industry_source)
+  const jobs = untaggedJobs.slice(0, limit.jobs), comps = untaggedComps.slice(0, limit.companies)
+
+  const compIds = new Set(comps.map((c) => c.id))
+  const compEv = ev.filter((e) => e.company_id && compIds.has(e.company_id))
+  const appIds = [...new Set([...jobs, ...compEv].map((e) => e.signal_application_id).filter((x): x is string => !!x))]
+  const desc = await loadDescriptions(db, appIds)
+  const d = (e: TagEv) => (e.signal_application_id ? desc.get(e.signal_application_id) ?? null : null)
+
+  const jobIn = new Map<string, JobInput>(jobs.map((e) => [e.id, { title: e.job_title, company: e.company_name, description: d(e) }]))
+  const compIn = new Map<string, CompanyInput>()
+  for (const c of comps) {
+    const mine = compEv.filter((e) => e.company_id === c.id)
+    const titles = [...new Set(mine.map((e) => e.job_title).filter((t): t is string => !!t))].slice(0, 5)
+    const withDesc = mine.find((e) => d(e))
+    compIn.set(c.id, { name: c.name, domain: c.domain, titles, excerpt: withDesc ? d(withDesc)!.slice(0, 1500) : null })
+  }
+  return { jobs, comps, jobIn, compIn, untagged: { jobs: untaggedJobs.length, companies: untaggedComps.length }, withDesc: jobs.filter((e) => d(e)).length }
+}
+
+// ── writes: only empty rows ───────────────────────────────────────────────────
+const blank = (v: string | null) => !(v ?? "").trim()
+
+/** Tags a job that is still untagged; fills its location from the first city only when it has none. */
+export async function writeJobTag(db: SupabaseClient, e: TagEv, t: JobTag, at: string): Promise<{ tagged: boolean; locationFilled: boolean }> {
+  const p = jobPatch(t, at)
+  const { data, error } = await db.from("intel_job_evidence").update(p).eq("id", e.id).is("tagged_at", null).select("id")
+  if (error) throw new Error(`job ${e.id}: ${error.message}`)
+  let locationFilled = false
+  if (data?.length && p.ai_cities.length && blank(e.location)) {
+    const { data: l, error: lErr } = await db.from("intel_job_evidence").update({ location: p.ai_cities[0] }).eq("id", e.id).or("location.is.null,location.eq.").select("id")
+    if (lErr) throw new Error(`job ${e.id} location: ${lErr.message}`)
+    locationFilled = !!l?.length
+  }
+  return { tagged: !!data?.length, locationFilled }
+}
+
+/** Sets a company's industry only when nothing (Claude or an edit) has set it. */
+export async function writeCompanyTag(db: SupabaseClient, c: TagCo, t: CompanyTag, at: string): Promise<boolean> {
+  const { data, error } = await db.from("intel_companies").update(companyPatch(t, at)).eq("id", c.id).is("industry_source", null).select("id")
+  if (error) throw new Error(`company ${c.id}: ${error.message}`)
+  return !!data?.length
+}
+
+// ── nightly ───────────────────────────────────────────────────────────────────
+export type TagCounts = { jobs_tagged: number; companies_tagged: number; tag_failed: number; tag_left_for_next_run: number; tag_cost_usd: number }
+
+async function pool<T>(items: T[], n: number, fn: (t: T) => Promise<void>) {
+  let i = 0
+  await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) await fn(items[i++]) }))
+}
+
+/**
+ * Tags whatever is untagged: the nightly sync's new saved jobs and companies.
+ * Standard API, six at a time. Starts no new call after `deadline` (epoch ms),
+ * so the route stays inside its time limit; what is left is tagged the next
+ * night. A failed call leaves its row untagged for the next night too.
+ */
+export async function tagNew(db: SupabaseClient, deadline: number): Promise<TagCounts> {
+  const client = new Anthropic({ timeout: 60_000, maxRetries: 1 })
+  const { jobs, comps, jobIn, compIn } = await loadTagInputs(db)
+  const out: TagCounts = { jobs_tagged: 0, companies_tagged: 0, tag_failed: 0, tag_left_for_next_run: 0, tag_cost_usd: 0 }
+  const at = () => new Date().toISOString()
+  await pool(jobs, 6, async (e) => {
+    if (Date.now() > deadline) { out.tag_left_for_next_run++; return }
+    try {
+      const m = await client.messages.create(jobParams(jobIn.get(e.id)!, "5m"))
+      out.tag_cost_usd += usageCost(m.usage, false)
+      const t = readAnswer(m, JobOut)
+      if ("error" in t) { out.tag_failed++; return }
+      if ((await writeJobTag(db, e, t, at())).tagged) out.jobs_tagged++
+    } catch { out.tag_failed++ }
+  })
+  await pool(comps, 6, async (c) => {
+    if (Date.now() > deadline) { out.tag_left_for_next_run++; return }
+    try {
+      const m = await client.messages.create(companyParams(compIn.get(c.id)!, "5m"))
+      out.tag_cost_usd += usageCost(m.usage, false)
+      const t = readAnswer(m, CompanyOut)
+      if ("error" in t) { out.tag_failed++; return }
+      if (await writeCompanyTag(db, c, t, at())) out.companies_tagged++
+    } catch { out.tag_failed++ }
+  })
+  out.tag_cost_usd = Math.round(out.tag_cost_usd * 10000) / 10000
   return out
 }
