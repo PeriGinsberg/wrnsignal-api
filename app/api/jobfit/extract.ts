@@ -17,6 +17,7 @@
 import crypto from "crypto"
 import { languagesShownInProfile, requiredLanguagesFromJob } from "./languageRequirement"
 import { POLICY } from "./policy"
+import { parseGradWindow, postingTargetsStudents } from "./gradWindow"
 import type {
   DegreeRequirement,
   EvidenceKind,
@@ -4954,6 +4955,8 @@ export function extractJobSignals(
   const location = detectLocationMode(jobTextRaw)
   const yearsRequired = extractYearsRequired(normalized)
   const gradYearHint = extractGradYearHint(normalized)
+  const gradWindow = parseGradWindow(jobTextRaw)
+  const targetsStudents = postingTargetsStudents(jobTextRaw, gradWindow)
 
   const mbaKeywords = asStringArray((POLICY as any)?.extraction?.mba?.keywords).map(norm)
   const govKeywords = asStringArray((POLICY as any)?.extraction?.government?.keywords).map(norm)
@@ -5704,6 +5707,8 @@ return {
     credentialDetail,
     credentialSponsored,
     gradYearHint,
+    gradWindow,
+    targetsStudents,
     requiredTools: required,
     flaggableTools,
     preferredTools: preferred,

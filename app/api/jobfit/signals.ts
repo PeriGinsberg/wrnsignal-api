@@ -5,6 +5,7 @@
 // Deterministic only. No prose generation logic here.
 
 import type { GateLedgerEntry } from "./gateLedger"
+import type { GradWindow } from "./gradWindow"
 
 export type Decision = "Priority Apply" | "Apply" | "Review" | "Pass"
 export type LocationConstraint = "constrained" | "not_constrained" | "unclear"
@@ -149,6 +150,9 @@ export type StructuredProfileSignals = {
   }
   tools: string[]
   gradYear: number | null
+  // "YYYY-MM" from the stored grad date when known; month-level graduation
+  // window checks use it (DEF-051).
+  gradDate?: string | null
   degreeStatus: "has_degree" | "in_progress" | "no_degree" | "unknown"
   yearsExperienceApprox: number | null
 
@@ -258,6 +262,10 @@ credentialRequired: boolean
   credentialDetail: string | null
   credentialSponsored: boolean
   gradYearHint: number | null
+  // Graduation window the posting screens for, and whether it is written for
+  // current students / new grads (DEF-051). Optional: absent on old payloads.
+  gradWindow?: GradWindow | null
+  targetsStudents?: boolean
   requiredTools: string[]
   /**
    * Tools that may be surfaced as a MISSING-tool risk. Subset of

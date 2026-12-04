@@ -16,6 +16,7 @@ import type {
   WhyCode,
 } from "./signals"
 import { hasRequiredDegree, jobHasNoReadableRequirements } from "./signals"
+import { GRAD_GATE_MONTHS, gradScreen, monthLabel, windowLabel } from "./gradWindow"
 import { getFinanceSubFamilyDistance, NON_DIFFERENTIATING_JOB_TOOLS } from "./extract"
 import { familyDisplayName } from "./deterministicBulletRendererV4"
 
@@ -1451,9 +1452,28 @@ export function scoreJobFit(
     }
   }
 
-  // Degree requirement risk
-  if (hasRequiredDegree(job.degrees, "bachelor") && profile.degreeStatus === "in_progress") {
-    const isGradThisYear = profile.gradYear === new Date().getFullYear()
+  // Degree requirement risk. Not a risk when the posting is written for
+  // students or new grads, or when the candidate's graduation date falls in
+  // the window it screens for; a date outside the window is RISK_GRAD_WINDOW
+  // below, not this (DEF-051).
+  const gradFitResult = gradScreen(job, profile)
+  const postingForStudents =
+    Boolean(job.targetsStudents) || Boolean(job.isTrainingProgram) || Boolean(job.internship?.isInternship)
+  if (
+    hasRequiredDegree(job.degrees, "bachelor") &&
+    profile.degreeStatus === "in_progress" &&
+    !postingForStudents &&
+    gradFitResult.kind === "unknown"
+  ) {
+    // Graduating within 12 months reads as "confirm the start date", not as
+    // "still working toward the degree". Month assumed June when only the year is known.
+    const now = new Date()
+    const gradYm = profile.gradDate
+      ? Number(profile.gradDate.slice(0, 4)) * 12 + Number(profile.gradDate.slice(5, 7)) - 1
+      : profile.gradYear
+        ? profile.gradYear * 12 + 5
+        : null
+    const isGradThisYear = gradYm !== null && gradYm - (now.getFullYear() * 12 + now.getMonth()) <= 12
     const amt = isGradThisYear ? computePenaltyAmount("grad_window_mismatch") : computePenaltyAmount("mba_required")
     penalties.push({
       key: "degree_in_progress",
@@ -1506,24 +1526,28 @@ export function scoreJobFit(
     })
   }
 
-  if (job.gradYearHint !== null && profile.gradYear !== null) {
-    const delta = Math.abs(profile.gradYear - job.gradYearHint)
-    if (delta >= 2) {
-      const amt = computePenaltyAmount("grad_window_mismatch")
-      penalties.push({
-        key: "grad_window_mismatch",
-        amount: amt,
-        note: "Graduation window mismatch",
-        risk: {
-          code: "RISK_GRAD_WINDOW",
-          job_fact: `Posting screens for graduation year around ${job.gradYearHint}.`,
-          profile_fact: `Profile graduation year is ${profile.gradYear}.`,
-          risk: "Graduation timing likely does not match what the posting is screening for.",
-          severity: "high",
-          weight: -amt,
-        },
-      })
-    }
+  // Graduation window (DEF-051): far outside or an excluded year is high (the
+  // gate also force-passes it); a few months outside is medium at half weight.
+  if (gradFitResult.kind === "outside" || gradFitResult.kind === "excluded") {
+    const far = gradFitResult.kind === "excluded" || gradFitResult.months > GRAD_GATE_MONTHS
+    const full = computePenaltyAmount("grad_window_mismatch")
+    const amt = far ? full : Math.round(full / 2)
+    const profileGrad = profile.gradDate ? monthLabel(profile.gradDate) : String(profile.gradYear)
+    penalties.push({
+      key: "grad_window_mismatch",
+      amount: amt,
+      note: "Graduation window mismatch",
+      risk: {
+        code: "RISK_GRAD_WINDOW",
+        job_fact: `Posting screens for graduation ${windowLabel(job)}.`,
+        profile_fact: `Profile graduation date is ${profileGrad}.`,
+        risk: far
+          ? "Graduation timing does not match what the posting is screening for."
+          : "Your graduation date falls just outside the window this posting screens for. Confirm with the recruiter whether they flex on it before you apply.",
+        severity: far ? "high" : "medium",
+        weight: -amt,
+      },
+    })
   }
 
   if (hasExplicitTools) {
