@@ -5,9 +5,13 @@
 // and inactive companies are left out. One response (about 2,500 companies on
 // prod); the page searches and pages in the browser. `search` is every
 // normalized spelling we hold, so "Tapestry, Inc." finds Tapestry.
+// `savedJobs` carries each saved job's role tag, regions and date for the
+// filters (lib/intel/filters.ts); regions come from lib/intel/regions.ts.
 import { type NextRequest } from "next/server"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
 import { all } from "@/lib/intel/plan"
+import { jobRegions } from "@/lib/intel/regions"
+import type { FilterJob } from "@/lib/intel/filters"
 import { fail, intelCaller } from "../_shared"
 
 export const runtime = "nodejs"
@@ -16,6 +20,7 @@ export const maxDuration = 60
 
 export type IntelListCompany = {
   id: string; name: string; industry: string[]; jobs: number; clients: number; contacts: number; lastSeen: string | null; search: string
+  savedJobs: FilterJob[]
 }
 
 export async function OPTIONS(req: NextRequest) {
@@ -29,15 +34,17 @@ export async function GET(req: NextRequest) {
       all<{ id: string; name: string; name_norm: string; industry_tags: string[] | null; merged_into_id: string | null; status: string }>(
         sb, "intel_companies", "id, name, name_norm, industry_tags, merged_into_id, status"),
       all<{ company_id: string; alias_norm: string }>(sb, "intel_company_aliases", "id, company_id, alias_norm"),
-      all<{ company_id: string; client_profile_id: string | null; saved_at: string }>(sb, "intel_job_evidence", "id, company_id, client_profile_id, saved_at"),
+      all<{ company_id: string; client_profile_id: string | null; saved_at: string; role_tag: string | null; ai_cities: string[] | null; location: string | null; work_mode: string | null }>(
+        sb, "intel_job_evidence", "id, company_id, client_profile_id, saved_at, role_tag, ai_cities, location, work_mode"),
       all<{ company_id: string | null }>(sb, "intel_contacts", "id, company_id"),
     ])
     const spell = new Map<string, Set<string>>()
     for (const a of aliases) { const s = spell.get(a.company_id) ?? new Set(); s.add(a.alias_norm); spell.set(a.company_id, s) }
-    const ev = new Map<string, { jobs: number; clients: Set<string>; last: string }>()
+    const ev = new Map<string, { jobs: number; clients: Set<string>; last: string; saved: FilterJob[] }>()
     for (const e of evidence) {
-      const x = ev.get(e.company_id) ?? { jobs: 0, clients: new Set<string>(), last: "" }
+      const x = ev.get(e.company_id) ?? { jobs: 0, clients: new Set<string>(), last: "", saved: [] }
       x.jobs++
+      x.saved.push({ role: e.role_tag, regions: jobRegions(e), saved: e.saved_at })
       if (e.client_profile_id) x.clients.add(e.client_profile_id)
       if (e.saved_at > x.last) x.last = e.saved_at
       ev.set(e.company_id, x)
@@ -53,6 +60,7 @@ export async function GET(req: NextRequest) {
           id: c.id, name: c.name, industry: c.industry_tags ?? [],
           jobs: x?.jobs ?? 0, clients: x?.clients.size ?? 0, contacts: ct.get(c.id) ?? 0, lastSeen: x?.last || null,
           search: [c.name_norm, ...(spell.get(c.id) ?? [])].join(" | "),
+          savedJobs: x?.saved ?? [],
         }
       })
       .sort((a, b) => b.jobs - a.jobs || b.contacts - a.contacts || a.name.localeCompare(b.name))
