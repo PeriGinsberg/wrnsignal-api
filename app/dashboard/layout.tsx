@@ -525,6 +525,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // True when this D2C account has an ACTIVE coach (from /api/profile's `coached`
   // gate). Gates the coached-only "Coaching Tools" nav item.
   const [coached, setCoached] = useState(false)
+  // True when this coach is on the Company Intel allowlist
+  // (INTEL_VIEWER_PROFILE_IDS). Gates the "Company Intel" nav item; the intel
+  // routes check the same list themselves.
+  const [intelViewer, setIntelViewer] = useState(false)
   // Beta-feedback slide-in (Phase 3). Mounted at layout level so it's
   // reachable from any coach page; nav trigger wired in Phase 4.
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -794,6 +798,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         setIsCoach(!!j.profile?.is_coach)
         if (!session?.user?.email && j.profile?.email) setSignedInEmail(j.profile.email)
         setCoached(!!j.profile?.coached)
+        if (j.profile?.is_coach) {
+          const a = await fetch("/api/coach/intel/access", { headers: { Authorization: `Bearer ${token}` } }).catch(() => null)
+          const aj = a?.ok ? await a.json().catch(() => null) : null
+          setIntelViewer(!!aj?.viewer)
+        }
       } catch {}
     }
     checkCoach()
@@ -1069,7 +1078,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         return { ...g, items }
       })
     : D2C_NAV
-  const navGroups = isCoach ? COACH_NAV : d2cNav
+  // Coach nav, with "Company Intel" after Job Queue for allowlisted coaches.
+  const coachNav: NavGroup[] = intelViewer
+    ? COACH_NAV.map((g) => {
+        if (g.header !== "COACHES CENTER") return g
+        const items = [...g.items]
+        const at = items.findIndex((i) => i.href === "/dashboard/coach/job-queue")
+        items.splice(at === -1 ? items.length : at + 1, 0, { href: "/dashboard/coach/intel", label: "Company Intel", matchPrefix: true })
+        return { ...g, items }
+      })
+    : COACH_NAV
+  const navGroups = isCoach ? coachNav : d2cNav
 
   // The one theme switch, in two parts.
   //

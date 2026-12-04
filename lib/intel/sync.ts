@@ -15,7 +15,7 @@
 // WHAT A RUN DOES
 //   - links new saved jobs and board companies, creating companies and their
 //     spellings as needed; RE-LINKS a row whose company name was edited
-//   - snapshots every linked saved job (title, company name, date saved) as
+//   - snapshots every linked saved job (title, company name, location, date saved) as
 //     permanent evidence; a later re-link moves the evidence, nothing removes it
 //   - adds new coach-added contacts, matched to an existing shared contact by
 //     LinkedIn URL or company + name first
@@ -80,7 +80,7 @@ export type Ops = {
   contactLinks: { id: string; contact_id: string }[]
   contactEdits: { id: string; patch: Partial<Pick<IntelContact, "first_name" | "last_name" | "title" | "email" | "linkedin_url" | "company_id">> }[]
   newGives: { contact_id: string; client_profile_id: string; network_contact_id: string; given_at: string; given_by: string | null; source: string }[]
-  newEvidence: { company_id: string; signal_application_id: string; client_profile_id: string; job_title: string | null; company_name: string | null; saved_at: string }[]
+  newEvidence: { company_id: string; signal_application_id: string; client_profile_id: string; job_title: string | null; company_name: string | null; location: string | null; saved_at: string }[]
   evidenceMoves: { signal_application_id: string; company_id: string }[]
   warnings: string[]
 }
@@ -176,7 +176,7 @@ export function diff(d: Loaded, p: Plan, s: State, newId: () => string = randomU
   const appById = new Map(d.apps.map((a) => [a.id, a]))
   for (const [id, key] of p.appKey) {
     const cid = companyId.get(key)!, cur = evidenceOf.get(id), a = appById.get(id)!
-    if (!cur) o.newEvidence.push({ company_id: cid, signal_application_id: id, client_profile_id: a.profile_id, job_title: a.job_title, company_name: a.company_name, saved_at: a.created_at })
+    if (!cur) o.newEvidence.push({ company_id: cid, signal_application_id: id, client_profile_id: a.profile_id, job_title: a.job_title, company_name: a.company_name, location: a.location?.trim() || null, saved_at: a.created_at })
     else if (cur !== cid) o.evidenceMoves.push({ signal_application_id: id, company_id: cid })
   }
 

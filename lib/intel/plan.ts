@@ -34,7 +34,7 @@ export async function all<T>(db: SupabaseClient, table: string, cols: string): P
 }
 
 // ── rows ─────────────────────────────────────────────────────────────────────
-export type App = { id: string; profile_id: string; company_name: string | null; job_title: string | null; job_url: string | null; company_id: string | null; created_at: string }
+export type App = { id: string; profile_id: string; company_name: string | null; job_title: string | null; job_url: string | null; location: string | null; company_id: string | null; created_at: string }
 // created_by_role / edited_by_role / edited_at: who added and who last edited a
 // board row (20260903_network_attribution.sql). The sync copies coach edits
 // only, never client edits.
@@ -49,7 +49,7 @@ export type Loaded = { apps: App[]; ncos: NCo[]; ncts: NCt[]; aliases: { alias: 
 
 export async function load(db: SupabaseClient): Promise<Loaded> {
   const [apps, ncos, ncts, aliases, profiles] = await Promise.all([
-    all<App>(db, "signal_applications", "id, profile_id, company_name, job_title, job_url, company_id, created_at"),
+    all<App>(db, "signal_applications", "id, profile_id, company_name, job_title, job_url, location, company_id, created_at"),
     all<NCo>(db, "network_companies", "id, client_profile_id, name, domain, created_by_role, edited_by_role"),
     all<NCt>(db, "network_contacts", "id, client_profile_id, company_id, first_name, last_name, title, email, linkedin_url, relationship, segment, source, notes, additional_info, created_by_role, created_by_id, created_at, edited_by_role, edited_at"),
     all<{ alias: string; canonical: string }>(db, "employer_aliases", "id, alias, canonical"),

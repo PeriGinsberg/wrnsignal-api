@@ -1,0 +1,58 @@
+// Run: npx tsx lib/intel/view.test.ts
+//
+// The Company Intel page helpers (lib/intel/view.ts) on made-up rows.
+
+import { boardUrl, giveStatus, groupRoles, isIntelViewer, roleKey, topLocations, verifyState, websiteUrl, type EvidenceRow } from "./view"
+
+let failures = 0
+function ok(label: string, cond: boolean, detail?: unknown) {
+  if (!cond) { failures++; console.error(`  FAIL  ${label}`, detail ?? "") }
+  else console.log(`  ok    ${label}`)
+}
+
+console.log("\nWho may open it")
+ok("listed id may", isIntelViewer("p1", "p0, p1 ,p2"))
+ok("unlisted id may not", !isIntelViewer("p3", "p0,p1"))
+ok("unset list means nobody", !isIntelViewer("p1", undefined) && !isIntelViewer("p1", ""))
+ok("no partial match", !isIntelViewer("p1", "p10"))
+
+console.log("\nRoles")
+ok("case, punctuation and brackets ignored", roleKey("Analyst (Summer 2027)") === roleKey("analyst"))
+ok("requisition numbers ignored", roleKey("Business Analyst R12345") === roleKey("Business Analyst") && roleKey("Business Analyst - JR-20417") === roleKey("Business Analyst"))
+ok("different roles stay apart", roleKey("Business Analyst") !== roleKey("Data Analyst"))
+const ev = (job_title: string | null, saved_at: string, location: string | null = null): EvidenceRow => ({ job_title, company_name: "Acme", location, saved_at })
+const groups = groupRoles([
+  ev("Business Analyst", "2026-10-01T00:00:00Z"), ev("business analyst (NYC)", "2026-11-05T00:00:00Z"),
+  ev("Business Analyst", "2026-09-01T00:00:00Z"), ev("Data Analyst", "2026-11-20T00:00:00Z"), ev(null, "2026-11-21T00:00:00Z"),
+])
+ok("grouped by role, most saved first", groups.length === 2 && groups[0].count === 3 && groups[1].role === "Data Analyst", groups)
+ok("the most used spelling names the role", groups[0].role === "Business Analyst")
+ok("last seen and example come from the newest", groups[0].lastSeen === "2026-11-05T00:00:00Z" && groups[0].example === "business analyst (NYC)")
+ok("a job with no title is left out", groups.reduce((n, g) => n + g.count, 0) === 4)
+const ties = groupRoles([ev("B", "2026-01-01T00:00:00Z"), ev("A", "2026-02-01T00:00:00Z")])
+ok("equal counts: most recent first", ties[0].role === "A")
+
+console.log("\nLocations")
+const locs = topLocations([ev("x", "2026-01-01", "New York, NY"), ev("x", "2026-01-01", "new york ny"), ev("x", "2026-01-01", "Boston, MA"), ev("x", "2026-01-01", " "), ev("x", "2026-01-01", null)])
+ok("spellings merged, blanks dropped, most frequent first", locs.length === 2 && locs[0].location === "New York, NY" && locs[0].count === 2, locs)
+
+console.log("\nLinks")
+ok("greenhouse board", boardUrl("greenhouse", "acme") === "https://job-boards.greenhouse.io/acme")
+ok("subdomain board", boardUrl("bamboohr", "acme") === "https://acme.bamboohr.com/careers")
+ok("workday has no link from a slug", boardUrl("workday", "acme") === null)
+ok("an odd slug gives no link", boardUrl("lever", "acme/../x") === null && boardUrl("lever", null) === null)
+ok("website from a bare domain", websiteUrl("acme.com") === "https://acme.com" && websiteUrl("https://www.acme.com/about") === "https://www.acme.com")
+ok("no website from junk", websiteUrl("acme") === null && websiteUrl(null) === null)
+
+console.log("\nGives and verification")
+const NOW = Date.parse("2026-12-04T00:00:00Z")
+ok("one give in 90 days: available", !giveStatus(["2026-11-01T00:00:00Z"], NOW).atLimit)
+const lim = giveStatus(["2026-11-01T00:00:00Z", "2026-10-01T00:00:00Z", "2026-01-01T00:00:00Z"], NOW)
+ok("two in 90 days: at limit, older gives ignored", lim.atLimit && lim.recent === 2, lim)
+ok("free again 90 days after the older of the two", lim.freeOn === "2026-12-30T00:00:00.000Z", lim.freeOn)
+ok("never verified", verifyState(null, NOW) === "never")
+ok("verified 7 months ago: re-verify", verifyState("2026-05-01T00:00:00Z", NOW) === "stale")
+ok("verified last month: current", verifyState("2026-11-01T00:00:00Z", NOW) === "current")
+
+console.log(failures ? `\n${failures} FAILED` : "\nall passed")
+if (failures) process.exit(1)

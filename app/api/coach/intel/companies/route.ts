@@ -1,0 +1,63 @@
+// app/api/coach/intel/companies/route.ts
+//
+// GET: every shared company (intel_companies) for the Company Intel list, with
+// its counts: saved jobs we have proof of, clients, contacts, last seen. Merged
+// and inactive companies are left out. One response (about 2,500 companies on
+// prod); the page searches and pages in the browser. `search` is every
+// normalized spelling we hold, so "Tapestry, Inc." finds Tapestry.
+import { type NextRequest } from "next/server"
+import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
+import { all } from "@/lib/intel/plan"
+import { fail, intelCaller } from "../_shared"
+
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+export const maxDuration = 60
+
+export type IntelListCompany = {
+  id: string; name: string; industry: string[]; jobs: number; clients: number; contacts: number; lastSeen: string | null; search: string
+}
+
+export async function OPTIONS(req: NextRequest) {
+  return corsOptionsResponse(req.headers.get("origin"))
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    const { sb } = await intelCaller(req)
+    const [cos, aliases, evidence, contacts] = await Promise.all([
+      all<{ id: string; name: string; name_norm: string; industry_tags: string[] | null; merged_into_id: string | null; status: string }>(
+        sb, "intel_companies", "id, name, name_norm, industry_tags, merged_into_id, status"),
+      all<{ company_id: string; alias_norm: string }>(sb, "intel_company_aliases", "id, company_id, alias_norm"),
+      all<{ company_id: string; client_profile_id: string | null; saved_at: string }>(sb, "intel_job_evidence", "id, company_id, client_profile_id, saved_at"),
+      all<{ company_id: string | null }>(sb, "intel_contacts", "id, company_id"),
+    ])
+    const spell = new Map<string, Set<string>>()
+    for (const a of aliases) { const s = spell.get(a.company_id) ?? new Set(); s.add(a.alias_norm); spell.set(a.company_id, s) }
+    const ev = new Map<string, { jobs: number; clients: Set<string>; last: string }>()
+    for (const e of evidence) {
+      const x = ev.get(e.company_id) ?? { jobs: 0, clients: new Set<string>(), last: "" }
+      x.jobs++
+      if (e.client_profile_id) x.clients.add(e.client_profile_id)
+      if (e.saved_at > x.last) x.last = e.saved_at
+      ev.set(e.company_id, x)
+    }
+    const ct = new Map<string, number>()
+    for (const c of contacts) if (c.company_id) ct.set(c.company_id, (ct.get(c.company_id) ?? 0) + 1)
+
+    const companies: IntelListCompany[] = cos
+      .filter((c) => !c.merged_into_id && c.status === "active")
+      .map((c) => {
+        const x = ev.get(c.id)
+        return {
+          id: c.id, name: c.name, industry: c.industry_tags ?? [],
+          jobs: x?.jobs ?? 0, clients: x?.clients.size ?? 0, contacts: ct.get(c.id) ?? 0, lastSeen: x?.last || null,
+          search: [c.name_norm, ...(spell.get(c.id) ?? [])].join(" | "),
+        }
+      })
+      .sort((a, b) => b.jobs - a.jobs || b.contacts - a.contacts || a.name.localeCompare(b.name))
+    return withCorsJson(req, { ok: true, companies })
+  } catch (err) {
+    return fail(req, err)
+  }
+}

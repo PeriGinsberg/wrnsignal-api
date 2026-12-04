@@ -25,7 +25,7 @@ const profiles: Profile[] = [
 ]
 const DAY1 = "2026-11-20T12:00:00Z"
 const app = (id: string, profile_id: string, company_name: string, job_title: string, created_at = DAY1): App =>
-  ({ id, profile_id, company_name, job_title, job_url: null, company_id: null, created_at })
+  ({ id, profile_id, company_name, job_title, job_url: null, location: profile_id === P1 ? " New York, NY " : "", company_id: null, created_at })
 const nco = (id: string, client_profile_id: string, name: string, created_by_role = "coach", domain: string | null = null): NCo =>
   ({ id, client_profile_id, name, domain, created_by_role, edited_by_role: null })
 const nct = (id: string, client_profile_id: string, company_id: string | null, first_name: string, last_name: string,
@@ -110,7 +110,8 @@ const o1 = run(d1, emptyState())
 ok("two companies (Acme, Globex), Testco left out", o1.newCompanies.map((c) => c.name).sort().join() === "Acme,Globex", o1.newCompanies)
 ok("a new company takes the coach's board domain on insert", o1.newCompanies.find((c) => c.name === "Acme")?.domain === "acme.com" && o1.companyEdits.length === 0)
 ok("both real saved jobs linked, with evidence", o1.appLinks.length === 2 && o1.newEvidence.length === 2)
-ok("evidence snapshots title, company name and date", o1.newEvidence.some((e) => e.signal_application_id === "a1" && e.job_title === "Analyst" && e.company_name === "Acme Inc" && e.saved_at === DAY1))
+ok("evidence snapshots title, company name, location and date", o1.newEvidence.some((e) => e.signal_application_id === "a1" && e.job_title === "Analyst" && e.company_name === "Acme Inc" && e.location === "New York, NY" && e.saved_at === DAY1))
+ok("a blank location is stored as null", o1.newEvidence.find((e) => e.signal_application_id === "a2")?.location === null)
 ok("four coach contacts shared (Jane, Sam, Ray, Lia)", o1.newContacts.map((c) => c.first_name).sort().join() === "Jane,Lia,Ray,Sam", o1.newContacts)
 ok("client-added and personal contacts are not shared", !o1.newContacts.some((c) => ["Cara", "Mo"].includes(c.first_name)) && !o1.contactLinks.some((l) => ["k2", "k4"].includes(l.id)))
 ok("one give per contact", o1.newGives.length === 4)
