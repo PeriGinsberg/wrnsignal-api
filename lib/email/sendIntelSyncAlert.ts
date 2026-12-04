@@ -2,8 +2,9 @@
  * Nightly intel sync alert (app/api/internal/intel/sync).
  *
  * Same Postmark client, stream, sender and inbox as sendIngestAlert, and the
- * same rule: it sends only when something is wrong (a failed run, or an
- * earlier run found crashed). Postmark is imported lazily so the module loads
+ * same rule: it sends only when something is wrong (a failed run, an earlier
+ * run found crashed, or no Healthchecks URL on production, so nobody would
+ * notice the cron stopping). Postmark is imported lazily so the module loads
  * without mail credentials. Subject and body are pure.
  */
 
@@ -15,6 +16,7 @@ export type IntelSyncAlert = {
   runId: string | null
   error: string | null   // this run failed
   crashed: string[]      // earlier runs that never finished
+  noHealthcheck?: boolean // production has no INTEL_SYNC_HEALTHCHECK_URL
 }
 
 function esc(s: string): string {
@@ -23,12 +25,15 @@ function esc(s: string): string {
 
 export function intelAlertSubject(a: IntelSyncAlert): string {
   const env = a.environment === "production" ? "" : " " + a.environment
-  return a.error ? `[SIGNAL${env}] intel sync failed` : `[SIGNAL${env}] intel sync: an earlier run never finished`
+  if (a.error) return `[SIGNAL${env}] intel sync failed`
+  if (a.crashed.length) return `[SIGNAL${env}] intel sync: an earlier run never finished`
+  return `[SIGNAL${env}] intel sync: Healthchecks is not being pinged`
 }
 
 export function intelAlertBody(a: IntelSyncAlert): string {
   const out: string[] = []
   if (a.error) out.push("The nightly intel sync failed. Changes made before the failure stand; the sync is safe", "to re-run, and the next run finishes the rest.", "", `Error: ${a.error}`, "")
+  if (a.noHealthcheck) out.push("INTEL_SYNC_HEALTHCHECK_URL is not set on this deployment, so Healthchecks gets no ping and would", "not notice the nightly sync stopping. Set it on the wrnsignal-api project, Production only (never", "staging), then redeploy: environment variables reach new deployments only.", "")
   if (a.crashed.length) out.push("These earlier runs started and never finished (crashed or timed out). They are now marked failed:", ...a.crashed.map((c) => `  ${c}`), "")
   out.push(`Run: ${a.runId ?? "(not started)"}`, "History: SELECT * FROM intel_sync_runs ORDER BY started_at DESC LIMIT 10;",
     "Re-run by hand: tests/intel/sync.ts --target <env> --apply, or call the route with the cron secret.")

@@ -57,6 +57,10 @@ export default function CompanyIntelCompanyPage() {
   }, [companyId, router])
 
   const locations = useMemo(() => topLocations(data?.evidence ?? []), [data])
+  // No job at this company has a location: drop the column rather than a
+  // column of "Not given".
+  const anyLocation = locations.length > 0
+  const jobCols = anyLocation ? "minmax(220px, 3fr) minmax(140px, 2fr) 110px" : "minmax(220px, 1fr) 110px"
 
   const frame = { padding: "24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 1280, margin: "0 auto", color: T.TEXT, display: "flex", flexDirection: "column" as const, gap: 16 }
   const back = <a href="/dashboard/coach/intel" style={{ ...linkStyle, fontSize: TYPE.secondary }}>← Company Intel</a>
@@ -112,11 +116,11 @@ export default function CompanyIntelCompanyPage() {
             <div style={{ color: T.MUTED }}>No saved jobs yet. This company is on a networking board only.</div>
           ) : (
             <>
-              <Table head={["Job", "Location", "Saved"]} cols="minmax(220px, 3fr) minmax(140px, 2fr) 110px">
+              <Table head={anyLocation ? ["Job", "Location", "Saved"] : ["Job", "Saved"]} cols={jobCols}>
                 {(allJobs ? evidence : evidence.slice(0, TOP_JOBS)).map((e) => (
-                  <Row key={e.id} cols="minmax(220px, 3fr) minmax(140px, 2fr) 110px">
+                  <Row key={e.id} cols={jobCols}>
                     <b>{e.job_title || "Untitled job"}</b>
-                    <span style={{ color: e.location ? T.TEXT : T.MUTED }}>{e.location || "Not given"}</span>
+                    {anyLocation && <span style={{ color: e.location ? T.TEXT : T.MUTED }}>{e.location || "Not given"}</span>}
                     <span style={{ color: T.MUTED, whiteSpace: "nowrap" }}>{shortDate(e.saved_at, now)}</span>
                   </Row>
                 ))}

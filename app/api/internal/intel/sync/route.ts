@@ -8,6 +8,9 @@
 //     (sendIntelSyncAlert). Opt-in per environment with MONITOR_ALERTS_ENABLED,
 //     like the artifact-write monitor, so staging (which deploys as
 //     "production" and runs this cron against dev) does not mail.
+//     Also when production has no INTEL_SYNC_HEALTHCHECK_URL (2026-12-04: the
+//     variable was missing and the first cron pinged nothing, silently).
+//     Production only: previews share MONITOR_ALERTS_ENABLED and have no URL.
 //   - HEALTHCHECKS.IO, pinged on success and on /fail. INTEL_SYNC_HEALTHCHECK_URL
 //     is set on the PRODUCTION project only, never staging: staging pinging the
 //     production check would keep it green while production was dead. If the
@@ -50,10 +53,11 @@ export async function GET(req: NextRequest) {
   if (out.status === "skipped") return Response.json({ ok: true, ...out })
 
   const failed = out.status === "failed"
+  const noHealthcheck = !process.env.INTEL_SYNC_HEALTHCHECK_URL && process.env.VERCEL_ENV === "production"
   let alerted = false
-  if ((failed || out.crashed.length) && process.env.MONITOR_ALERTS_ENABLED === "true") {
+  if ((failed || out.crashed.length || noHealthcheck) && process.env.MONITOR_ALERTS_ENABLED === "true") {
     try {
-      await sendIntelSyncAlert({ environment, runId: out.runId, error: failed ? out.error : null, crashed: out.crashed })
+      await sendIntelSyncAlert({ environment, runId: out.runId, error: failed ? out.error : null, crashed: out.crashed, noHealthcheck })
       alerted = true
     } catch (e: any) {
       console.error("[intel/sync] alert email failed:", e?.message ?? e)
