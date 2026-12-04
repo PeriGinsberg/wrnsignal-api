@@ -15,7 +15,8 @@
 // WHAT A RUN DOES
 //   - links new saved jobs and board companies, creating companies and their
 //     spellings as needed; RE-LINKS a row whose company name was edited
-//   - snapshots every linked saved job (title, company name, location, date saved) as
+//   - snapshots every linked saved job (title, company name, location by the
+//     rule in lib/intel/location.ts, date saved) as
 //     permanent evidence; a later re-link moves the evidence, nothing removes it
 //   - adds new coach-added contacts, matched to an existing shared contact by
 //     LinkedIn URL or company + name first
@@ -33,6 +34,7 @@
 import { randomUUID } from "node:crypto"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { all, buildPlan, clean, load, norm, type Loaded, type Plan } from "./plan"
+import { loadLocationSources, pickLocation } from "./location"
 
 // ── state: what the intel tables hold now ────────────────────────────────────
 export type IntelCompany = { id: string; name_norm: string; domain: string | null; intel_edited_at: string | null }
@@ -295,6 +297,18 @@ export type Totals = { companies: number; aliases: number; contacts: number; giv
 export const totalsOf = (s: State): Totals =>
   ({ companies: s.companies.length, aliases: s.aliases.length, contacts: s.contacts.length, gives: s.gives.length, evidence: s.evidence.length })
 
+/**
+ * New evidence gets its location by the rule in lib/intel/location.ts: the
+ * saved job's own location, else the JobFit city, else the job queue posting,
+ * else "Remote". diff() stays pure and sets the first; this reads the rest.
+ */
+export async function locateEvidence(db: SupabaseClient, d: Loaded, o: Ops): Promise<void> {
+  if (!o.newEvidence.length) return
+  const appById = new Map(d.apps.map((a) => [a.id, a]))
+  const src = await loadLocationSources(db, o.newEvidence.map((e) => appById.get(e.signal_application_id)!))
+  for (const e of o.newEvidence) e.location = pickLocation(src.get(e.signal_application_id)!)
+}
+
 export type SyncResult = { counts: Counts; before: Totals; after: Totals; warnings: string[]; ops: Ops; loaded: Loaded; plan: Plan }
 
 /** Load, plan, diff and (unless dryRun) apply. `after` is re-read from the database. */
@@ -303,6 +317,7 @@ export async function syncIntel(db: SupabaseClient, opts: { dryRun?: boolean } =
   const plan = buildPlan(loaded)
   const state = await loadState(db)
   const ops = diff(loaded, plan, state)
+  await locateEvidence(db, loaded, ops)
   if (!opts.dryRun) await apply(db, ops)
   const after = opts.dryRun ? totalsOf(state) : totalsOf(await loadState(db))
   return { counts: countOps(ops), before: totalsOf(state), after, warnings: ops.warnings, ops, loaded, plan }

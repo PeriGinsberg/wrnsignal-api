@@ -25,7 +25,7 @@ const profiles: Profile[] = [
 ]
 const DAY1 = "2026-11-20T12:00:00Z"
 const app = (id: string, profile_id: string, company_name: string, job_title: string, created_at = DAY1): App =>
-  ({ id, profile_id, company_name, job_title, job_url: null, location: profile_id === P1 ? " New York, NY " : "", company_id: null, created_at })
+  ({ id, profile_id, company_name, job_title, job_url: null, location: profile_id === P1 ? " New York, NY " : "", jobfit_run_id: null, company_id: null, created_at })
 const nco = (id: string, client_profile_id: string, name: string, created_by_role = "coach", domain: string | null = null): NCo =>
   ({ id, client_profile_id, name, domain, created_by_role, edited_by_role: null })
 const nct = (id: string, client_profile_id: string, company_id: string | null, first_name: string, last_name: string,

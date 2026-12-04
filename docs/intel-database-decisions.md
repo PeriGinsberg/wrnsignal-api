@@ -89,6 +89,6 @@ Cut for v1: company type, size, founded, "clients in".
 ## Parked for the build
 
 - Master role list (about 30 to 40 tags) with automatic matching of client roles typed in SIGNAL (100 clients currently use 349 different role names).
-- Job role tagging by Claude from the full description at save time, stored on the job.
+- Claude reads the city and the role tag from the full job description at save time, stores both on the job, and backfills existing jobs. (Most saved jobs have no city anywhere today: on prod 2026-12-04, 707 of 2,306 evidence rows had a place from the saved job, the JobFit city or the job queue posting.)
 - Client names in exports so the client picker shows names.
 - Erin's campaign script columns, so the Erin list drops straight in.
