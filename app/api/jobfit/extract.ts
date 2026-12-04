@@ -4725,7 +4725,7 @@ export function extractJobSignals(
   const jobTitleIsProductManagement =
     /\b(product manager|associate product manager|apm|product owner|senior product manager|principal product manager|group product manager|staff product manager|technical product manager|growth product manager|product lead|head of product|vp of product|vp product|director of product|chief product officer)\b/i.test(
       jobTitleSlice
-    )
+    ) || /\b(product management|product intern|pm intern)\b/i.test(userTitleNorm || "")
 
   // PR / communications agency "account" titles. At a PR or comms
   // agency, "Account Coordinator / Executive / Supervisor / Director"

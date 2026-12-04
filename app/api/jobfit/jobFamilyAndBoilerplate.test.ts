@@ -69,5 +69,21 @@ for (const line of [
     !units.some((u) => u.key === "drafting_documentation"), units.map((u) => u.key).join(","))
 }
 
+// DEF-055 (C019): PM intern titles. A body line "interest in software
+// development" must not make it IT_Software, which the field gate blocks.
+const PM_BODY = `What You'll Do
+Own a feature from discovery through launch. Define requirements and user stories with engineering.
+What You Bring
+Technical curiosity and an interest in software development, product management, and emerging technologies.`
+
+console.log("product management in the title")
+for (const t of ["Summer 2027 Internship - Product Management Intern, Card Tech",
+  "Campus Undergraduate Summer Internship Program - 2027 Digital Product Management",
+  "Product Intern - Summer 2027", "PM Intern"]) {
+  ok(`'${t}' is ProductManagement`, family(t, PM_BODY) === "ProductManagement", family(t, PM_BODY))
+}
+ok("'Product Marketing Intern' is not ProductManagement",
+  family("Product Marketing Intern", PM_BODY) !== "ProductManagement", family("Product Marketing Intern", PM_BODY))
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
