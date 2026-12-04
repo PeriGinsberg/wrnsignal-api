@@ -4,8 +4,8 @@
 // Every company SIGNAL has proof of, filled nightly by the intel sync
 // (lib/intel/sync.ts). Search matches every spelling we hold. A row opens the
 // company page. Open only to INTEL_VIEWER_PROFILE_IDS (app/api/coach/intel).
-// Filters: role, industry, region, saved since, has contacts
-// (lib/intel/filters.ts). Role, region and saved since must hold on the same
+// Filters: role, industry, region, metro, saved since, has contacts, and a sort
+// (lib/intel/filters.ts). Role, region, metro and saved since must hold on the same
 // saved job; tags come from Claude (docs/intel-tagging-plan.md).
 // Decisions: docs/intel-database-decisions.md.
 
@@ -18,8 +18,8 @@ import type { IntelListCompany } from "../../../api/coach/intel/companies/route"
 import { displayName, shortDate } from "../../../../lib/intel/view"
 import { chip } from "./ui"
 import { INDUSTRY_TAGS, ROLE_TAG_NAMES } from "../../../../lib/intel/roles"
-import { REGIONS } from "../../../../lib/intel/regions"
-import { NO_FILTERS, SINCE, anyFilterOn, companyMatches, jobFiltersOn, matchingJobs, type IntelFilters, type SinceKey } from "../../../../lib/intel/filters"
+import { METROS, REGIONS } from "../../../../lib/intel/regions"
+import { NO_FILTERS, SINCE, SORTS, anyFilterOn, companyMatches, jobFiltersOn, matchingJobs, sortRows, type IntelFilters, type SinceKey, type SortKey } from "../../../../lib/intel/filters"
 
 const PAGE = 50
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
@@ -31,6 +31,7 @@ export default function CompanyIntelPage() {
   const [shown, setShown] = useState(PAGE)
   const [f, setF] = useState<IntelFilters>(NO_FILTERS)
   const set = (patch: Partial<IntelFilters>) => setF((cur) => ({ ...cur, ...patch }))
+  const [sort, setSort] = useState<SortKey>("most")
 
   useEffect(() => {
     let live = true
@@ -51,14 +52,15 @@ export default function CompanyIntelPage() {
 
   // How many companies each option would find on its own, for the option labels.
   const optionCounts = useMemo(() => {
-    const role = new Map<string, number>(), region = new Map<string, number>(), industry = new Map<string, number>()
+    const role = new Map<string, number>(), region = new Map<string, number>(), metro = new Map<string, number>(), industry = new Map<string, number>()
     const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1)
     for (const c of companies ?? []) {
       for (const r of new Set(c.savedJobs.map((j) => j.role).filter((x): x is string => !!x))) bump(role, r)
       for (const r of new Set(c.savedJobs.flatMap((j) => j.regions))) bump(region, r)
+      for (const m of new Set(c.savedJobs.flatMap((j) => j.metros))) bump(metro, m)
       for (const t of c.industry) bump(industry, t)
     }
-    return { role, region, industry }
+    return { role, region, metro, industry }
   }, [companies])
 
   const jobOn = jobFiltersOn(f)
@@ -66,10 +68,9 @@ export default function CompanyIntelPage() {
     const k = squash(q)
     const now = Date.now()
     const hit = (companies ?? []).filter((c) => (!k || c.search.includes(k)) && companyMatches(c, f, now))
-    if (!jobOn) return hit.map((c) => ({ c, matching: c.jobs }))
-    return hit.map((c) => ({ c, matching: matchingJobs(c, f, now) }))
-      .sort((a, b) => b.matching - a.matching || b.c.contacts - a.c.contacts || a.c.name.localeCompare(b.c.name))
-  }, [companies, q, f, jobOn])
+    const scored = hit.map((c) => ({ c, name: displayName(c.name), contacts: c.contacts, matching: jobOn ? matchingJobs(c, f, now) : c.jobs }))
+    return sortRows(scored, sort)
+  }, [companies, q, f, jobOn, sort])
   useEffect(() => setShown(PAGE), [q, f])
   const filtered = !!q || anyFilterOn(f)
 
@@ -96,17 +97,21 @@ export default function CompanyIntelPage() {
             options={[...INDUSTRY_TAGS].sort().map((t) => ({ value: t, label: `${t} (${optionCounts.industry.get(t) ?? 0})` }))} />
           <Pick label="Region" value={f.region} onChange={(region) => set({ region })} all="Any region"
             options={REGIONS.map((r) => ({ value: r, label: `${r} (${optionCounts.region.get(r) ?? 0})` }))} />
+          <Pick label="Metro" value={f.metro} onChange={(metro) => set({ metro })} all="Any metro"
+            options={METROS.map((m) => ({ value: m, label: `${m} (${optionCounts.metro.get(m) ?? 0})` }))} />
           <Pick label="Saved since" value={f.since} onChange={(since) => set({ since: since as SinceKey })}
             options={SINCE.map((x) => ({ value: x.key, label: x.label }))} />
           <label style={{ display: "flex", alignItems: "center", gap: 8, height: 44, cursor: "pointer", fontWeight: 700 }}>
             <input type="checkbox" checked={f.hasContacts} onChange={(e) => set({ hasContacts: e.target.checked })} style={{ width: 18, height: 18 }} />
             Has contacts
           </label>
+          <Pick label="Sort" value={sort} onChange={(v) => setSort(v as SortKey)}
+            options={SORTS.map((x) => ({ value: x.key, label: x.key === "most" && !jobOn ? "Most saved jobs" : x.label }))} />
         </div>
         {anyFilterOn(f) && (
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 12, flexWrap: "wrap" }}>
             <span style={{ color: T.MUTED, fontSize: TYPE.secondary }}>
-              {jobOn ? "Role, region and saved since must all hold on the same saved job." : "Filters on."}
+              {jobOn ? "Role, region, metro and saved since must all hold on the same saved job." : "Filters on."}
             </span>
             <button type="button" style={btnSecondary} onClick={() => setF(NO_FILTERS)}>Clear filters</button>
           </div>
@@ -118,7 +123,7 @@ export default function CompanyIntelPage() {
       {companies && (
         <>
           <div style={{ color: T.MUTED, fontSize: TYPE.secondary }}>
-            <b style={{ color: T.TEXT }}>{rows.length.toLocaleString()}</b> {filtered ? `of ${companies.length.toLocaleString()} ` : ""}companies · {jobOn ? "most matching saved jobs first" : "most saved jobs first"}
+            <b style={{ color: T.TEXT }}>{rows.length.toLocaleString()}</b> {filtered ? `of ${companies.length.toLocaleString()} ` : ""}companies · {sort === "az" ? "A to Z" : sort === "za" ? "Z to A" : jobOn ? "most matching saved jobs first" : "most saved jobs first"}
           </div>
           {rows.length === 0 && (
             <div style={{ ...card, padding: 24, color: T.MUTED }}>

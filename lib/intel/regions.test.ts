@@ -3,7 +3,7 @@
 // The region filter's reading of places (lib/intel/regions.ts), on the
 // spellings found on prod (tests/intel/probe-regions.ts, 2026-12-04).
 
-import { jobRegions, regionsOfPlace } from "./regions"
+import { jobMetros, jobRegions, metrosOfPlace, regionsOfPlace } from "./regions"
 
 let failures = 0
 function ok(label: string, got: unknown, want: unknown) {
@@ -35,6 +35,20 @@ ok("several cities, several regions", jobRegions({ ai_cities: ["Overland Park, K
 ok("saved location adds to Claude's cities", jobRegions({ ai_cities: ["Chicago, IL"], location: "NYC", work_mode: null }), ["Northeast", "Midwest"])
 ok("remote work mode is Remote", jobRegions({ ai_cities: [], location: null, work_mode: "remote" }), ["Remote"])
 ok("nothing known, no region", jobRegions({ ai_cities: null, location: null, work_mode: "not stated" }), [])
+
+console.log("\nMetros")
+for (const [s, want] of [
+  ["New York, NY", ["NYC area"]], ["NYC", ["NYC area"]], ["NY, NY", ["NYC area"]], ["New York, NY (+1 other)", ["NYC area"]],
+  ["Jersey City, NJ", ["NYC area"]], ["Hoboken", ["NYC area"]], ["Morris Twp, NJ", ["NYC area"]], ["Stamford, CT", ["NYC area"]],
+  ["Cambridge, MA", ["Boston"]], ["Boston", ["Boston"]], ["philly", ["Philadelphia"]], ["Wilmington, DE", ["Philadelphia"]],
+  ["Washington, DC", ["DC area"]], ["Washington DC", ["DC area"]], ["Arlington, VA", ["DC area"]], ["Arlington, TX", ["Dallas"]],
+  ["Miami", ["Miami / South Florida"]], ["Hallandale Beach, FL", ["Miami / South Florida"]], ["15701 SW 29th St, Miramar, FL, 33027, US", ["Miami / South Florida"]],
+  ["Atlanta", ["Atlanta"]], ["Buffalo Grove, IL", ["Chicago"]], ["Houston, TX", ["Houston"]], ["Pasadena, CA", ["LA"]], ["Pasadena, TX", ["Houston"]],
+  ["Los Angeles", ["LA"]], ["San Francisco Bay Area", ["SF Bay Area"]], ["Palo Alto, CA", ["SF Bay Area"]], ["Bellevue, WA", ["Seattle"]],
+  ["Broomfield, CO", ["Denver"]], ["Boston/washington", ["Boston", "DC area"]],
+  ["Buffalo, NY", []], ["Orlando, FL", []], ["Remote", []], ["Pasadena", []], ["", []],
+] as [string, string[]][]) ok(`metro "${s}"`, metrosOfPlace(s), want)
+ok("a job's metros from Claude's cities and its saved location", jobMetros({ ai_cities: ["Chicago, IL", "Seattle, WA"], location: "NYC" }), ["NYC area", "Chicago", "Seattle"])
 
 if (failures) { console.error(`\n${failures} failed`); process.exit(1) }
 console.log("\nall passed")

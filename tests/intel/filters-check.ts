@@ -4,7 +4,7 @@
 // find: option counts and sample companies. Company names only.
 //   NODE_OPTIONS=--use-system-ca npx tsx tests/intel/filters-check.ts --target prod
 import { all } from "../../lib/intel/plan"
-import { jobRegions, REGIONS } from "../../lib/intel/regions"
+import { jobMetros, jobRegions, METROS, REGIONS } from "../../lib/intel/regions"
 import { NO_FILTERS, companyMatches, matchingJobs, type FilterCompany, type IntelFilters } from "../../lib/intel/filters"
 import { connect } from "./cli"
 async function main() {
@@ -14,9 +14,10 @@ async function main() {
   const ct = await all<{ company_id: string | null }>(db, "intel_contacts", "id, company_id")
   const nContacts = new Map<string, number>(); for (const c of ct) if (c.company_id) nContacts.set(c.company_id, (nContacts.get(c.company_id) ?? 0) + 1)
   const list = cos.filter((c) => !c.merged_into_id && c.status === "active").map((c) => ({ name: c.name, industry: c.industry_tags ?? [], contacts: nContacts.get(c.id) ?? 0,
-    savedJobs: ev.filter((e) => e.company_id === c.id).map((e) => ({ role: e.role_tag, regions: jobRegions(e), saved: e.saved_at })) })) as (FilterCompany & { name: string })[]
+    savedJobs: ev.filter((e) => e.company_id === c.id).map((e) => ({ role: e.role_tag, regions: jobRegions(e), metros: jobMetros(e), saved: e.saved_at })) })) as (FilterCompany & { name: string })[]
   console.log(`companies ${list.length}; saved jobs with a region: ${list.flatMap((c) => c.savedJobs).filter((j) => j.regions.length).length} of ${ev.length}`)
   for (const r of REGIONS) console.log(`  ${r}: ${list.filter((c) => companyMatches(c, { ...NO_FILTERS, region: r })).length} companies`)
+  for (const m of METROS) console.log(`  metro ${m}: ${list.filter((c) => companyMatches(c, { ...NO_FILTERS, metro: m })).length} companies`)
   const show = (label: string, f: Partial<IntelFilters>) => {
     const hit = list.filter((c) => companyMatches(c, { ...NO_FILTERS, ...f })).map((c) => ({ c, n: matchingJobs(c, { ...NO_FILTERS, ...f }) })).sort((a, b) => b.n - a.n)
     console.log(`\n${label}: ${hit.length} companies`); for (const { c, n } of hit.slice(0, 6)) console.log(`  ${c.name} (${n})`)

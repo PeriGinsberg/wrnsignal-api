@@ -9,6 +9,7 @@
 // US states go to the four US Census regions. A remote job is Remote, a city
 // abroad is Outside the US. A place this cannot read gives no region: it is
 // never guessed. A job listed in several cities is in every region they fall in.
+// Metros (the Metro filter) are at the end: 13 metro areas by city list.
 
 export const REGIONS = ["Northeast", "Midwest", "South", "West", "Remote", "Outside the US"] as const
 export type Region = (typeof REGIONS)[number]
@@ -91,4 +92,91 @@ export function jobRegions(j: { ai_cities: string[] | null; location: string | n
   for (const r of regionsOfPlace(j.location)) out.add(r)
   if (j.work_mode === "remote") out.add("Remote")
   return REGIONS.filter((r) => out.has(r))
+}
+
+// ── metros (Peri, 2026-12-04) ─────────────────────────────────────────────────
+// The 13 metro areas of the Metro filter. A place is in a metro when its city
+// and state are on that metro's list (the core city and the suburbs and nearby
+// cities saved jobs actually name), or, for the DC area, when the state is DC.
+// A city on no list gives no metro: never guessed from the state alone. LA
+// includes Orange County (Irvine, Newport Beach, Santa Ana).
+export const METROS = [
+  "NYC area", "Boston", "Philadelphia", "DC area", "Miami / South Florida", "Atlanta", "Chicago",
+  "Dallas", "Houston", "LA", "SF Bay Area", "Seattle", "Denver",
+] as const
+export type Metro = (typeof METROS)[number]
+
+const METRO_CITIES: Record<Metro, Record<string, string[]>> = {
+  "NYC area": {
+    NY: ["new york", "new york city", "nyc", "ny", "manhattan", "brooklyn", "bronx", "queens", "staten island", "long island city",
+      "white plains", "yonkers", "harrison", "rye", "purchase", "tarrytown", "mineola", "floral park", "garden city", "melville",
+      "hauppauge", "valhalla", "armonk", "new rochelle", "great neck", "jericho", "uniondale", "elmsford", "port washington", "farmingdale",
+      "long island"],
+    NJ: ["jersey city", "new jersey city", "hoboken", "newark", "morristown", "morris twp", "morris township", "parsippany", "montvale",
+      "edison", "new brunswick", "piscataway", "iselin", "florham park", "short hills", "summit", "paramus", "secaucus", "weehawken",
+      "fort lee", "east rutherford", "whippany", "basking ridge", "bridgewater", "berkeley heights", "clark", "woodbridge", "red bank",
+      "holmdel", "hackensack", "livingston", "roseland", "rahway", "kenilworth", "harrison", "princeton", "branchburg", "mahwah", "avenel",
+      "raritan", "madison"],
+    CT: ["stamford", "greenwich", "norwalk"],
+  },
+  Boston: { MA: ["boston", "cambridge", "somerville", "waltham", "burlington", "quincy", "newton", "needham", "lexington", "woburn",
+    "framingham", "brookline", "medford", "bedford", "wellesley", "braintree", "canton", "watertown", "marlborough", "chelsea", "east boston",
+    "andover", "raynham", "mansfield"] },
+  Philadelphia: {
+    PA: ["philadelphia", "philly", "king of prussia", "conshohocken", "west conshohocken", "wayne", "malvern", "radnor", "bala cynwyd",
+      "plymouth meeting", "horsham", "blue bell", "fort washington", "exton", "media", "newtown square", "west chester"],
+    NJ: ["camden", "cherry hill", "mount laurel", "moorestown"],
+    DE: ["wilmington"],
+  },
+  "DC area": {
+    VA: ["arlington", "alexandria", "mclean", "reston", "tysons", "tysons corner", "herndon", "fairfax", "falls church", "chantilly", "vienna", "sterling"],
+    MD: ["bethesda", "rockville", "silver spring", "gaithersburg", "college park", "chevy chase", "north bethesda", "hyattsville", "clarksburg"],
+  },
+  "Miami / South Florida": { FL: ["miami", "miami beach", "miami gardens", "miramar", "fort lauderdale", "hollywood", "hallandale beach",
+    "boca raton", "west palm beach", "palm beach", "delray beach", "coral gables", "doral", "aventura", "plantation", "sunrise",
+    "pembroke pines", "weston", "jupiter", "pompano beach", "deerfield beach", "coral springs", "davie", "palm beach gardens", "boynton beach",
+    "dania beach", "parkland", "north miami", "sunny isles beach"] },
+  Atlanta: { GA: ["atlanta", "alpharetta", "marietta", "sandy springs", "decatur", "duluth", "kennesaw", "roswell", "norcross", "smyrna", "peachtree corners"] },
+  Chicago: { IL: ["chicago", "evanston", "oak brook", "oakbrook", "oakbrook terrace", "schaumburg", "naperville", "deerfield", "downers grove",
+    "northbrook", "lake forest", "buffalo grove", "itasca", "rosemont", "des plaines", "skokie", "lombard", "glenview", "arlington heights",
+    "hoffman estates", "elk grove village", "oak park", "lincolnshire", "northfield", "bannockburn", "elmhurst", "bellwood", "lake county",
+    "batavia", "romeoville", "winnetka", "riverwoods"] },
+  Dallas: { TX: ["dallas", "fort worth", "plano", "irving", "frisco", "richardson", "arlington", "addison", "mckinney", "grapevine", "las colinas", "southlake"] },
+  Houston: { TX: ["houston", "the woodlands", "sugar land", "katy", "spring", "pasadena", "pearland"] },
+  LA: { CA: ["los angeles", "la", "santa monica", "burbank", "glendale", "pasadena", "culver city", "el segundo", "long beach", "beverly hills",
+    "west hollywood", "hollywood", "torrance", "playa vista", "marina del rey", "studio city", "universal city", "venice", "manhattan beach",
+    "hawthorne", "irvine", "newport beach", "santa ana", "costa mesa", "anaheim"] },
+  "SF Bay Area": { CA: ["san francisco", "sf", "san francisco bay area", "bay area", "oakland", "berkeley", "san jose", "palo alto", "mountain view",
+    "menlo park", "sunnyvale", "redwood city", "santa clara", "cupertino", "south san francisco", "san mateo", "emeryville", "fremont",
+    "foster city", "burlingame", "san bruno", "milpitas", "silicon valley"] },
+  Seattle: { WA: ["seattle", "bellevue", "redmond", "kirkland", "tacoma", "everett", "bothell", "renton", "auburn"] },
+  Denver: { CO: ["denver", "boulder", "aurora", "englewood", "broomfield", "lakewood", "littleton", "golden", "greenwood village", "centennial", "louisville"] },
+}
+const METRO_OF = new Map<string, Metro>()
+for (const m of METROS) for (const [st, cities] of Object.entries(METRO_CITIES[m])) for (const c of cities) METRO_OF.set(`${c}|${st}`, m)
+
+/** Metros of one written place: one of its comma parts (normally the first) and its state must be on a metro's list. */
+export function metrosOfPlace(place: string | null | undefined): Metro[] {
+  const s = (place ?? "").trim()
+  if (!s) return []
+  const out = new Set<Metro>()
+  for (const part of s.split(/\/|;|\bor\b|\+/)) {
+    if (!part.trim() || isRemote(part)) continue
+    const st = stateOf(part)
+    if (!st) continue
+    if (st === "DC") { out.add("DC area"); continue }
+    // the city is usually first; a street address puts it later ("15701 SW 29th St, Miramar, FL")
+    // after the first part, a bare state code is the state, not a city ("Buffalo, NY" is not "NY, NY")
+    const segs = part.split(",").filter((seg, i) => i === 0 || !/^\s*[A-Za-z]{2}\s*$/.test(seg))
+    const m = segs.map((seg) => METRO_OF.get(`${squash(seg)}|${st}`)).find(Boolean)
+    if (m) out.add(m)
+  }
+  return METROS.filter((m) => out.has(m))
+}
+
+/** Every metro a saved job is in, from its Claude cities and its saved location. */
+export function jobMetros(j: { ai_cities: string[] | null; location: string | null }): Metro[] {
+  const out = new Set<Metro>()
+  for (const c of [...(j.ai_cities ?? []), j.location ?? ""]) for (const m of metrosOfPlace(c)) out.add(m)
+  return METROS.filter((m) => out.has(m))
 }

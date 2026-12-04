@@ -5,12 +5,12 @@
 // and inactive companies are left out. One response (about 2,500 companies on
 // prod); the page searches and pages in the browser. `search` is every
 // normalized spelling we hold, so "Tapestry, Inc." finds Tapestry.
-// `savedJobs` carries each saved job's role tag, regions and date for the
+// `savedJobs` carries each saved job's role tag, regions, metros and date for the
 // filters (lib/intel/filters.ts); regions come from lib/intel/regions.ts.
 import { type NextRequest } from "next/server"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
 import { all } from "@/lib/intel/plan"
-import { jobRegions } from "@/lib/intel/regions"
+import { jobMetros, jobRegions } from "@/lib/intel/regions"
 import type { FilterJob } from "@/lib/intel/filters"
 import { fail, intelCaller } from "../_shared"
 
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     for (const e of evidence) {
       const x = ev.get(e.company_id) ?? { jobs: 0, clients: new Set<string>(), last: "", saved: [] }
       x.jobs++
-      x.saved.push({ role: e.role_tag, regions: jobRegions(e), saved: e.saved_at })
+      x.saved.push({ role: e.role_tag, regions: jobRegions(e), metros: jobMetros(e), saved: e.saved_at })
       if (e.client_profile_id) x.clients.add(e.client_profile_id)
       if (e.saved_at > x.last) x.last = e.saved_at
       ev.set(e.company_id, x)
