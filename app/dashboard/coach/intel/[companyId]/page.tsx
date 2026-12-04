@@ -148,6 +148,11 @@ export default function CompanyIntelCompanyPage() {
       </div>
 
       <div>
+        {/* The name opens the contact panel: underlined like a link so it reads as one. */}
+        <style>{`.ci-contact-name { color: ${T.INK_LINK}; font: inherit; font-weight: 700; background: none; border: none; padding: 2px 4px; margin: -2px -4px; border-radius: 6px; cursor: pointer; text-align: left;
+          text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; overflow-wrap: anywhere; }
+          .ci-contact-name:hover { background: ${T.ROW_HOVER}; text-decoration-thickness: 2px; }
+          .ci-contact-name:focus-visible { outline: 2px solid ${T.INK_LINK}; outline-offset: 2px; }`}</style>
         <CollapsibleSection title="Contacts" count={contacts.length ? String(contacts.length) : undefined}>
           {contacts.length === 0 ? (
             <div style={{ color: T.MUTED }}>No shared contacts at this company yet.</div>
@@ -162,8 +167,8 @@ export default function CompanyIntelCompanyPage() {
                   <Row key={c.id} cols={contactCols}>
                     <span style={{ minWidth: 0 }}>
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <button type="button" onClick={() => setContact(c)} style={{ ...linkStyle, background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textAlign: "left" }}>
-                          {name}
+                        <button type="button" className="ci-contact-name" onClick={() => setContact(c)} title={`Open ${name}'s details`}>
+                          {name}<span aria-hidden="true" style={{ marginLeft: 4 }}>›</span>
                         </button>
                         {li && <a href={li} target="_blank" rel="noopener noreferrer" aria-label={`${name} on LinkedIn`} title="LinkedIn" style={{ display: "inline-flex" }}><LinkedInIcon size={18} /></a>}
                         {c.email && <a href={`mailto:${c.email}`} aria-label={`Email ${name}`} title={c.email} style={{ display: "inline-flex" }}><EmailIcon size={20} /></a>}
