@@ -33,17 +33,26 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ comp
     const { companyId } = await params
     if (!/^[0-9a-f-]{36}$/i.test(companyId)) throw new HttpError(400, "Bad company id")
     const { data: co, error } = await sb.from("intel_companies")
-      .select("id, name, domain, board_source, board_slug, industry_tags, merged_into_id").eq("id", companyId).maybeSingle()
+      .select("id, name, domain, board_source, board_slug, industry_tags, merged_into_id, status").eq("id", companyId).maybeSingle()
     if (error) throw new Error(`intel_companies: ${error.message}`)
-    if (!co) throw new HttpError(404, "No such company")
+    if (!co || co.status === "dropped") throw new HttpError(404, "No such company")
     if (co.merged_into_id) return withCorsJson(req, { ok: true, mergedInto: co.merged_into_id })
 
+    // Companies merged into this one (merges are a pointer) bring their rows
+    // and their names as spellings.
+    const ids = [companyId], mergedNames: string[] = []
+    for (let level = [companyId]; level.length && ids.length < 200;) {
+      const m = await rowsWhere<{ id: string; name: string }>(sb, "intel_companies", "id, name", "merged_into_id", level)
+      const next = m.filter((x) => !ids.includes(x.id))
+      ids.push(...next.map((x) => x.id)); mergedNames.push(...next.map((x) => x.name))
+      level = next.map((x) => x.id)
+    }
     const [aliases, evidence, contacts] = await Promise.all([
-      rowsWhere<{ alias: string }>(sb, "intel_company_aliases", "id, alias", "company_id", [companyId]),
+      rowsWhere<{ alias: string }>(sb, "intel_company_aliases", "id, alias", "company_id", ids),
       rowsWhere<{ id: string; job_title: string | null; company_name: string | null; location: string | null; saved_at: string; client_profile_id: string | null }>(
-        sb, "intel_job_evidence", "id, job_title, company_name, location, saved_at, client_profile_id", "company_id", [companyId]),
+        sb, "intel_job_evidence", "id, job_title, company_name, location, saved_at, client_profile_id", "company_id", ids),
       rowsWhere<IntelCompanyPage["contacts"][number]>(sb, "intel_contacts",
-        "id, first_name, last_name, title, email, linkedin_url, role_tag, verified_at", "company_id", [companyId]),
+        "id, first_name, last_name, title, email, linkedin_url, role_tag, verified_at", "company_id", ids),
     ])
     const gives = await rowsWhere<{ contact_id: string; client_profile_id: string | null; given_at: string }>(
       sb, "intel_contact_gives", "id, contact_id, client_profile_id, given_at", "contact_id", contacts.map((c) => c.id))
@@ -57,7 +66,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ comp
 
     const page: IntelCompanyPage = {
       company: { id: co.id, name: co.name, domain: co.domain, board_source: co.board_source, board_slug: co.board_slug, industry: co.industry_tags ?? [] },
-      spellings: [...new Set(aliases.map((a) => a.alias.trim()))].filter((a) => a && a !== co.name).sort((a, b) => a.localeCompare(b)),
+      spellings: [...new Set([...aliases.map((a) => a.alias.trim()), ...mergedNames])].filter((a) => a && a !== co.name).sort((a, b) => a.localeCompare(b)),
       evidence: evidence
         .map((e) => ({ id: e.id, job_title: e.job_title, company_name: e.company_name, location: e.location, saved_at: e.saved_at, client: who(e.client_profile_id) }))
         .sort((a, b) => b.saved_at.localeCompare(a.saved_at)),

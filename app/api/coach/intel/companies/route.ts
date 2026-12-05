@@ -38,19 +38,26 @@ export async function GET(req: NextRequest) {
         sb, "intel_job_evidence", "id, company_id, client_profile_id, saved_at, role_tag, ai_cities, location, work_mode"),
       all<{ company_id: string | null }>(sb, "intel_contacts", "id, company_id"),
     ])
+    // A merged company's rows count for the company it was merged into (merges
+    // are a pointer: 20261208_intel_database.sql), followed to the end of a chain.
+    const mergedInto = new Map(cos.filter((c) => c.merged_into_id).map((c) => [c.id, c.merged_into_id!]))
+    const home = (id: string) => { let x = id; for (let i = 0; i < 10 && mergedInto.has(x); i++) x = mergedInto.get(x)!; return x }
     const spell = new Map<string, Set<string>>()
-    for (const a of aliases) { const s = spell.get(a.company_id) ?? new Set(); s.add(a.alias_norm); spell.set(a.company_id, s) }
+    const addSpell = (id: string, n: string) => { const s = spell.get(id) ?? new Set(); s.add(n); spell.set(id, s) }
+    for (const a of aliases) addSpell(home(a.company_id), a.alias_norm)
+    for (const c of cos) if (c.merged_into_id) addSpell(home(c.id), c.name_norm)
     const ev = new Map<string, { jobs: number; clients: Set<string>; last: string; saved: FilterJob[] }>()
     for (const e of evidence) {
-      const x = ev.get(e.company_id) ?? { jobs: 0, clients: new Set<string>(), last: "", saved: [] }
+      const id = home(e.company_id)
+      const x = ev.get(id) ?? { jobs: 0, clients: new Set<string>(), last: "", saved: [] }
       x.jobs++
       x.saved.push({ role: e.role_tag, regions: jobRegions(e), metros: jobMetros(e), saved: e.saved_at })
       if (e.client_profile_id) x.clients.add(e.client_profile_id)
       if (e.saved_at > x.last) x.last = e.saved_at
-      ev.set(e.company_id, x)
+      ev.set(id, x)
     }
     const ct = new Map<string, number>()
-    for (const c of contacts) if (c.company_id) ct.set(c.company_id, (ct.get(c.company_id) ?? 0) + 1)
+    for (const c of contacts) if (c.company_id) { const id = home(c.company_id); ct.set(id, (ct.get(id) ?? 0) + 1) }
 
     const companies: IntelListCompany[] = cos
       .filter((c) => !c.merged_into_id && c.status === "active")

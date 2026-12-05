@@ -22,7 +22,7 @@
 //     company (board wins) and is listed for Review
 
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { LEGAL_WORDS } from "./names"
+import { LEGAL_WORDS, isJunkName } from "./names"
 
 export async function all<T>(db: SupabaseClient, table: string, cols: string): Promise<T[]> {
   const out: T[] = []
@@ -82,7 +82,6 @@ export function clean(n: string): string {
   while (t.length > 1 && LEGAL.has(t[t.length - 1])) t.pop()
   return t.join(" ").replace(/\band\b/g, "").replace(/\s+/g, "")
 }
-const JUNK_COMPANY = new Set(["test"])
 
 // ── links ────────────────────────────────────────────────────────────────────
 export type Link =
@@ -190,17 +189,16 @@ export function buildPlan(d: Loaded): Plan {
   let fromLink = 0, dropped = 0
   for (const r of rows) {
     const platform = !!r.k2 && PLATFORM_NAME.test(r.k2)
-    if (r.k4 && !platform) continue
+    const junk = isJunkName(r.raw)
+    if (r.k4 && !platform && !junk) continue
     if (r.link?.kind === "board" && r.link.names) {
       const sk = slugKey(r.link.slug)
       r.key = known.has(sk) ? sk : aliasKey.get(sk) ?? sk
       r.fromLink = true; fromLink++
-    } else if (!r.k4) { r.key = ""; dropped++ }
+    } else if (!r.k4 || junk) { r.key = ""; dropped++ }
   }
-  steps.push(["5. Employer from the job link (platform names, blank names)", distinct(rows.map((r) => r.key))])
-  let junkRows = 0
-  for (const r of rows) if (r.key && JUNK_COMPANY.has(r.key)) { r.key = ""; junkRows++ }
-  steps.push(["6. Junk names (\"test\")", distinct(rows.map((r) => r.key))])
+  steps.push(["5. Employer from the job link (platform names, junk names, blank names)", distinct(rows.map((r) => r.key))])
+  const junkRows = rows.filter((r) => r.raw && isJunkName(r.raw)).length
 
   // Board wins: an application linked to a board company follows it.
   const ncoKey = new Map(rows.filter((r) => r.nco && r.key).map((r) => [r.nco!.id, r.key]))
@@ -227,7 +225,7 @@ export function buildPlan(d: Loaded): Plan {
     if (!r.key) continue
     let c = cos.get(r.key)
     if (!c) { c = { key: r.key, name: "", spellings: new Map(), appIds: [], ncoIds: [], clients: new Set(), boards: new Set(), namedBoards: new Set(), lastSeen: "", boardOnly: true }; cos.set(r.key, c) }
-    const name = r.boardWins ? "" : r.fromLink ? (r.raw && !PLATFORM_NAME.test(r.k2) ? r.raw : "") : r.raw
+    const name = r.boardWins ? "" : r.fromLink ? (r.raw && !PLATFORM_NAME.test(r.k2) && !isJunkName(r.raw) ? r.raw : "") : r.raw
     if (name) { const s = c.spellings.get(name) ?? { n: 0, via: viaOf(r) }; s.n++; c.spellings.set(name, s) }
     c.clients.add(r.client)
     if (r.app) { c.boardOnly = false; c.appIds.push(r.app.id); if (r.app.created_at > c.lastSeen) c.lastSeen = r.app.created_at }
