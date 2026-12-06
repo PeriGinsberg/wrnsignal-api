@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic"
 export type IntelCompanyPage = {
   company: { id: string; name: string; domain: string | null; board_source: string | null; board_slug: string | null; industry: string[] }
   spellings: string[]
-  evidence: { id: string; job_title: string | null; company_name: string | null; location: string | null; saved_at: string; client: string }[]
+  evidence: { id: string; job_title: string | null; company_name: string | null; location: string | null; saved_at: string; client: string; title_only: boolean }[]
   contacts: {
     id: string; first_name: string; last_name: string; title: string | null; email: string | null; linkedin_url: string | null
     role_tag: string | null; verified_at: string | null; gives: { client: string; given_at: string }[]
@@ -49,8 +49,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ comp
     }
     const [aliases, evidence, contacts] = await Promise.all([
       rowsWhere<{ alias: string }>(sb, "intel_company_aliases", "id, alias", "company_id", ids),
-      rowsWhere<{ id: string; job_title: string | null; company_name: string | null; location: string | null; saved_at: string; client_profile_id: string | null }>(
-        sb, "intel_job_evidence", "id, job_title, company_name, location, saved_at, client_profile_id", "company_id", ids),
+      rowsWhere<{ id: string; job_title: string | null; company_name: string | null; location: string | null; saved_at: string; client_profile_id: string | null; title_only: boolean | null }>(
+        sb, "intel_job_evidence", "id, job_title, company_name, location, saved_at, client_profile_id, title_only", "company_id", ids),
       rowsWhere<IntelCompanyPage["contacts"][number]>(sb, "intel_contacts",
         "id, first_name, last_name, title, email, linkedin_url, role_tag, verified_at", "company_id", ids),
     ])
@@ -68,7 +68,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ comp
       company: { id: co.id, name: co.name, domain: co.domain, board_source: co.board_source, board_slug: co.board_slug, industry: co.industry_tags ?? [] },
       spellings: [...new Set([...aliases.map((a) => a.alias.trim()), ...mergedNames])].filter((a) => a && a !== co.name).sort((a, b) => a.localeCompare(b)),
       evidence: evidence
-        .map((e) => ({ id: e.id, job_title: e.job_title, company_name: e.company_name, location: e.location, saved_at: e.saved_at, client: who(e.client_profile_id) }))
+        .map((e) => ({ id: e.id, job_title: e.job_title, company_name: e.company_name, location: e.location, saved_at: e.saved_at, client: who(e.client_profile_id), title_only: e.title_only === true }))
         .sort((a, b) => b.saved_at.localeCompare(a.saved_at)),
       contacts: contacts
         .map((c) => ({ ...c, gives: (byContact.get(c.id) ?? []).sort((a, b) => b.given_at.localeCompare(a.given_at)) }))

@@ -190,7 +190,7 @@ export async function loadDescriptions(db: SupabaseClient, appIds: string[]): Pr
 }
 
 // ── what to tag ───────────────────────────────────────────────────────────────
-export type TagEv = { id: string; signal_application_id: string | null; company_id: string | null; job_title: string | null; company_name: string | null; location: string | null; tagged_at: string | null }
+export type TagEv = { id: string; signal_application_id: string | null; company_id: string | null; job_title: string | null; company_name: string | null; location: string | null; tagged_at: string | null; board_description: string | null }
 export type TagCo = { id: string; name: string; domain: string | null; industry_source: string | null }
 
 /**
@@ -199,7 +199,7 @@ export type TagCo = { id: string; name: string; domain: string | null; industry_
  * company's saved titles (up to 5) and a 1,500-character excerpt.
  */
 export async function loadTagInputs(db: SupabaseClient, limit: { jobs?: number; companies?: number } = {}) {
-  const ev = await all<TagEv>(db, "intel_job_evidence", "id, signal_application_id, company_id, job_title, company_name, location, tagged_at")
+  const ev = await all<TagEv>(db, "intel_job_evidence", "id, signal_application_id, company_id, job_title, company_name, location, tagged_at, board_description")
   const cos = await all<TagCo>(db, "intel_companies", "id, name, domain, industry_source")
   const untaggedJobs = ev.filter((e) => !e.tagged_at), untaggedComps = cos.filter((c) => !c.industry_source)
   const jobs = untaggedJobs.slice(0, limit.jobs), comps = untaggedComps.slice(0, limit.companies)
@@ -208,7 +208,8 @@ export async function loadTagInputs(db: SupabaseClient, limit: { jobs?: number; 
   const compEv = ev.filter((e) => e.company_id && compIds.has(e.company_id))
   const appIds = [...new Set([...jobs, ...compEv].map((e) => e.signal_application_id).filter((x): x is string => !!x))]
   const desc = await loadDescriptions(db, appIds)
-  const d = (e: TagEv) => (e.signal_application_id ? desc.get(e.signal_application_id) ?? null : null)
+  // JobFit's description first; else the one read from the job board (cleanup step 5, 20261221).
+  const d = (e: TagEv) => (e.signal_application_id ? desc.get(e.signal_application_id) ?? null : null) ?? usable(e.board_description)
 
   const jobIn = new Map<string, JobInput>(jobs.map((e) => [e.id, { title: e.job_title, company: e.company_name, description: d(e) }]))
   const compIn = new Map<string, CompanyInput>()
@@ -224,9 +225,13 @@ export async function loadTagInputs(db: SupabaseClient, limit: { jobs?: number; 
 // ── writes: only empty rows ───────────────────────────────────────────────────
 const blank = (v: string | null) => !(v ?? "").trim()
 
-/** Tags a job that is still untagged; fills its location from the first city only when it has none. */
-export async function writeJobTag(db: SupabaseClient, e: TagEv, t: JobTag, at: string): Promise<{ tagged: boolean; locationFilled: boolean }> {
-  const p = jobPatch(t, at)
+/**
+ * Tags a job that is still untagged; fills its location from the first city
+ * only when it has none. `titleOnly`: tagged without a description (column
+ * from 20261220); left out by callers that predate it.
+ */
+export async function writeJobTag(db: SupabaseClient, e: TagEv, t: JobTag, at: string, titleOnly?: boolean): Promise<{ tagged: boolean; locationFilled: boolean }> {
+  const p = { ...jobPatch(t, at), ...(titleOnly === undefined ? {} : { title_only: titleOnly }) }
   const { data, error } = await db.from("intel_job_evidence").update(p).eq("id", e.id).is("tagged_at", null).select("id")
   if (error) throw new Error(`job ${e.id}: ${error.message}`)
   let locationFilled = false
@@ -271,7 +276,7 @@ export async function tagNew(db: SupabaseClient, deadline: number): Promise<TagC
       out.tag_cost_usd += usageCost(m.usage, false)
       const t = readAnswer(m, JobOut)
       if ("error" in t) { out.tag_failed++; return }
-      if ((await writeJobTag(db, e, t, at())).tagged) out.jobs_tagged++
+      if ((await writeJobTag(db, e, t, at(), !jobIn.get(e.id)!.description)).tagged) out.jobs_tagged++
     } catch { out.tag_failed++ }
   })
   await pool(comps, 6, async (c) => {

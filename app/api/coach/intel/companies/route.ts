@@ -11,7 +11,7 @@ import { type NextRequest } from "next/server"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
 import { all } from "@/lib/intel/plan"
 import { jobMetros, jobRegions } from "@/lib/intel/regions"
-import type { FilterJob } from "@/lib/intel/filters"
+import { filterRole, type FilterJob } from "@/lib/intel/filters"
 import { fail, intelCaller } from "../_shared"
 
 export const runtime = "nodejs"
@@ -34,8 +34,8 @@ export async function GET(req: NextRequest) {
       all<{ id: string; name: string; name_norm: string; industry_tags: string[] | null; merged_into_id: string | null; status: string }>(
         sb, "intel_companies", "id, name, name_norm, industry_tags, merged_into_id, status"),
       all<{ company_id: string; alias_norm: string }>(sb, "intel_company_aliases", "id, company_id, alias_norm"),
-      all<{ company_id: string; client_profile_id: string | null; saved_at: string; role_tag: string | null; ai_cities: string[] | null; location: string | null; work_mode: string | null }>(
-        sb, "intel_job_evidence", "id, company_id, client_profile_id, saved_at, role_tag, ai_cities, location, work_mode"),
+      all<{ company_id: string; client_profile_id: string | null; saved_at: string; role_tag: string | null; title_only: boolean | null; ai_cities: string[] | null; location: string | null; work_mode: string | null }>(
+        sb, "intel_job_evidence", "id, company_id, client_profile_id, saved_at, role_tag, title_only, ai_cities, location, work_mode"),
       all<{ company_id: string | null }>(sb, "intel_contacts", "id, company_id"),
     ])
     // A merged company's rows count for the company it was merged into (merges
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
       const id = home(e.company_id)
       const x = ev.get(id) ?? { jobs: 0, clients: new Set<string>(), last: "", saved: [] }
       x.jobs++
-      x.saved.push({ role: e.role_tag, regions: jobRegions(e), metros: jobMetros(e), saved: e.saved_at })
+      x.saved.push({ role: filterRole(e), regions: jobRegions(e), metros: jobMetros(e), saved: e.saved_at })
       if (e.client_profile_id) x.clients.add(e.client_profile_id)
       if (e.saved_at > x.last) x.last = e.saved_at
       ev.set(id, x)
