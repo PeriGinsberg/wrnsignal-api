@@ -10,7 +10,7 @@
 import React, { useCallback, useEffect, useId, useState, type ReactNode } from "react"
 import Link from "next/link"
 import {
-  GENERAL_SECTION_ID, answerText, lastHomeworkSectionId, progress, sectionDays,
+  GENERAL_SECTION_ID, answerText, isFilled, lastHomeworkSectionId, progress, sectionDays, sectionFieldKeys,
   type AnswerValue, type WorkbookContent,
 } from "../../lib/workbook/content"
 import { ModeTag, SectionBlocks, SectionHeader, type FieldApi } from "./Blocks"
@@ -107,6 +107,14 @@ function Loaded({ data }: { data: Loaded }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [sendOpen, setSendOpen] = useState(false)
   const [homeworkAt, setHomeworkAt] = useState<string | null>(wb.homework_completed_at ?? null)
+  // Practice mode is a viewing preference on this device, not an answer.
+  const practiceKey = `wb-practice:${wb.id}`
+  const [practice, setPractice] = useState(false)
+  useEffect(() => { setPractice(window.localStorage.getItem(practiceKey) === "1") }, [practiceKey])
+  const togglePractice = (on: boolean) => {
+    setPractice(on)
+    window.localStorage.setItem(practiceKey, on ? "1" : "0")
+  }
   // Session workbooks (templates) end with homework the client finishes alone.
   const homeworkSection = lastHomeworkSectionId(c)
 
@@ -252,6 +260,7 @@ function Loaded({ data }: { data: Loaded }) {
     resolveConflict: auto.resolveConflict,
     coachName: coach,
     showCoachOnly: false,
+    practice: c.practice_mode ? practice : false,
     margin: (k) => marginFor(section.id, k),
     fieldFoot: (k) => {
       if (!canSend) return null
@@ -294,7 +303,9 @@ function Loaded({ data }: { data: Loaded }) {
                     <span className={`wb-nav-num${prog.sectionsDone.has(s.id) ? " done" : ""}`}>{String(s.number).padStart(2, "0")}</span>
                     <span style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                       <span>{s.title}</span>
-                      {prog.sectionsDone.has(s.id) && <span className="wb-muted" style={{ fontSize: 13 }}>Done</span>}
+                      {prog.sectionsDone.has(s.id)
+                        ? <span className="wb-muted" style={{ fontSize: 13 }}>Done</span>
+                        : sectionFieldKeys(s).some((k) => isFilled(auto.values[k])) && <span className="wb-muted" style={{ fontSize: 13 }}>Started</span>}
                       {s.mode === "homework" && <ModeTag mode={s.mode} />}
                     </span>
                   </button>
@@ -348,6 +359,18 @@ function Loaded({ data }: { data: Loaded }) {
         {nav}
         <main className="wb-main">
           <SectionHeader section={section} total={c.sections.length} word={c.section_word} />
+          {c.practice_mode && section.blocks.some((b) => b.type === "coach_note" || ("suggested" in b && b.suggested)) && (
+            <div className="wb-row">
+              <div className="wb-col" style={{ gap: 4 }}>
+                <label className="wb-practice">
+                  <input type="checkbox" checked={practice} onChange={(e) => togglePractice(e.target.checked)} />
+                  Practice mode
+                </label>
+                <span className="wb-muted" style={{ fontSize: 14 }}>Hides the suggested points and coach notes so you can answer from memory. Tap Show on any question to peek.</span>
+              </div>
+              <div />
+            </div>
+          )}
           <SectionBlocks api={api} section={section} />
 
           {c.completion && idx === c.sections.length - 1 && (

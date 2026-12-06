@@ -49,7 +49,7 @@ function Loaded({ data }: { data: Loaded }) {
         interview={data.workbook.interview}
         onCheck={(i, checked) => auto.setNow(`${CHECKLIST_PREFIX}${i}`, checked ? "1" : "")}
       />
-      <div style={{ maxWidth: 560, margin: "0 auto", padding: "0 22px 48px" }}>
+      <div className="wb-noprint" style={{ maxWidth: 560, margin: "0 auto", padding: "0 22px 48px" }}>
         <Link href={`/dashboard/workbooks/${data.workbook.id}`} className="wb-btn">Back to my workbook</Link>
       </div>
     </WorkbookFrame>

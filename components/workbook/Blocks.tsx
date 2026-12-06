@@ -8,10 +8,10 @@
 // and fall inline under their block on a phone (the margin column collapses
 // below the breakpoint in styles.ts).
 
-import React, { useEffect, useRef, type ReactNode } from "react"
+import React, { useEffect, useRef, useState, type ReactNode } from "react"
 import {
   SCENARIO_PARTS, STAR_PARTS, STORY_PARTS, blockFieldKeys, computeCoverage, displayValue, gradeAnswer, gridKeys,
-  isFilled, optionsFromAnswers, parseNumber, quoteText, selectValues, sortMatches,
+  isFilled, optionsFromAnswers, wordCount, parseNumber, quoteText, selectValues, sortMatches,
   type AnswerValue, type Block, type PickValue, type Section, type SelectOption,
 } from "../../lib/workbook/content"
 
@@ -48,6 +48,8 @@ export type FieldApi = {
   fieldFoot?(fieldKey: string): ReactNode
   /** In the margin beside a field (client: coach review cards). */
   margin?(fieldKey: string): ReactNode
+  /** Practice mode: suggested points start hidden and coach notes are off. */
+  practice?: boolean
 }
 
 function paragraphs(body: string) {
@@ -128,6 +130,7 @@ function ConflictBox({ api, k }: { api: FieldApi; k: string }) {
 
 function TextField(props: {
   api: FieldApi; k: string; label: string; long: boolean; number?: number; placeholder?: string; starter?: string
+  wordCount?: boolean; wordGuide?: string
 }) {
   const { api, k } = props
   const v = api.get(k)
@@ -160,6 +163,48 @@ function TextField(props: {
         )}
         <SaveLine api={api} k={k} />{api.fieldFoot?.(k)}
       </div>
+      {props.wordCount && (
+        <span className="wb-muted wb-wordcount" aria-live="polite">
+          {wordCount(value)} {wordCount(value) === 1 ? "word" : "words"}{props.wordGuide ? `. ${props.wordGuide}` : ""}
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** Suggested material the client can show or hide; practice mode starts it hidden. */
+function Hint({ practice, title, children }: { practice?: boolean; title?: string; children: ReactNode }) {
+  const [shown, setShown] = useState(!practice)
+  useEffect(() => setShown(!practice), [practice])
+  return (
+    <div className="wb-hint">
+      <div className="wb-hint-head">
+        <span className="wb-label">{title ?? "Suggested points"}</span>
+        <button type="button" className="wb-hint-toggle" aria-expanded={shown} onClick={() => setShown((x) => !x)}>
+          {shown ? "Hide" : "Show"}
+        </button>
+      </div>
+      {shown && children}
+    </div>
+  )
+}
+
+function Checklist({ api, b }: { api: FieldApi; b: Extract<Block, { type: "checklist" }> }) {
+  const done = b.items.filter((_, i) => api.get(`${b.key}.${i + 1}`) === "1").length
+  return (
+    <div className="wb-col" style={{ gap: 10 }}>
+      {b.title && <span className="wb-label">{b.title}</span>}
+      {b.items.map((item, i) => {
+        const k = `${b.key}.${i + 1}`
+        const on = api.get(k) === "1"
+        return (
+          <label key={k} className={`wb-checkrow${on ? " on" : ""}`}>
+            <input type="checkbox" checked={on} disabled={!api.editable} onChange={(e) => api.set(k, e.target.checked ? "1" : "")} />
+            <span>{item}</span>
+          </label>
+        )
+      })}
+      <span className="wb-muted" style={{ fontSize: 14 }}>{done} of {b.items.length} done</span>
     </div>
   )
 }
@@ -832,7 +877,16 @@ function Reveal({ api, b }: { api: FieldApi; b: Extract<Block, { type: "reveal" 
   )
 }
 
-export function CoachNote({ body, coachName }: { body: string; coachName: string }) {
+export function CoachNote({ body, coachName, collapsible }: { body: string; coachName: string; collapsible?: boolean }) {
+  if (collapsible) {
+    return (
+      <details className="wb-note" open>
+        <summary className="wb-eyebrow-ink" style={{ cursor: "pointer" }}>Coach&rsquo;s note</summary>
+        <span className="wb-note-body" style={{ whiteSpace: "pre-line" }}>{body}</span>
+        <span className="wb-muted" style={{ fontSize: 14 }}>{coachName}</span>
+      </details>
+    )
+  }
   return (
     <aside className="wb-note">
       <span className="wb-eyebrow-ink">Coach&rsquo;s note</span>
@@ -843,6 +897,11 @@ export function CoachNote({ body, coachName }: { body: string; coachName: string
 }
 
 function Main({ api, b }: { api: FieldApi; b: Block }): ReactNode {
+  if ((b.type === "text" || b.type === "list" || b.type === "callout") && b.suggested) {
+    const label = b.type === "text" ? b.label : b.title
+    const bare = b.type === "text" ? { ...b, suggested: false, label: undefined } : { ...b, suggested: false, title: undefined }
+    return <Hint practice={api.practice} title={label}><Main api={api} b={bare} /></Hint>
+  }
   switch (b.type) {
     case "text":
       return (
@@ -875,7 +934,7 @@ function Main({ api, b }: { api: FieldApi; b: Block }): ReactNode {
       return b.style === "hook"
         ? <HookField api={api} b={b} />
         : <TextField api={api} k={b.key} label={b.label} long={b.input === "long"} number={b.number}
-            placeholder={b.placeholder} starter={b.starter} />
+            placeholder={b.placeholder} starter={b.starter} wordCount={b.word_count} wordGuide={b.word_guide} />
     case "pick":
       return <PickField api={api} b={b} />
     case "select":
@@ -906,6 +965,8 @@ function Main({ api, b }: { api: FieldApi; b: Block }): ReactNode {
       return <Reveal api={api} b={b} />
     case "drill":
       return <Drill api={api} b={b} />
+    case "checklist":
+      return <Checklist api={api} b={b} />
     case "coach_only":
       return api.showCoachOnly ? (
         <div className="wb-coachonly">
@@ -925,7 +986,8 @@ export function SectionBlocks({ api, section }: { api: FieldApi; section: Sectio
   const rows: Row[] = []
   section.blocks.forEach((b, i) => {
     if (b.type === "coach_note") {
-      const note = <CoachNote key={`n${i}`} body={b.body} coachName={api.coachName} />
+      if (api.practice) return
+      const note = <CoachNote key={`n${i}`} body={b.body} coachName={api.coachName} collapsible={b.collapsible} />
       const prev = rows[rows.length - 1]
       if (prev) prev.aside.push(note)
       else rows.push({ key: `r${i}`, main: null, aside: [note] })
