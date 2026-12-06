@@ -4,7 +4,7 @@
 // .xlsx with two sheets, Companies and Contacts, for the companies the page's
 // filters matched, in the page's order. Every Intel contact at those companies
 // is listed, at the 2-in-90 limit or not. Intel viewers only (intelCaller).
-// File: lib/intel/exportFile.ts; rows: lib/intel/export.ts. Website stays blank: no website is stored.
+// File: lib/intel/exportFile.ts; rows: lib/intel/export.ts.
 import { type NextRequest } from "next/server"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
 import { buildExport, exportFileName } from "@/lib/intel/exportFile"
