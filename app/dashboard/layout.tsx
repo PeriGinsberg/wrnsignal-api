@@ -1079,13 +1079,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         return { ...g, items }
       })
     : D2C_NAV
-  // Coach nav, with "Company Intel" after Job Queue for allowlisted coaches.
+  // Coach nav, with "Company Intel" and "Intel Jobs" after Job Queue for allowlisted coaches.
   const coachNav: NavGroup[] = intelViewer
     ? COACH_NAV.map((g) => {
         if (g.header !== "COACHES CENTER") return g
         const items = [...g.items]
         const at = items.findIndex((i) => i.href === "/dashboard/coach/job-queue")
-        items.splice(at === -1 ? items.length : at + 1, 0, { href: "/dashboard/coach/intel", label: "Company Intel", matchPrefix: true })
+        items.splice(at === -1 ? items.length : at + 1, 0,
+          { href: "/dashboard/coach/intel", label: "Company Intel", matchPrefix: true },
+          { href: "/dashboard/coach/intel-jobs", label: "Intel Jobs" })
         return { ...g, items }
       })
     : COACH_NAV

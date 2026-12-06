@@ -299,6 +299,9 @@ export default function CoachClientPage() {
     // From JobFit Flags ("Send to client"): the flag's id. Its job description,
     // persona and posting are loaded from the flag on mount.
     flag: searchParams.get("flag") || null,
+    // From Intel Jobs ("Add to client"): the row's saves. The newest saved job
+    // description among them fills an empty description box.
+    intelSaves: searchParams.get("intel_saves") || "",
   }))
 
   const initialStatus = searchParams.get("status") as StatusFilter | null
@@ -654,6 +657,12 @@ export default function CoachClientPage() {
     // does not have to paste. Only into an empty box.
     if (initialSource.matchIds[0]) {
       authFetch(`/api/coach/job-queue/posting?match_id=${encodeURIComponent(initialSource.matchIds[0])}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { if (j?.description) setSourceJD((cur) => cur || j.description) })
+        .catch(() => {})
+    }
+    if (initialSource.intelSaves) {
+      authFetch(`/api/coach/intel/jobs/description?saves=${encodeURIComponent(initialSource.intelSaves)}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => { if (j?.description) setSourceJD((cur) => cur || j.description) })
         .catch(() => {})

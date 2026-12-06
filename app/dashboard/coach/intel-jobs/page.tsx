@@ -1,0 +1,254 @@
+"use client"
+
+// Intel Jobs: one row per job that clients saved, across every coach's clients.
+// Saves are grouped by lib/intel/jobs.ts (same company + same title, or the
+// same posting link); "2 postings" when a row's links name different postings.
+// Opens on the last 14 days. Filters are Company Intel's (lib/intel/filters.ts),
+// applied to the job's saves; plus posting status, Open unless a coach marked
+// it Closed (intel_job_closed). "Add to client" opens that client's Source a
+// Job form, filled from the job. Data: app/api/coach/intel/jobs. Open only to
+// INTEL_VIEWER_PROFILE_IDS, like Company Intel.
+
+import { useEffect, useMemo, useState } from "react"
+import { T, btnPrimary, btnSecondary, card, fieldLabel, fieldWrap, input, selectDark, selectDarkOption } from "../../../../lib/dashboard-theme"
+import { TYPE } from "../../../../lib/theme/surfaces"
+import { authFetch } from "../_tasks/taskClient"
+import { BackToDashboard } from "../BackToDashboard"
+import type { IntelJobRow } from "../../../api/coach/intel/jobs/route"
+import { displayName, safeUrl, shortDate } from "../../../../lib/intel/view"
+import { chip, chipWarn, linkStyle } from "../intel/ui"
+import { INDUSTRY_TAGS, ROLE_TAG_NAMES } from "../../../../lib/intel/roles"
+import { METROS, REGIONS } from "../../../../lib/intel/regions"
+import { NO_FILTERS, SINCE, anyFilterOn, companyMatches, type IntelFilters, type SinceKey } from "../../../../lib/intel/filters"
+
+const PAGE = 50
+const START: IntelFilters = { ...NO_FILTERS, since: "14" }
+const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+type Status = "open" | "closed" | "all"
+type Sort = "latest" | "clients" | "az"
+type Client = { client_profile_id: string; name: string | null; email: string | null }
+const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "") } catch { return u } }
+
+export default function IntelJobsPage() {
+  const [jobs, setJobs] = useState<IntelJobRow[] | null>(null)
+  const [clients, setClients] = useState<Client[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [note, setNote] = useState<{ text: string; undo?: () => void } | null>(null)
+  const [q, setQ] = useState("")
+  const [shown, setShown] = useState(PAGE)
+  const [f, setF] = useState<IntelFilters>(START)
+  const set = (patch: Partial<IntelFilters>) => setF((cur) => ({ ...cur, ...patch }))
+  const [status, setStatus] = useState<Status>("open")
+  const [sort, setSort] = useState<Sort>("latest")
+  const [openLinks, setOpenLinks] = useState<string | null>(null)
+  const [adding, setAdding] = useState<string | null>(null)
+  const [pick, setPick] = useState("")
+
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      try {
+        const [res, cRes] = await Promise.all([authFetch("/api/coach/intel/jobs"), authFetch("/api/coach/clients")])
+        const j = await res.json().catch(() => null)
+        const c = await cRes.json().catch(() => null)
+        if (!live) return
+        if (res.status === 403) { setError("Intel Jobs is not open to this account."); return }
+        if (!res.ok || !j?.ok) { setError(j?.error ?? `HTTP ${res.status}`); return }
+        setJobs(j.jobs)
+        const list: Client[] = (c?.clients ?? []).filter((x: Client) => x.client_profile_id)
+        setClients(list.sort((a, b) => (a.name || a.email || "").localeCompare(b.name || b.email || "")))
+      } catch (e) {
+        if (live) setError(e instanceof Error ? e.message : String(e))
+      }
+    })()
+    return () => { live = false }
+  }, [])
+
+  const optionCounts = useMemo(() => {
+    const role = new Map<string, number>(), region = new Map<string, number>(), metro = new Map<string, number>(), industry = new Map<string, number>()
+    const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1)
+    for (const j of jobs ?? []) {
+      for (const r of new Set(j.savedJobs.map((s) => s.role).filter((x): x is string => !!x))) bump(role, r)
+      for (const r of new Set(j.savedJobs.flatMap((s) => s.regions))) bump(region, r)
+      for (const m of new Set(j.savedJobs.flatMap((s) => s.metros))) bump(metro, m)
+      for (const t of j.industry) bump(industry, t)
+    }
+    return { role, region, metro, industry }
+  }, [jobs])
+
+  const rows = useMemo(() => {
+    const k = squash(q), now = Date.now()
+    const hit = (jobs ?? []).filter((j) =>
+      (!k || j.search.includes(k)) &&
+      (status === "all" || (status === "closed") === j.closed) &&
+      companyMatches(j, f, now))
+    const byTitle = (a: IntelJobRow, b: IntelJobRow) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" })
+    if (sort === "az") return hit.sort(byTitle)
+    if (sort === "clients") return hit.sort((a, b) => b.clients - a.clients || b.lastSaved.localeCompare(a.lastSaved))
+    return hit.sort((a, b) => b.lastSaved.localeCompare(a.lastSaved) || byTitle(a, b))
+  }, [jobs, q, f, status, sort])
+  useEffect(() => setShown(PAGE), [q, f, status, sort])
+  const filtersOn = anyFilterOn(f) || status !== "open"
+
+  async function setClosed(job: IntelJobRow, closed: boolean, quiet = false) {
+    const flip = (v: boolean) => setJobs((cur) => cur && cur.map((x) => (x.key === job.key ? { ...x, closed: v } : x)))
+    flip(closed)
+    try {
+      const r = await authFetch("/api/coach/intel/jobs/status", { method: "POST", body: JSON.stringify({ saveIds: job.saveIds, status: closed ? "closed" : "open" }) })
+      const j = await r.json().catch(() => null)
+      if (!r.ok || !j?.ok) throw new Error(j?.error || `HTTP ${r.status}`)
+      if (!quiet) setNote({ text: `${job.title} marked ${closed ? "Closed" : "Open"}.`, undo: () => setClosed(job, !closed, true) })
+    } catch (e) {
+      flip(!closed)
+      setNote({ text: `Could not mark ${job.title} ${closed ? "Closed" : "Open"}: ${e instanceof Error ? e.message : String(e)}` })
+    }
+  }
+
+  function addToClient(job: IntelJobRow) {
+    if (!pick) return
+    const qs = new URLSearchParams({ tab: "source", sc_title: job.title, sc_company: displayName(job.company.name), sc_url: job.links[0] ?? "", intel_saves: job.saveIds.slice(0, 50).join(",") })
+    window.open(`/dashboard/coach/clients/${pick}?${qs}`, "_blank", "noopener")
+    const c = clients.find((x) => x.client_profile_id === pick)
+    setNote({ text: `Opened Source a Job for ${c?.name || c?.email || "the client"} in a new tab. Score it there to add it to their tracker.` })
+    setAdding(null); setPick("")
+  }
+
+  return (
+    <div style={{ padding: "24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 1280, margin: "0 auto", color: T.TEXT, display: "flex", flexDirection: "column", gap: 16 }}>
+      <style>{`.ij-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 16px; border-top: 1px solid ${T.BORDER_SOFT}; }
+        .ij-row:first-child { border-top: none; }
+        .ij-row:hover { background: ${T.ROW_HOVER}; }
+        .ij-link { background: none; border: none; padding: 0; cursor: pointer; font: inherit; }`}</style>
+      <BackToDashboard />
+      <div>
+        <h1 style={{ fontSize: TYPE.title, fontWeight: 900, margin: 0 }}>Intel Jobs</h1>
+        <p style={{ margin: "4px 0 0", color: T.MUTED }}>Every job a client saved, one row per job, newest first. Updated nightly.</p>
+      </div>
+
+      <div style={{ ...card, padding: 16 }}>
+        <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: TYPE.label, fontWeight: 900, letterSpacing: 0.4, color: T.MUTED, textTransform: "uppercase" }}>
+          Search jobs
+          <input style={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Job title or company, e.g. Brand Marketing, Deloitte" autoFocus />
+        </label>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12, marginTop: 14, alignItems: "end" }}>
+          <Pick label="Role" value={f.role} onChange={(role) => set({ role })} all="Any role"
+            options={[...ROLE_TAG_NAMES].sort().map((r) => ({ value: r, label: `${r} (${optionCounts.role.get(r) ?? 0})` }))} />
+          <Pick label="Industry" value={f.industry} onChange={(industry) => set({ industry })} all="Any industry"
+            options={[...INDUSTRY_TAGS].sort().map((t) => ({ value: t, label: `${t} (${optionCounts.industry.get(t) ?? 0})` }))} />
+          <Pick label="Region" value={f.region} onChange={(region) => set({ region })} all="Any region"
+            options={REGIONS.map((r) => ({ value: r, label: `${r} (${optionCounts.region.get(r) ?? 0})` }))} />
+          <Pick label="Metro" value={f.metro} onChange={(metro) => set({ metro })} all="Any metro"
+            options={METROS.map((m) => ({ value: m, label: `${m} (${optionCounts.metro.get(m) ?? 0})` }))} />
+          <Pick label="Saved since" value={f.since} onChange={(since) => set({ since: since as SinceKey })}
+            options={SINCE.map((x) => ({ value: x.key, label: x.label }))} />
+          <label style={{ display: "flex", alignItems: "center", gap: 8, height: 44, cursor: "pointer", fontWeight: 700 }}>
+            <input type="checkbox" checked={f.hasContacts} onChange={(e) => set({ hasContacts: e.target.checked })} style={{ width: 18, height: 18 }} />
+            Has contacts
+          </label>
+          <Pick label="Posting" value={status} onChange={(v) => setStatus(v as Status)}
+            options={[{ value: "open", label: "Open" }, { value: "closed", label: "Closed" }, { value: "all", label: "Open and closed" }]} />
+          <Pick label="Sort" value={sort} onChange={(v) => setSort(v as Sort)}
+            options={[{ value: "latest", label: "Last saved" }, { value: "clients", label: "Most clients" }, { value: "az", label: "A to Z" }]} />
+        </div>
+        {(filtersOn || f.since !== "14") && (
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 12, flexWrap: "wrap" }}>
+            <span style={{ color: T.MUTED, fontSize: TYPE.secondary }}>Role, region, metro and saved since must all hold on the same save.</span>
+            <button type="button" style={btnSecondary} onClick={() => { setF(START); setStatus("open") }}>Reset to the last 14 days</button>
+          </div>
+        )}
+      </div>
+
+      {note && (
+        <div role="status" style={{ ...card, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <span style={{ flex: 1 }}>{note.text}</span>
+          {note.undo && <button type="button" style={btnSecondary} onClick={() => { note.undo!(); setNote(null) }}>Undo</button>}
+          <button type="button" className="ij-link" style={{ color: T.MUTED }} onClick={() => setNote(null)} aria-label="Dismiss">✕</button>
+        </div>
+      )}
+      {error && <div style={{ ...card, padding: 16, color: T.ERROR, background: T.ERROR_BG }}>Could not load Intel Jobs: {error}</div>}
+      {!jobs && !error && <div style={{ color: T.MUTED }}>Loading jobs…</div>}
+      {jobs && (
+        <>
+          <div style={{ color: T.MUTED, fontSize: TYPE.secondary }}>
+            <b style={{ color: T.TEXT }}>{rows.length.toLocaleString()}</b> of {jobs.length.toLocaleString()} jobs · {sort === "az" ? "A to Z" : sort === "clients" ? "most clients first" : "last saved first"}
+          </div>
+          {rows.length === 0 && (
+            <div style={{ ...card, padding: 24, color: T.MUTED }}>
+              No job matches. {f.since !== "any" ? "Try a longer time window under Saved since." : "Try fewer filters."}
+            </div>
+          )}
+          {rows.length > 0 && (
+            <div style={{ ...card, padding: 0, overflow: "visible" }}>
+              {rows.slice(0, shown).map((j) => {
+                const link = safeUrl(j.links[0])
+                return (
+                  <div key={j.key} className="ij-row">
+                    <span style={{ flex: "1 1 280px", minWidth: 0 }}>
+                      <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <b style={{ fontSize: TYPE.body }}>{j.title}</b>
+                        {j.closed && <span style={chipWarn}>Closed</span>}
+                      </span>
+                      <span style={{ fontSize: TYPE.secondary, color: T.MUTED }}>
+                        <a href={`/dashboard/coach/intel/${j.company.id}`} style={linkStyle}>{displayName(j.company.name)}</a>
+                        {j.industry.map((t) => <span key={t} style={{ ...chip, marginLeft: 8 }}>{t}</span>)}
+                      </span>
+                    </span>
+                    <span style={{ width: 150, fontSize: TYPE.secondary, color: j.city ? T.TEXT : T.MUTED }}>{j.city || "No city"}</span>
+                    <span style={{ width: 90, whiteSpace: "nowrap", fontSize: TYPE.secondary }}><b>{j.clients}</b> client{j.clients === 1 ? "" : "s"}</span>
+                    <span style={{ width: 130, whiteSpace: "nowrap", color: T.MUTED, fontSize: TYPE.secondary }}>Saved {shortDate(j.lastSaved)}</span>
+                    <span style={{ width: 130, fontSize: TYPE.secondary, position: "relative" }}>
+                      {j.links.length > 1 ? (
+                        <button type="button" className="ij-link" style={linkStyle} aria-expanded={openLinks === j.key} onClick={() => setOpenLinks(openLinks === j.key ? null : j.key)}>
+                          {j.links.length} postings ▾
+                        </button>
+                      ) : link ? (
+                        <a href={link} target="_blank" rel="noopener noreferrer" style={linkStyle}>Posting ↗</a>
+                      ) : <span style={{ color: T.MUTED }}>No link</span>}
+                      {openLinks === j.key && (
+                        <span style={{ ...card, position: "absolute", top: "100%", right: 0, zIndex: 5, padding: 10, display: "flex", flexDirection: "column", gap: 6, minWidth: 240 }}>
+                          {j.links.map((u) => { const s = safeUrl(u); return s && <a key={u} href={s} target="_blank" rel="noopener noreferrer" style={linkStyle}>{host(u)} ↗</a> })}
+                        </span>
+                      )}
+                    </span>
+                    <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      {adding === j.key ? (
+                        <>
+                          <select style={{ ...selectDark, minWidth: 180 }} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Client">
+                            <option style={selectDarkOption} value="">Choose a client…</option>
+                            {clients.map((c) => <option key={c.client_profile_id} style={selectDarkOption} value={c.client_profile_id}>{c.name || c.email}</option>)}
+                          </select>
+                          <button type="button" style={btnPrimary} disabled={!pick} onClick={() => addToClient(j)}>Open Source a Job</button>
+                          <button type="button" style={btnSecondary} onClick={() => { setAdding(null); setPick("") }}>Cancel</button>
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" style={btnSecondary} onClick={() => { setAdding(j.key); setPick("") }}>Add to client</button>
+                          <button type="button" style={btnSecondary} onClick={() => setClosed(j, !j.closed)}>{j.closed ? "Reopen" : "Mark closed"}</button>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {rows.length > shown && <button type="button" style={{ ...btnSecondary, alignSelf: "center" }} onClick={() => setShown((n) => n + PAGE)}>Show {PAGE} more</button>}
+        </>
+      )}
+    </div>
+  )
+}
+
+function Pick({ label, value, onChange, options, all }: {
+  label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; all?: string
+}) {
+  return (
+    <label style={fieldWrap}>
+      <span style={fieldLabel}>{label}</span>
+      <select style={selectDark} value={value} onChange={(e) => onChange(e.target.value)}>
+        {all && <option style={selectDarkOption} value="">{all}</option>}
+        {options.map((o) => <option key={o.value} style={selectDarkOption} value={o.value}>{o.label}</option>)}
+      </select>
+    </label>
+  )
+}

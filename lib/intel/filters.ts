@@ -17,6 +17,7 @@ export type FilterCompany = { industry: string[]; contacts: number; savedJobs: F
 
 export const SINCE = [
   { key: "any", label: "Any time", days: null },
+  { key: "14", label: "Last 14 days", days: 14 },
   { key: "30", label: "Last 30 days", days: 30 },
   { key: "90", label: "Last 90 days", days: 90 },
   { key: "180", label: "Last 6 months", days: 182 },
