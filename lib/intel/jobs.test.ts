@@ -66,6 +66,7 @@ ok("clients counted once each", r.clients === 2, r.clients)
 ok("saves counted", r.saves === 3)
 ok("last saved is the newest", r.lastSaved === "2026-11-09T00:00:00Z")
 ok("two different links: 2 postings, newest first", postingCount(r) === 2 && r.links[0].includes("cccc2222"), r.links)
+ok("clientIds: distinct, newest first", r.clientIds.join() === "c1,c2", r.clientIds)
 ok("city is the most common", r.city === "New York, NY", r.city)
 ok("filters see every save", r.savedJobs.length === 3 && r.savedJobs.some((j) => j.regions.includes("Midwest")))
 const careersOnly = groupJobs([s({ title: "Designer", url: "https://acme.com/careers" }), s({ title: "Designer", url: "https://jobs.lever.co/acme/eeee3333-ffff" })])[0]

@@ -18,7 +18,7 @@ import { SlideInPanel } from "../../../../../components/ui/SlideInPanel"
 import { boardUrl, displayName, giveStatus, GIVE_LIMIT, GIVE_WINDOW_DAYS, mergeJobs, safeUrl, shortDate, topLocations, verifyState, websiteUrl } from "../../../../../lib/intel/view"
 import { EmailIcon } from "../../../../../components/icons"
 import type { IntelCompanyPage } from "../../../../api/coach/intel/companies/[companyId]/route"
-import { blueLabel, chip, chipOk, chipPeach, CollapsibleSection, Dot, fmtDate, frame, linkStyle, LinkedInIcon, sectionLabel, WRN } from "../ui"
+import { blueLabel, chip, chipOk, chipPeach, CollapsibleSection, Dot, IconUsers, fmtDate, frame, linkStyle, LinkedInIcon, sectionLabel, WRN } from "../ui"
 
 const TOP_JOBS = 10
 const TOP_LOCATIONS = 3
@@ -156,7 +156,7 @@ export default function CompanyIntelCompanyPage() {
           text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; overflow-wrap: anywhere; }
           .ci-contact-name:hover { background: ${WRN.pale}; text-decoration-thickness: 2px; }
           .ci-contact-name:focus-visible { outline: 2px solid ${WRN.blue}; outline-offset: 2px; }`}</style>
-        <CollapsibleSection title="Contacts" count={contacts.length ? String(contacts.length) : undefined}>
+        <CollapsibleSection title="Contacts" icon={<IconUsers />} color={WRN.blue} count={contacts.length ? String(contacts.length) : undefined}>
           {contacts.length === 0 ? (
             <div style={{ color: WRN.muted }}>No shared contacts at this company yet.</div>
           ) : (

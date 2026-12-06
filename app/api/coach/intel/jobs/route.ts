@@ -5,7 +5,8 @@
 // same title, or the same posting link). Each row carries what the Company
 // Intel filters need (lib/intel/filters.ts: role, region, metro and saved since
 // per save; industry and contacts from the company) and whether a coach marked
-// the posting Closed (intel_job_closed). One response; the page filters, sorts
+// the posting Closed (intel_job_closed), and the names of the clients who saved
+// each job (clientNames, for the Client filter). One response; the page filters, sorts
 // and pages in the browser. Same allowlist as Company Intel.
 import { type NextRequest } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
@@ -90,7 +91,12 @@ export async function GET(req: NextRequest) {
         search: squash(`${j.title} ${c.name}`),
       }
     })
-    return withCorsJson(req, { ok: true, jobs, readOnly: readOnlyPreview() })
+    // names for the Client filter and the initials on each row; a deleted client reads "Former client"
+    const ids = [...new Set(jobs.flatMap((j) => j.clientIds))]
+    const profiles = await rowsWhere<{ id: string; name: string | null; email: string | null }>(sb, "client_profiles", "id, name, email", "id", ids)
+    const clientNames: Record<string, string> = Object.fromEntries(ids.map((id) => [id, "Former client"]))
+    for (const p of profiles) clientNames[p.id] = p.name?.trim() || p.email || "Unnamed client"
+    return withCorsJson(req, { ok: true, jobs, clientNames, readOnly: readOnlyPreview() })
   } catch (err) {
     return fail(req, err)
   }

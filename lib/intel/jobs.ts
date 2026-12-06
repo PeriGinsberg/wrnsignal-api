@@ -33,6 +33,7 @@ export type IntelJob = {
   title: string
   city: string | null
   clients: number
+  clientIds: string[] // distinct, newest save first
   saves: number
   lastSaved: string
   links: string[] // one per posting, newest save first
@@ -114,6 +115,7 @@ export function groupJobs(saves: JobSave[]): IntelJob[] {
       title: mostCommon(titles) ?? (rows[0].title?.trim() || "Untitled job"),
       city,
       clients: new Set(rows.map((r) => r.clientId).filter(Boolean)).size,
+      clientIds: [...new Set(rows.map((r) => r.clientId).filter((x): x is string => !!x))],
       saves: rows.length,
       lastSaved: rows[0].savedAt,
       links,
