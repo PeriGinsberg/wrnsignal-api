@@ -3,7 +3,7 @@
 // The Intel Jobs grouping (lib/intel/jobs.ts) on made-up saves shaped like the
 // real cases in tests/intel/results/jobs-dedupe-report.txt.
 
-import { groupJobs, namesOnePosting, postingCount, postingKey, type JobSave } from "./jobs"
+import { groupJobs, htmlToText, namesOnePosting, postingCount, postingKey, type JobSave } from "./jobs"
 
 let failures = 0
 function ok(label: string, cond: boolean, detail?: unknown) {
@@ -72,6 +72,11 @@ const careersOnly = groupJobs([s({ title: "Designer", url: "https://acme.com/car
 ok("a careers page is not a second posting", postingCount(careersOnly) === 1 && careersOnly.links[0].includes("lever"), careersOnly.links)
 const urlTitle = groupJobs([s({ title: "https://snagajob.com/jobs/1305373937", url: "https://www.snagajob.com/jobs/1305373937" }), s({ title: "Communications Assistant Intern", url: "https://www.snagajob.com/jobs/1305373937" })])
 ok("joined by link, the real title wins over a pasted link", urlTitle.length === 1 && urlTitle[0].title === "Communications Assistant Intern", urlTitle)
+
+// board descriptions: HTML (often entity-encoded) shown as plain text
+ok("plain text passes through", htmlToText("Line one\n\nLine two & more") === "Line one\n\nLine two & more")
+ok("tags become lines and bullets", htmlToText("<p>About us</p><ul><li>Build</li><li>Ship</li></ul>") === "About us\n\n• Build\n• Ship", htmlToText("<p>About us</p><ul><li>Build</li><li>Ship</li></ul>"))
+ok("entity-encoded HTML is decoded", htmlToText("&lt;p&gt;R&amp;amp;D&nbsp;team&lt;/p&gt;") === "R&D team", htmlToText("&lt;p&gt;R&amp;amp;D&nbsp;team&lt;/p&gt;"))
 
 console.log(failures ? `\n${failures} failed` : "\nall passed")
 process.exit(failures ? 1 : 0)

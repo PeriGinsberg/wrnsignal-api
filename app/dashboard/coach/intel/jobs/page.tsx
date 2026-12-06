@@ -9,14 +9,16 @@
 // Job form, filled from the job. Data: app/api/coach/intel/jobs. Open only to
 // INTEL_VIEWER_PROFILE_IDS, like Company Intel.
 
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import { T, btnPrimary, btnSecondary, card, fieldWrap, input, selectDark, selectDarkOption } from "../../../../../lib/dashboard-theme"
 import { TYPE } from "../../../../../lib/theme/surfaces"
 import { authFetch } from "../../_tasks/taskClient"
 import { BackToDashboard } from "../../BackToDashboard"
 import type { IntelJobRow } from "../../../../api/coach/intel/jobs/route"
+import type { IntelJobSaveDetail } from "../../../../api/coach/intel/jobs/description/route"
+import { SlideInPanel } from "../../../../../components/ui/SlideInPanel"
 import { displayName, safeUrl, shortDate } from "../../../../../lib/intel/view"
-import { blueLabel, callout, chip, chipMuted, chipOk, chipPeach, Dot, frame, IntelHeader, linkStyle, rowCss, sectionLabel, WRN } from "../ui"
+import { blueLabel, callout, chip, chipMuted, chipOk, chipPeach, Dot, fmtDate, frame, IntelHeader, linkStyle, rowCss, sectionLabel, WRN } from "../ui"
 import { INDUSTRY_TAGS, ROLE_TAG_NAMES } from "../../../../../lib/intel/roles"
 import { METROS, REGIONS } from "../../../../../lib/intel/regions"
 import { NO_FILTERS, SINCE, anyFilterOn, companyMatches, type IntelFilters, type SinceKey } from "../../../../../lib/intel/filters"
@@ -27,6 +29,7 @@ const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
 type Status = "open" | "closed" | "all"
 type Sort = "latest" | "clients" | "az"
 type Client = { client_profile_id: string; name: string | null; email: string | null }
+type Detail = { loading: boolean; error?: string; description?: string | null; saves?: IntelJobSaveDetail[] }
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, "") } catch { return u } }
 
 export default function IntelJobsPage() {
@@ -44,6 +47,24 @@ export default function IntelJobsPage() {
   const [adding, setAdding] = useState<string | null>(null)
   const [pick, setPick] = useState("")
   const [readOnly, setReadOnly] = useState(false)
+  const [panel, setPanel] = useState<string | null>(null)
+  const [details, setDetails] = useState<Record<string, Detail>>({})
+  const closePanel = useCallback(() => setPanel(null), [])
+
+  // The job panel: the saved description and who saved it, loaded once per job.
+  async function openPanel(job: IntelJobRow) {
+    setPanel(job.key)
+    if (details[job.key] && !details[job.key].error) return
+    setDetails((d) => ({ ...d, [job.key]: { loading: true } }))
+    try {
+      const r = await authFetch(`/api/coach/intel/jobs/description?saves=${job.saveIds.slice(0, 50).join(",")}`)
+      const j = await r.json().catch(() => null)
+      if (!r.ok || !j?.ok) throw new Error(j?.error || `HTTP ${r.status}`)
+      setDetails((d) => ({ ...d, [job.key]: { loading: false, description: j.description, saves: j.saves } }))
+    } catch (e) {
+      setDetails((d) => ({ ...d, [job.key]: { loading: false, error: e instanceof Error ? e.message : String(e) } }))
+    }
+  }
 
   useEffect(() => {
     let live = true
@@ -115,11 +136,36 @@ export default function IntelJobsPage() {
     setAdding(null); setPick("")
   }
 
+  const offTitle = readOnly ? "Off in the read-only preview" : undefined
+  const addControls = (j: IntelJobRow) => adding === j.key ? (
+    <>
+      <select style={{ ...selectDark, minWidth: 180 }} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Client">
+        <option style={selectDarkOption} value="">Choose a client…</option>
+        {clients.map((c) => <option key={c.client_profile_id} style={selectDarkOption} value={c.client_profile_id}>{c.name || c.email}</option>)}
+      </select>
+      <button type="button" style={btnPrimary} disabled={!pick} onClick={() => addToClient(j)}>Open Source a Job</button>
+      <button type="button" style={btnSecondary} onClick={() => { setAdding(null); setPick("") }}>Cancel</button>
+    </>
+  ) : (
+    <button type="button" style={btnSecondary} disabled={readOnly} title={offTitle} onClick={() => { setAdding(j.key); setPick("") }}>Add to client</button>
+  )
+  const closeButton = (j: IntelJobRow) => (
+    <button type="button" style={btnSecondary} disabled={readOnly} title={offTitle} onClick={() => setClosed(j, !j.closed)}>{j.closed ? "Reopen" : "Mark closed"}</button>
+  )
+  const statusChip = (j: IntelJobRow) => j.closed
+    ? <span style={chipMuted}><Dot color={WRN.muted} />Closed</span>
+    : <span style={chipOk}><Dot color={WRN.teal} />Open</span>
+  const pj = panel ? jobs?.find((x) => x.key === panel) ?? null : null
+  const pd = pj ? details[pj.key] : undefined
+
   return (
     <div style={frame}>
       <style>{`.ij-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 16px; }
         ${rowCss("ij-row")}
-        .ij-link { background: none; border: none; padding: 0; cursor: pointer; font: inherit; }`}</style>
+        .ij-link { background: none; border: none; padding: 0; cursor: pointer; font: inherit; }
+        .ij-row { cursor: pointer; }
+        .ij-title { background: none; border: none; padding: 0; cursor: pointer; font: inherit; color: ${WRN.navy}; text-align: left; }
+        .ij-title:hover, .ij-title:focus-visible { color: ${WRN.blue}; text-decoration: underline; text-underline-offset: 3px; }`}</style>
       <BackToDashboard />
       <IntelHeader active="jobs" blurb="Every job a client saved, one row per job, newest first. Updated nightly." />
 
@@ -186,13 +232,14 @@ export default function IntelJobsPage() {
               {rows.slice(0, shown).map((j) => {
                 const link = safeUrl(j.links[0])
                 return (
-                  <div key={j.key} className="ij-row">
+                  <div key={j.key} className="ij-row"
+                    onClick={(e) => { if (!(e.target as HTMLElement).closest("a, button, select, input")) openPanel(j) }}>
                     <span style={{ flex: "1 1 280px", minWidth: 0 }}>
                       <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                        <b style={{ fontSize: TYPE.body }}>{j.title}</b>
-                        {j.closed
-                          ? <span style={chipMuted}><Dot color={WRN.muted} />Closed</span>
-                          : <span style={chipOk}><Dot color={WRN.teal} />Open</span>}
+                        <button type="button" className="ij-title" onClick={() => openPanel(j)} title="Open the job's details">
+                          <b style={{ fontSize: TYPE.body }}>{j.title}</b>
+                        </button>
+                        {statusChip(j)}
                       </span>
                       <span style={{ fontSize: TYPE.secondary, color: WRN.muted }}>
                         <a href={`/dashboard/coach/intel/${j.company.id}`} style={linkStyle}>{displayName(j.company.name)}</a>
@@ -217,21 +264,8 @@ export default function IntelJobsPage() {
                       )}
                     </span>
                     <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      {adding === j.key ? (
-                        <>
-                          <select style={{ ...selectDark, minWidth: 180 }} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Client">
-                            <option style={selectDarkOption} value="">Choose a client…</option>
-                            {clients.map((c) => <option key={c.client_profile_id} style={selectDarkOption} value={c.client_profile_id}>{c.name || c.email}</option>)}
-                          </select>
-                          <button type="button" style={btnPrimary} disabled={!pick} onClick={() => addToClient(j)}>Open Source a Job</button>
-                          <button type="button" style={btnSecondary} onClick={() => { setAdding(null); setPick("") }}>Cancel</button>
-                        </>
-                      ) : (
-                        <>
-                          <button type="button" style={btnSecondary} disabled={readOnly} title={readOnly ? "Off in the read-only preview" : undefined} onClick={() => { setAdding(j.key); setPick("") }}>Add to client</button>
-                          <button type="button" style={btnSecondary} disabled={readOnly} title={readOnly ? "Off in the read-only preview" : undefined} onClick={() => setClosed(j, !j.closed)}>{j.closed ? "Reopen" : "Mark closed"}</button>
-                        </>
-                      )}
+                      {addControls(j)}
+                      {adding !== j.key && closeButton(j)}
                     </span>
                   </div>
                 )
@@ -241,6 +275,70 @@ export default function IntelJobsPage() {
           {rows.length > shown && <button type="button" style={{ ...btnSecondary, alignSelf: "center" }} onClick={() => setShown((n) => n + PAGE)}>Show {PAGE} more</button>}
         </>
       )}
+
+      <SlideInPanel open={!!pj} onClose={closePanel} title={pj?.title ?? ""}>
+        {pj && (
+          <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px 24px", display: "flex", flexDirection: "column", gap: 18, color: WRN.navy }}>
+            {/* Check the posting and close it in one place. */}
+            <div style={{ ...callout, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
+                <span style={blueLabel}>{pj.links.length > 1 ? `${pj.links.length} postings` : "Posting"}</span>
+                {statusChip(pj)}
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <span style={{ flex: "1 1 200px", display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+                  {pj.links.map((u) => { const s = safeUrl(u); return s && <a key={u} href={s} target="_blank" rel="noopener noreferrer" style={linkStyle}>{host(u)} ↗</a> })}
+                  {!pj.links.some((u) => safeUrl(u)) && <span style={{ color: WRN.muted }}>No link saved</span>}
+                </span>
+                {closeButton(pj)}
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>{addControls(pj)}</div>
+
+            <PanelField label="Company">
+              <a href={`/dashboard/coach/intel/${pj.company.id}`} style={linkStyle}>{displayName(pj.company.name)}</a>
+            </PanelField>
+            <PanelField label="City">{pj.city || <span style={{ color: WRN.muted }}>No city</span>}</PanelField>
+            <PanelField label="Tags">
+              {(() => {
+                const roles = [...new Set((pd?.saves ?? []).map((s) => s.role_tag).filter((x): x is string => !!x))]
+                const titleOnly = !!pd?.saves?.length && pd.saves.every((s) => s.title_only)
+                if (!roles.length && !pj.industry.length) return <span style={{ color: WRN.muted }}>{pd?.loading ? "Loading…" : "Not tagged yet"}</span>
+                return (
+                  <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {roles.map((r) => <span key={r} style={chip}>{r}</span>)}
+                    {pj.industry.map((t) => <span key={t} style={chip}>{t}</span>)}
+                    {titleOnly && <span style={chipPeach} title="No job description was saved, so this job was tagged from its title alone">Title only</span>}
+                  </span>
+                )
+              })()}
+            </PanelField>
+            <PanelField label={`Saved by ${pj.clients} client${pj.clients === 1 ? "" : "s"}`}>
+              {pd?.loading ? <span style={{ color: WRN.muted }}>Loading…</span> : pd?.error ? <span style={{ color: T.ERROR }}>Could not load: {pd.error}</span> : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {(pd?.saves ?? []).map((s) => (
+                    <div key={s.id}>{s.client} <span style={{ color: WRN.muted }}>· {fmtDate(s.saved_at)}{s.location ? ` · ${s.location}` : ""}</span></div>
+                  ))}
+                </div>
+              )}
+            </PanelField>
+            <PanelField label="Job description">
+              {pd?.loading ? <span style={{ color: WRN.muted }}>Loading…</span> : pd?.error ? null
+                : pd?.description ? <div style={{ whiteSpace: "pre-wrap", lineHeight: 1.55, overflowWrap: "anywhere" }}>{pd.description}</div>
+                : <span style={{ color: WRN.muted }}>No description saved</span>}
+            </PanelField>
+          </div>
+        )}
+      </SlideInPanel>
+    </div>
+  )
+}
+
+function PanelField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <div style={{ ...blueLabel, marginBottom: 6 }}>{label}</div>
+      <div style={{ fontSize: TYPE.secondary }}>{children}</div>
     </div>
   )
 }

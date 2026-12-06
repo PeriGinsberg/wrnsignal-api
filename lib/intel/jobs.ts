@@ -130,3 +130,14 @@ export function groupJobs(saves: JobSave[]): IntelJob[] {
 
 /** How many postings a row's links name: "2 postings" when they differ. */
 export const postingCount = (j: Pick<IntelJob, "links">) => j.links.length
+
+// Job boards send HTML, often entity-encoded (Greenhouse): show it as plain text.
+const decode = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+  .replace(/&nbsp;/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, "&")
+export const htmlToText = (h: string) => {
+  if (!/<[a-z/][^>]*>|&lt;/i.test(h)) return h
+  const t = decode(decode(h))
+    .replace(/<\s*br\s*\/?>/gi, "\n").replace(/<li[^>]*>/gi, "\n• ")
+    .replace(/<\/li\s*>/gi, "").replace(/<\/(p|div|ul|ol|h[1-6])\s*>/gi, "\n").replace(/<[^>]+>/g, "")
+  return t.split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim()
+}
