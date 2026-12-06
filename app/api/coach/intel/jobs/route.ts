@@ -12,6 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
 import { all } from "@/lib/intel/plan"
 import { groupJobs, type IntelJob, type JobSave } from "@/lib/intel/jobs"
+import { filterRole } from "@/lib/intel/filters"
 import { readOnlyPreview } from "@/lib/readOnlyPreview"
 import { fail, intelCaller, rowsWhere } from "../_shared"
 
@@ -52,8 +53,8 @@ export async function GET(req: NextRequest) {
     const [cos, evidence, contacts, closed] = await Promise.all([
       all<{ id: string; name: string; industry_tags: string[] | null; merged_into_id: string | null; status: string }>(
         sb, "intel_companies", "id, name, industry_tags, merged_into_id, status"),
-      all<{ id: string; company_id: string; signal_application_id: string | null; client_profile_id: string | null; job_title: string | null; saved_at: string; location: string | null; ai_cities: string[] | null; work_mode: string | null; role_tag: string | null }>(
-        sb, "intel_job_evidence", "id, company_id, signal_application_id, client_profile_id, job_title, saved_at, location, ai_cities, work_mode, role_tag"),
+      all<{ id: string; company_id: string; signal_application_id: string | null; client_profile_id: string | null; job_title: string | null; saved_at: string; location: string | null; ai_cities: string[] | null; work_mode: string | null; role_tag: string | null; title_only: boolean | null }>(
+        sb, "intel_job_evidence", "id, company_id, signal_application_id, client_profile_id, job_title, saved_at, location, ai_cities, work_mode, role_tag, title_only"),
       all<{ company_id: string | null }>(sb, "intel_contacts", "id, company_id"),
       closedSaves(sb),
     ])
@@ -73,7 +74,9 @@ export async function GET(req: NextRequest) {
       .map(({ e, co }) => ({
         id: e.id, companyId: co, clientId: e.client_profile_id, title: e.job_title,
         url: e.signal_application_id ? urls.get(e.signal_application_id) ?? null : null,
-        savedAt: e.saved_at, location: e.location, aiCities: e.ai_cities, workMode: e.work_mode, role: e.role_tag,
+        savedAt: e.saved_at, location: e.location, aiCities: e.ai_cities, workMode: e.work_mode,
+        // the Role filter skips title-only saves, as on Companies (lib/intel/filters.ts filterRole)
+        role: filterRole(e),
       }))
 
     const jobs: IntelJobRow[] = groupJobs(saves).map(({ companyId, ...j }) => {

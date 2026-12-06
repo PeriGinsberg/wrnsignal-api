@@ -3,21 +3,62 @@
 // Small shared pieces for the Company Intel pages.
 
 import { useState, type CSSProperties, type ReactNode } from "react"
-import { T } from "../../../../lib/dashboard-theme"
+import { card, eyebrow } from "../../../../lib/dashboard-theme"
 import { TYPE } from "../../../../lib/theme/surfaces"
 import { Section } from "../Section"
 import { CollapseToggle } from "../CollapseToggle"
 
+// The WRN palette, as the Intel pages use it (Coaches Center, light surface).
+// Navy carries every word. Blue is for links, labels and the active tab. Pale
+// blue fills callouts and the hovered row. Teal is Open and success. Orange
+// draws section rules and labels only, never body text. Peach fills highlight
+// chips such as "Title only" and "2 postings".
+export const WRN = {
+  navy: "#08203F",
+  blue: "#009BFF",
+  pale: "#B6F2F8",
+  paleBorder: "#7FDCE6",
+  teal: "#00B3B3",
+  tealFill: "#DDF5F5",
+  orange: "#FF6B00",
+  peach: "#FFEEDC",
+  peachBorder: "#FFC08A",
+  muted: "#46607A",
+  line: "#DCE6EF",
+} as const
+
 export const chip: CSSProperties = {
-  display: "inline-flex", alignItems: "center", padding: "2px 8px", borderRadius: 999, fontSize: TYPE.label, fontWeight: 700,
-  background: T.GLASS, border: `1px solid ${T.BORDER_SOFT}`, color: T.TEXT, whiteSpace: "nowrap",
+  display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 10px", borderRadius: 999, fontSize: TYPE.label, fontWeight: 700,
+  background: "#FFFFFF", border: `1px solid ${WRN.line}`, color: WRN.navy, whiteSpace: "nowrap",
 }
-export const chipOk: CSSProperties = { ...chip, background: T.SUCCESS_BG, border: `1px solid ${T.SUCCESS_BORDER}` }
-export const chipWarn: CSSProperties = { ...chip, background: T.WARNING_BG, border: `1px solid ${T.ORANGE_BORDER_MED}` }
+/** Highlight chip: "Title only", "2 postings", "Re-verify". */
+export const chipPeach: CSSProperties = { ...chip, background: WRN.peach, border: `1px solid ${WRN.peachBorder}` }
+/** Open and success. The teal draws the dot and the edge; the word stays navy. */
+export const chipOk: CSSProperties = { ...chip, background: WRN.tealFill, border: `1px solid ${WRN.teal}` }
+export const chipWarn = chipPeach
+export const chipMuted: CSSProperties = { ...chip, background: "rgba(19,41,74,0.04)", color: WRN.muted }
+export const Dot = ({ color }: { color: string }) => <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: 999, background: color, flex: "none" }} />
 
 export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })
 
-export const linkStyle: CSSProperties = { color: T.INK_LINK, fontWeight: 700, textDecoration: "none", overflowWrap: "anywhere" }
+export const linkStyle: CSSProperties = { color: WRN.blue, fontWeight: 700, textDecoration: "none", overflowWrap: "anywhere" }
+/** A field's caption above its control, in the label blue. */
+export const blueLabel: CSSProperties = { color: WRN.blue, fontSize: TYPE.label, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", whiteSpace: "nowrap" }
+/** A section's label: small orange caps over a short orange rule. */
+export const sectionLabel: CSSProperties = { ...eyebrow, fontSize: 11, color: WRN.orange }
+/** A pale-blue note: read-only banner, undo note, filter hint. */
+export const callout: CSSProperties = { ...card, background: WRN.pale, border: `1px solid ${WRN.paleBorder}`, color: WRN.navy }
+/** The page frame every Intel page shares. */
+export const frame: CSSProperties = {
+  padding: "24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px))",
+  maxWidth: 1280, margin: "0 auto", color: WRN.navy, display: "flex", flexDirection: "column", gap: 16,
+}
+/** Row hover in pale blue, for a list of rows with this class. */
+export const rowCss = (cls: string) => `.${cls} { border-top: 1px solid ${WRN.line}; transition: background 120ms; }
+  .${cls}:first-child { border-top: none; border-radius: 18px 18px 0 0; }
+  .${cls}:last-child { border-radius: 0 0 18px 18px; }
+  .${cls}:only-child { border-radius: 18px; }
+  .${cls}:hover, .${cls}:focus-visible { background: ${WRN.pale}; outline: none; }`
 
 /** LinkedIn's "in" mark, for a contact's profile link. Decorative: the link carries the label. */
 export function LinkedInIcon({ size = 18 }: { size?: number }) {
@@ -36,6 +77,7 @@ export function CollapsibleSection({ title, count, extra, children }: { title: s
     <Section
       title={title}
       count={count}
+      accent={WRN.orange}
       headerRight={
         <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
           {open && extra}
@@ -48,25 +90,26 @@ export function CollapsibleSection({ title, count, extra, children }: { title: s
   )
 }
 
-/** The Intel header: the title and its two tabs, Companies and Jobs. */
+/** The Intel header: an orange section label, the title, and its two tabs, Companies and Jobs. */
 export function IntelHeader({ active, blurb }: { active: "companies" | "jobs"; blurb: string }) {
   const tab = (key: "companies" | "jobs", href: string, label: string) => {
     const on = key === active
     return (
       <a href={href} aria-current={on ? "page" : undefined} style={{
-        padding: "8px 16px", borderRadius: 999, fontWeight: 800, fontSize: TYPE.secondary, textDecoration: "none",
-        color: on ? T.TEXT : T.MUTED, background: on ? T.GLASS : "transparent", border: `1px solid ${on ? T.BORDER_SOFT : "transparent"}`,
+        padding: "10px 4px", marginBottom: -1, fontWeight: 800, fontSize: TYPE.body, textDecoration: "none",
+        color: on ? WRN.blue : WRN.muted, borderBottom: `3px solid ${on ? WRN.blue : "transparent"}`,
       }}>{label}</a>
     )
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <h1 style={{ fontSize: TYPE.title, fontWeight: 900, margin: 0 }}>Intel</h1>
-      <nav aria-label="Intel" style={{ display: "flex", gap: 6 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <span style={sectionLabel}>Coaches Center</span>
+      <h1 style={{ fontSize: TYPE.title, fontWeight: 950, letterSpacing: -0.5, margin: 0, color: WRN.navy }}>Intel</h1>
+      <nav aria-label="Intel" style={{ display: "flex", gap: 24, borderBottom: `1px solid ${WRN.line}` }}>
         {tab("companies", "/dashboard/coach/intel", "Companies")}
         {tab("jobs", "/dashboard/coach/intel/jobs", "Jobs")}
       </nav>
-      <p style={{ margin: 0, color: T.MUTED }}>{blurb}</p>
+      <p style={{ margin: "4px 0 0", color: WRN.navy }}>{blurb}</p>
     </div>
   )
 }

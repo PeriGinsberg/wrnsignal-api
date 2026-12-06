@@ -10,13 +10,13 @@
 // Decisions: docs/intel-database-decisions.md.
 
 import { useEffect, useMemo, useState } from "react"
-import { T, btnSecondary, card, fieldLabel, fieldWrap, input, selectDark, selectDarkOption } from "../../../../lib/dashboard-theme"
+import { T, btnSecondary, card, fieldWrap, input, selectDark, selectDarkOption } from "../../../../lib/dashboard-theme"
 import { TYPE } from "../../../../lib/theme/surfaces"
 import { authFetch } from "../_tasks/taskClient"
 import { BackToDashboard } from "../BackToDashboard"
 import type { IntelListCompany } from "../../../api/coach/intel/companies/route"
 import { displayName, shortDate } from "../../../../lib/intel/view"
-import { chip, IntelHeader } from "./ui"
+import { blueLabel, callout, chip, frame, IntelHeader, rowCss, sectionLabel, WRN } from "./ui"
 import { INDUSTRY_TAGS, ROLE_TAG_NAMES } from "../../../../lib/intel/roles"
 import { METROS, REGIONS } from "../../../../lib/intel/regions"
 import { NO_FILTERS, SINCE, SORTS, anyFilterOn, companyMatches, jobFiltersOn, matchingJobs, sortRows, type IntelFilters, type SinceKey, type SortKey } from "../../../../lib/intel/filters"
@@ -75,15 +75,15 @@ export default function CompanyIntelPage() {
   const filtered = !!q || anyFilterOn(f)
 
   return (
-    <div style={{ padding: "24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 1280, margin: "0 auto", color: T.TEXT, display: "flex", flexDirection: "column", gap: 16 }}>
-      <style>{`.ci-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 16px; color: ${T.TEXT}; text-decoration: none; border-top: 1px solid ${T.BORDER_SOFT}; }
-        .ci-row:first-child { border-top: none; }
-        .ci-row:hover, .ci-row:focus-visible { background: ${T.ROW_HOVER}; outline: none; }`}</style>
+    <div style={frame}>
+      <style>{`.ci-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 16px; color: ${WRN.navy}; text-decoration: none; }
+        ${rowCss("ci-row")}`}</style>
       <BackToDashboard />
       <IntelHeader active="companies" blurb="Every company SIGNAL has proof of, with the saved jobs and contacts behind it. Updated nightly." />
 
-      <div style={{ ...card, padding: 16 }}>
-        <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: TYPE.label, fontWeight: 900, letterSpacing: 0.4, color: T.MUTED, textTransform: "uppercase" }}>
+      <div style={{ ...card, padding: 20 }}>
+        <div style={{ ...sectionLabel, marginBottom: 12 }}>Find a company</div>
+        <label style={{ ...blueLabel, display: "flex", flexDirection: "column", gap: 6 }}>
           Search companies
           <input style={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Deloitte, Capital One" autoFocus />
         </label>
@@ -99,15 +99,15 @@ export default function CompanyIntelPage() {
           <Pick label="Saved since" value={f.since} onChange={(since) => set({ since: since as SinceKey })}
             options={SINCE.map((x) => ({ value: x.key, label: x.label }))} />
           <label style={{ display: "flex", alignItems: "center", gap: 8, height: 44, cursor: "pointer", fontWeight: 700 }}>
-            <input type="checkbox" checked={f.hasContacts} onChange={(e) => set({ hasContacts: e.target.checked })} style={{ width: 18, height: 18 }} />
+            <input type="checkbox" checked={f.hasContacts} onChange={(e) => set({ hasContacts: e.target.checked })} style={{ width: 18, height: 18, accentColor: WRN.blue }} />
             Has contacts
           </label>
           <Pick label="Sort" value={sort} onChange={(v) => setSort(v as SortKey)}
             options={SORTS.map((x) => ({ value: x.key, label: x.key === "most" && !jobOn ? "Most saved jobs" : x.label }))} />
         </div>
         {anyFilterOn(f) && (
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 12, flexWrap: "wrap" }}>
-            <span style={{ color: T.MUTED, fontSize: TYPE.secondary }}>
+          <div style={{ ...callout, display: "flex", alignItems: "center", gap: 12, marginTop: 14, padding: "8px 8px 8px 14px", flexWrap: "wrap" }}>
+            <span style={{ flex: 1, fontSize: TYPE.secondary }}>
               {jobOn ? "Role, region, metro and saved since must all hold on the same saved job." : "Filters on."}
             </span>
             <button type="button" style={btnSecondary} onClick={() => setF(NO_FILTERS)}>Clear filters</button>
@@ -116,14 +116,14 @@ export default function CompanyIntelPage() {
       </div>
 
       {error && <div style={{ ...card, padding: 16, color: T.ERROR, background: T.ERROR_BG }}>Could not load Company Intel: {error}</div>}
-      {!companies && !error && <div style={{ color: T.MUTED }}>Loading companies…</div>}
+      {!companies && !error && <div style={{ color: WRN.muted }}>Loading companies…</div>}
       {companies && (
         <>
-          <div style={{ color: T.MUTED, fontSize: TYPE.secondary }}>
-            <b style={{ color: T.TEXT }}>{rows.length.toLocaleString()}</b> {filtered ? `of ${companies.length.toLocaleString()} ` : ""}companies · {sort === "az" ? "A to Z" : sort === "za" ? "Z to A" : jobOn ? "most matching saved jobs first" : "most saved jobs first"}
+          <div style={{ color: WRN.muted, fontSize: TYPE.secondary }}>
+            <b style={{ color: WRN.navy }}>{rows.length.toLocaleString()}</b> {filtered ? `of ${companies.length.toLocaleString()} ` : ""}companies · {sort === "az" ? "A to Z" : sort === "za" ? "Z to A" : jobOn ? "most matching saved jobs first" : "most saved jobs first"}
           </div>
           {rows.length === 0 && (
-            <div style={{ ...card, padding: 24, color: T.MUTED }}>
+            <div style={{ ...card, padding: 24, color: WRN.muted }}>
               {anyFilterOn(f) ? "No company matches these filters. Try fewer filters or a longer time window." : `No company matches "${q}". Try a shorter name.`}
             </div>
           )}
@@ -138,7 +138,7 @@ export default function CompanyIntelPage() {
                   {jobOn ? <Stat n={matching} word="matching job" width={130} /> : <Stat n={c.jobs} word="saved job" />}
                   <Stat n={c.clients} word="client" />
                   <span style={{ width: 96 }}>{c.contacts > 0 && <Stat n={c.contacts} word="contact" />}</span>
-                  <span style={{ width: 150, whiteSpace: "nowrap", color: T.MUTED, fontSize: TYPE.secondary }}>{c.lastSeen ? `Last seen ${shortDate(c.lastSeen)}` : "Networking only"}</span>
+                  <span style={{ width: 150, whiteSpace: "nowrap", color: WRN.muted, fontSize: TYPE.secondary }}>{c.lastSeen ? `Last seen ${shortDate(c.lastSeen)}` : "Networking only"}</span>
                 </a>
               ))}
             </div>
@@ -155,7 +155,7 @@ function Pick({ label, value, onChange, options, all }: {
 }) {
   return (
     <label style={fieldWrap}>
-      <span style={fieldLabel}>{label}</span>
+      <span style={blueLabel}>{label}</span>
       <select style={selectDark} value={value} onChange={(e) => onChange(e.target.value)}>
         {all && <option style={selectDarkOption} value="">{all}</option>}
         {options.map((o) => <option key={o.value} style={selectDarkOption} value={o.value}>{o.label}</option>)}
@@ -166,7 +166,7 @@ function Pick({ label, value, onChange, options, all }: {
 
 function Stat({ n, word, width = 96 }: { n: number; word: string; width?: number }) {
   return (
-    <span style={{ width, whiteSpace: "nowrap", fontSize: TYPE.secondary, color: n ? T.TEXT : T.MUTED }}>
+    <span style={{ width, whiteSpace: "nowrap", fontSize: TYPE.secondary, color: n ? WRN.navy : WRN.muted }}>
       <b>{n.toLocaleString()}</b> {word}{n === 1 ? "" : "s"}
     </span>
   )

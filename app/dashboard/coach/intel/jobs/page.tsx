@@ -10,13 +10,13 @@
 // INTEL_VIEWER_PROFILE_IDS, like Company Intel.
 
 import { useEffect, useMemo, useState } from "react"
-import { T, btnPrimary, btnSecondary, card, fieldLabel, fieldWrap, input, selectDark, selectDarkOption } from "../../../../../lib/dashboard-theme"
+import { T, btnPrimary, btnSecondary, card, fieldWrap, input, selectDark, selectDarkOption } from "../../../../../lib/dashboard-theme"
 import { TYPE } from "../../../../../lib/theme/surfaces"
 import { authFetch } from "../../_tasks/taskClient"
 import { BackToDashboard } from "../../BackToDashboard"
 import type { IntelJobRow } from "../../../../api/coach/intel/jobs/route"
 import { displayName, safeUrl, shortDate } from "../../../../../lib/intel/view"
-import { chip, chipWarn, IntelHeader, linkStyle } from "../ui"
+import { blueLabel, callout, chip, chipMuted, chipOk, chipPeach, Dot, frame, IntelHeader, linkStyle, rowCss, sectionLabel, WRN } from "../ui"
 import { INDUSTRY_TAGS, ROLE_TAG_NAMES } from "../../../../../lib/intel/roles"
 import { METROS, REGIONS } from "../../../../../lib/intel/regions"
 import { NO_FILTERS, SINCE, anyFilterOn, companyMatches, type IntelFilters, type SinceKey } from "../../../../../lib/intel/filters"
@@ -116,16 +116,16 @@ export default function IntelJobsPage() {
   }
 
   return (
-    <div style={{ padding: "24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 1280, margin: "0 auto", color: T.TEXT, display: "flex", flexDirection: "column", gap: 16 }}>
-      <style>{`.ij-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 16px; border-top: 1px solid ${T.BORDER_SOFT}; }
-        .ij-row:first-child { border-top: none; }
-        .ij-row:hover { background: ${T.ROW_HOVER}; }
+    <div style={frame}>
+      <style>{`.ij-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 16px; }
+        ${rowCss("ij-row")}
         .ij-link { background: none; border: none; padding: 0; cursor: pointer; font: inherit; }`}</style>
       <BackToDashboard />
       <IntelHeader active="jobs" blurb="Every job a client saved, one row per job, newest first. Updated nightly." />
 
-      <div style={{ ...card, padding: 16 }}>
-        <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: TYPE.label, fontWeight: 900, letterSpacing: 0.4, color: T.MUTED, textTransform: "uppercase" }}>
+      <div style={{ ...card, padding: 20 }}>
+        <div style={{ ...sectionLabel, marginBottom: 12 }}>Find a job</div>
+        <label style={{ ...blueLabel, display: "flex", flexDirection: "column", gap: 6 }}>
           Search jobs
           <input style={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Job title or company, e.g. Brand Marketing, Deloitte" autoFocus />
         </label>
@@ -141,7 +141,7 @@ export default function IntelJobsPage() {
           <Pick label="Saved since" value={f.since} onChange={(since) => set({ since: since as SinceKey })}
             options={SINCE.map((x) => ({ value: x.key, label: x.label }))} />
           <label style={{ display: "flex", alignItems: "center", gap: 8, height: 44, cursor: "pointer", fontWeight: 700 }}>
-            <input type="checkbox" checked={f.hasContacts} onChange={(e) => set({ hasContacts: e.target.checked })} style={{ width: 18, height: 18 }} />
+            <input type="checkbox" checked={f.hasContacts} onChange={(e) => set({ hasContacts: e.target.checked })} style={{ width: 18, height: 18, accentColor: WRN.blue }} />
             Has contacts
           </label>
           <Pick label="Posting" value={status} onChange={(v) => setStatus(v as Status)}
@@ -150,34 +150,34 @@ export default function IntelJobsPage() {
             options={[{ value: "latest", label: "Last saved" }, { value: "clients", label: "Most clients" }, { value: "az", label: "A to Z" }]} />
         </div>
         {(filtersOn || f.since !== "14") && (
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 12, flexWrap: "wrap" }}>
-            <span style={{ color: T.MUTED, fontSize: TYPE.secondary }}>Role, region, metro and saved since must all hold on the same save.</span>
+          <div style={{ ...callout, display: "flex", alignItems: "center", gap: 12, marginTop: 14, padding: "8px 8px 8px 14px", flexWrap: "wrap" }}>
+            <span style={{ flex: 1, fontSize: TYPE.secondary }}>Role, region, metro and saved since must all hold on the same save.</span>
             <button type="button" style={btnSecondary} onClick={() => { setF(START); setStatus("open") }}>Reset to the last 14 days</button>
           </div>
         )}
       </div>
 
       {readOnly && (
-        <div role="note" style={{ ...card, padding: "10px 16px", background: T.WARNING_BG, border: `1px solid ${T.ORANGE_BORDER_MED}` }}>
+        <div role="note" style={{ ...callout, padding: "10px 16px", borderLeft: `4px solid ${WRN.orange}` }}>
           <b>Read-only preview of live data.</b> Mark closed and Add to client are turned off here, and nothing on this page can change data.
         </div>
       )}
       {note && (
-        <div role="status" style={{ ...card, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div role="status" style={{ ...callout, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <span style={{ flex: 1 }}>{note.text}</span>
           {note.undo && <button type="button" style={btnSecondary} onClick={() => { note.undo!(); setNote(null) }}>Undo</button>}
-          <button type="button" className="ij-link" style={{ color: T.MUTED }} onClick={() => setNote(null)} aria-label="Dismiss">✕</button>
+          <button type="button" className="ij-link" style={{ color: WRN.muted }} onClick={() => setNote(null)} aria-label="Dismiss">✕</button>
         </div>
       )}
       {error && <div style={{ ...card, padding: 16, color: T.ERROR, background: T.ERROR_BG }}>Could not load Intel Jobs: {error}</div>}
-      {!jobs && !error && <div style={{ color: T.MUTED }}>Loading jobs…</div>}
+      {!jobs && !error && <div style={{ color: WRN.muted }}>Loading jobs…</div>}
       {jobs && (
         <>
-          <div style={{ color: T.MUTED, fontSize: TYPE.secondary }}>
-            <b style={{ color: T.TEXT }}>{rows.length.toLocaleString()}</b> of {jobs.length.toLocaleString()} jobs · {sort === "az" ? "A to Z" : sort === "clients" ? "most clients first" : "last saved first"}
+          <div style={{ color: WRN.muted, fontSize: TYPE.secondary }}>
+            <b style={{ color: WRN.navy }}>{rows.length.toLocaleString()}</b> of {jobs.length.toLocaleString()} jobs · {sort === "az" ? "A to Z" : sort === "clients" ? "most clients first" : "last saved first"}
           </div>
           {rows.length === 0 && (
-            <div style={{ ...card, padding: 24, color: T.MUTED }}>
+            <div style={{ ...card, padding: 24, color: WRN.muted }}>
               No job matches. {f.since !== "any" ? "Try a longer time window under Saved since." : "Try fewer filters."}
             </div>
           )}
@@ -190,26 +190,28 @@ export default function IntelJobsPage() {
                     <span style={{ flex: "1 1 280px", minWidth: 0 }}>
                       <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                         <b style={{ fontSize: TYPE.body }}>{j.title}</b>
-                        {j.closed && <span style={chipWarn}>Closed</span>}
+                        {j.closed
+                          ? <span style={chipMuted}><Dot color={WRN.muted} />Closed</span>
+                          : <span style={chipOk}><Dot color={WRN.teal} />Open</span>}
                       </span>
-                      <span style={{ fontSize: TYPE.secondary, color: T.MUTED }}>
+                      <span style={{ fontSize: TYPE.secondary, color: WRN.muted }}>
                         <a href={`/dashboard/coach/intel/${j.company.id}`} style={linkStyle}>{displayName(j.company.name)}</a>
                         {j.industry.map((t) => <span key={t} style={{ ...chip, marginLeft: 8 }}>{t}</span>)}
                       </span>
                     </span>
-                    <span style={{ width: 150, fontSize: TYPE.secondary, color: j.city ? T.TEXT : T.MUTED }}>{j.city || "No city"}</span>
+                    <span style={{ width: 150, fontSize: TYPE.secondary, color: j.city ? WRN.navy : WRN.muted }}>{j.city || "No city"}</span>
                     <span style={{ width: 90, whiteSpace: "nowrap", fontSize: TYPE.secondary }}><b>{j.clients}</b> client{j.clients === 1 ? "" : "s"}</span>
-                    <span style={{ width: 130, whiteSpace: "nowrap", color: T.MUTED, fontSize: TYPE.secondary }}>Saved {shortDate(j.lastSaved)}</span>
+                    <span style={{ width: 130, whiteSpace: "nowrap", color: WRN.muted, fontSize: TYPE.secondary }}>Saved {shortDate(j.lastSaved)}</span>
                     <span style={{ width: 130, fontSize: TYPE.secondary, position: "relative" }}>
                       {j.links.length > 1 ? (
-                        <button type="button" className="ij-link" style={linkStyle} aria-expanded={openLinks === j.key} onClick={() => setOpenLinks(openLinks === j.key ? null : j.key)}>
-                          {j.links.length} postings ▾
+                        <button type="button" style={{ ...chipPeach, cursor: "pointer", font: "inherit", fontSize: TYPE.label, fontWeight: 700 }} aria-expanded={openLinks === j.key} onClick={() => setOpenLinks(openLinks === j.key ? null : j.key)}>
+                          {j.links.length} postings <span aria-hidden="true">▾</span>
                         </button>
                       ) : link ? (
                         <a href={link} target="_blank" rel="noopener noreferrer" style={linkStyle}>Posting ↗</a>
-                      ) : <span style={{ color: T.MUTED }}>No link</span>}
+                      ) : <span style={{ color: WRN.muted }}>No link</span>}
                       {openLinks === j.key && (
-                        <span style={{ ...card, position: "absolute", top: "100%", right: 0, zIndex: 5, padding: 10, display: "flex", flexDirection: "column", gap: 6, minWidth: 240 }}>
+                        <span style={{ ...card, position: "absolute", top: "100%", right: 0, zIndex: 5, padding: 10, boxShadow: T.SHADOW_POPUP, display: "flex", flexDirection: "column", gap: 6, minWidth: 240 }}>
                           {j.links.map((u) => { const s = safeUrl(u); return s && <a key={u} href={s} target="_blank" rel="noopener noreferrer" style={linkStyle}>{host(u)} ↗</a> })}
                         </span>
                       )}
@@ -248,7 +250,7 @@ function Pick({ label, value, onChange, options, all }: {
 }) {
   return (
     <label style={fieldWrap}>
-      <span style={fieldLabel}>{label}</span>
+      <span style={blueLabel}>{label}</span>
       <select style={selectDark} value={value} onChange={(e) => onChange(e.target.value)}>
         {all && <option style={selectDarkOption} value="">{all}</option>}
         {options.map((o) => <option key={o.value} style={selectDarkOption} value={o.value}>{o.label}</option>)}
