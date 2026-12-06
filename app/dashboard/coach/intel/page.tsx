@@ -33,6 +33,8 @@ export default function CompanyIntelPage() {
   const set = (patch: Partial<IntelFilters>) => setF((cur) => ({ ...cur, ...patch }))
   const [sort, setSort] = useState<SortKey>("most")
   const [multiClients, setMultiClients] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -81,6 +83,23 @@ export default function CompanyIntelPage() {
     return { d14: n({ ...f, since: "14" }, multiClients), multiClients: n(f, true), contacts: n({ ...f, hasContacts: true }, multiClients) }
   }, [companies, q, f, multiClients])
 
+  // "Export for Erin": the companies these filters match, in this order, as one .xlsx.
+  async function exportForErin() {
+    setExporting(true); setExportError(null)
+    try {
+      const res = await authFetch("/api/coach/intel/export", { method: "POST", body: JSON.stringify({ companyIds: rows.map((r) => r.c.id) }) })
+      if (!res.ok) { const j = await res.json().catch(() => null); setExportError(j?.error ?? `HTTP ${res.status}`); return }
+      const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "intel-export.xlsx"
+      const url = URL.createObjectURL(await res.blob())
+      const a = document.createElement("a"); a.href = url; a.download = name; a.click()
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    } catch (e: any) {
+      setExportError(e?.message ?? String(e))
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div style={frame}>
       <style>{`.ci-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 16px; color: ${WRN.navy}; text-decoration: none; }
@@ -117,6 +136,10 @@ export default function CompanyIntelPage() {
       {error && <div style={{ ...card, padding: 16, color: T.ERROR, background: T.ERROR_BG }}>Could not load Company Intel: {error}</div>}
       <IntelCard icon={<IconBuilding />} title="Companies" color={WRN.orange} count={companies ? rows.length : undefined}
         headerRight={<>
+          <button type="button" style={{ ...btnSecondary, minHeight: 34, padding: "0 12px", fontSize: TYPE.secondary, opacity: exporting || !rows.length ? 0.55 : 1, cursor: exporting || !rows.length ? "not-allowed" : "pointer" }}
+            disabled={exporting || !companies || !rows.length} onClick={exportForErin} title="Download these companies and their contacts as an Excel file">
+            {exporting ? "Exporting…" : "Export for Erin"}
+          </button>
           <RangeSwitch value={f.since} onChange={(since) => set({ since: since as SinceKey })} />
           <select style={{ ...selectDark, height: 34, width: "auto", fontSize: TYPE.secondary }} value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort">
             {SORTS.map((x) => <option key={x.key} style={selectDarkOption} value={x.key}>{x.key === "most" && !jobOn ? "Most saved jobs" : x.label}</option>)}
@@ -125,6 +148,7 @@ export default function CompanyIntelPage() {
         {!companies && !error && <div style={{ color: WRN.muted }}>Loading companies…</div>}
         {companies && (
           <>
+            {exportError && <div style={{ ...card, padding: "8px 14px", marginBottom: 10, color: T.ERROR, background: T.ERROR_BG }}>Could not export: {exportError}</div>}
             <div style={{ color: WRN.muted, fontSize: TYPE.secondary, marginBottom: 10 }}>
               {filtered ? `${rows.length.toLocaleString()} of ${companies.length.toLocaleString()} companies` : `${companies.length.toLocaleString()} companies`} · {sort === "az" ? "A to Z" : sort === "za" ? "Z to A" : jobOn ? "most matching saved jobs first" : "most saved jobs first"}
             </div>
