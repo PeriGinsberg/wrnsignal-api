@@ -111,7 +111,8 @@ export default function IntelJobsPage() {
     return hit.sort((a, b) => b.lastSaved.localeCompare(a.lastSaved) || byTitle(a, b))
   }, [jobs, q, f, status, sort])
   useEffect(() => setShown(PAGE), [q, f, status, sort])
-  const filtersOn = anyFilterOn(f) || status !== "open"
+  // anything other than the opening view (last 14 days, open postings)
+  const filtersOn = anyFilterOn({ ...f, since: "any" }) || f.since !== "14" || status !== "open"
 
   async function setClosed(job: IntelJobRow, closed: boolean, quiet = false) {
     const flip = (v: boolean) => setJobs((cur) => cur && cur.map((x) => (x.key === job.key ? { ...x, closed: v } : x)))
@@ -149,6 +150,7 @@ export default function IntelJobsPage() {
   ) : (
     <button type="button" style={btnSecondary} disabled={readOnly} title={offTitle} onClick={() => { setAdding(j.key); setPick("") }}>Add to client</button>
   )
+  const solidNavy = { ...btnPrimary, background: WRN.navy, color: "#FFFFFF", border: "none", cursor: readOnly ? "not-allowed" : "pointer", opacity: readOnly ? 0.55 : 1 }
   const closeButton = (j: IntelJobRow) => (
     <button type="button" style={btnSecondary} disabled={readOnly} title={offTitle} onClick={() => setClosed(j, !j.closed)}>{j.closed ? "Reopen" : "Mark closed"}</button>
   )
@@ -195,7 +197,7 @@ export default function IntelJobsPage() {
           <Pick label="Sort" value={sort} onChange={(v) => setSort(v as Sort)}
             options={[{ value: "latest", label: "Last saved" }, { value: "clients", label: "Most clients" }, { value: "az", label: "A to Z" }]} />
         </div>
-        {(filtersOn || f.since !== "14") && (
+        {filtersOn && (
           <div style={{ ...callout, display: "flex", alignItems: "center", gap: 12, marginTop: 14, padding: "8px 8px 8px 14px", flexWrap: "wrap" }}>
             <span style={{ flex: 1, fontSize: TYPE.secondary }}>Role, region, metro and saved since must all hold on the same save.</span>
             <button type="button" style={btnSecondary} onClick={() => { setF(START); setStatus("open") }}>Reset to the last 14 days</button>
@@ -278,22 +280,37 @@ export default function IntelJobsPage() {
 
       <SlideInPanel open={!!pj} onClose={closePanel} title={pj?.title ?? ""}>
         {pj && (
-          <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px 24px", display: "flex", flexDirection: "column", gap: 18, color: WRN.navy }}>
+          // Rows at full height (max-content), and the Posting box without card's overflow:hidden: a box that
+          // clips its overflow has no minimum height, so a long description squeezed it to a strip.
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 24px 24px", display: "grid", gridAutoRows: "max-content", alignContent: "start", gap: 18, color: WRN.navy }}>
             {/* Check the posting and close it in one place. */}
-            <div style={{ ...callout, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ ...callout, overflow: "visible", padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
                 <span style={blueLabel}>{pj.links.length > 1 ? `${pj.links.length} postings` : "Posting"}</span>
                 {statusChip(pj)}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
                 <span style={{ flex: "1 1 200px", display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-                  {pj.links.map((u) => { const s = safeUrl(u); return s && <a key={u} href={s} target="_blank" rel="noopener noreferrer" style={linkStyle}>{host(u)} ↗</a> })}
+                  {pj.links.map((u) => { const s = safeUrl(u); return s && <a key={u} href={s} target="_blank" rel="noopener noreferrer" title={u} style={{ ...linkStyle, overflowWrap: "normal", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{host(u)} ↗</a> })}
                   {!pj.links.some((u) => safeUrl(u)) && <span style={{ color: WRN.muted }}>No link saved</span>}
                 </span>
                 {closeButton(pj)}
               </div>
             </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>{addControls(pj)}</div>
+            {adding === pj.key ? (
+              <div style={{ display: "grid", gap: 8 }}>
+                <select style={selectDark} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Client">
+                  <option style={selectDarkOption} value="">Choose a client…</option>
+                  {clients.map((c) => <option key={c.client_profile_id} style={selectDarkOption} value={c.client_profile_id}>{c.name || c.email}</option>)}
+                </select>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" style={{ ...solidNavy, flex: 1, opacity: pick ? 1 : 0.55, cursor: pick ? "pointer" : "not-allowed" }} disabled={!pick} onClick={() => addToClient(pj)}>Open Source a Job</button>
+                  <button type="button" style={btnSecondary} onClick={() => { setAdding(null); setPick("") }}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" style={{ ...solidNavy, width: "100%" }} disabled={readOnly} title={offTitle} onClick={() => { setAdding(pj.key); setPick("") }}>Add to client</button>
+            )}
 
             <PanelField label="Company">
               <a href={`/dashboard/coach/intel/${pj.company.id}`} style={linkStyle}>{displayName(pj.company.name)}</a>
