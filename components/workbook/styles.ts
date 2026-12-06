@@ -98,6 +98,7 @@ export const WORKBOOK_CSS = `
 .wb-note{background:var(--peach);padding:22px 24px;display:flex;flex-direction:column;gap:8px}
 .wb-note-body{font-family:var(--wb-font-serif),Georgia,serif;font-size:20px;line-height:1.35}
 details.wb-note>summary{list-style:none}
+details.wb-note .wb-note-body{font-size:17px;line-height:1.45}
 details.wb-note>summary::after{content:" ▾";font-weight:400}
 details.wb-note:not([open])>summary::after{content:" ▸"}
 .wb-hint{display:flex;flex-direction:column;gap:12px;border-left:4px solid var(--teal);padding-left:16px}
