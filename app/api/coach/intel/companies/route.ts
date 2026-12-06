@@ -7,6 +7,8 @@
 // normalized spelling we hold, so "Tapestry, Inc." finds Tapestry.
 // `savedJobs` carries each saved job's role tag, regions, metros and date for the
 // filters (lib/intel/filters.ts); regions come from lib/intel/regions.ts.
+// `metro` and `byCoach`: a company a coach added in Intel (20261222) carries its
+// own metro for the Metro filter, and shows the "Added by coach" chip.
 import { type NextRequest } from "next/server"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
 import { all } from "@/lib/intel/plan"
@@ -21,6 +23,8 @@ export const maxDuration = 60
 export type IntelListCompany = {
   id: string; name: string; industry: string[]; jobs: number; clients: number; contacts: number; lastSeen: string | null; search: string
   savedJobs: FilterJob[]
+  metro: string | null
+  byCoach: boolean
 }
 
 export async function OPTIONS(req: NextRequest) {
@@ -31,8 +35,8 @@ export async function GET(req: NextRequest) {
   try {
     const { sb } = await intelCaller(req)
     const [cos, aliases, evidence, contacts] = await Promise.all([
-      all<{ id: string; name: string; name_norm: string; industry_tags: string[] | null; merged_into_id: string | null; status: string }>(
-        sb, "intel_companies", "id, name, name_norm, industry_tags, merged_into_id, status"),
+      all<{ id: string; name: string; name_norm: string; industry_tags: string[] | null; merged_into_id: string | null; status: string; coach_metro: string | null; source: string }>(
+        sb, "intel_companies", "id, name, name_norm, industry_tags, merged_into_id, status, coach_metro, source"),
       all<{ company_id: string; alias_norm: string }>(sb, "intel_company_aliases", "id, company_id, alias_norm"),
       all<{ company_id: string; client_profile_id: string | null; saved_at: string; role_tag: string | null; title_only: boolean | null; ai_cities: string[] | null; location: string | null; work_mode: string | null }>(
         sb, "intel_job_evidence", "id, company_id, client_profile_id, saved_at, role_tag, title_only, ai_cities, location, work_mode"),
@@ -68,6 +72,7 @@ export async function GET(req: NextRequest) {
           jobs: x?.jobs ?? 0, clients: x?.clients.size ?? 0, contacts: ct.get(c.id) ?? 0, lastSeen: x?.last || null,
           search: [c.name_norm, ...(spell.get(c.id) ?? [])].join(" | "),
           savedJobs: x?.saved ?? [],
+          metro: c.coach_metro, byCoach: c.source === "coach",
         }
       })
       .sort((a, b) => b.jobs - a.jobs || b.contacts - a.contacts || a.name.localeCompare(b.name))

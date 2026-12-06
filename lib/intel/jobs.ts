@@ -18,6 +18,7 @@ export type JobSave = {
   id: string
   companyId: string // already followed to the company kept after merges
   clientId: string | null
+  byCoach?: boolean // added in Intel by a coach, no client (intel_job_evidence.source 'coach')
   title: string | null
   url: string | null
   savedAt: string
@@ -34,6 +35,7 @@ export type IntelJob = {
   city: string | null
   clients: number
   clientIds: string[] // distinct, newest save first
+  byCoach: boolean // a coach added it in Intel (one of its saves has no client by design)
   saves: number
   lastSaved: string
   links: string[] // one per posting, newest save first
@@ -116,6 +118,7 @@ export function groupJobs(saves: JobSave[]): IntelJob[] {
       city,
       clients: new Set(rows.map((r) => r.clientId).filter(Boolean)).size,
       clientIds: [...new Set(rows.map((r) => r.clientId).filter((x): x is string => !!x))],
+      byCoach: rows.some((r) => r.byCoach === true),
       saves: rows.length,
       lastSaved: rows[0].savedAt,
       links,

@@ -169,7 +169,7 @@ export function weekBucket(iso: string, now = new Date()): "This week" | "Last w
 }
 
 /** The Intel header: an orange section label, the title, and its two tabs, Companies and Jobs. */
-export function IntelHeader({ active, blurb }: { active: "companies" | "jobs"; blurb: string }) {
+export function IntelHeader({ active, blurb, action }: { active: "companies" | "jobs"; blurb: string; action?: ReactNode }) {
   const tab = (key: "companies" | "jobs", href: string, label: string) => {
     const on = key === active
     return (
@@ -183,9 +183,10 @@ export function IntelHeader({ active, blurb }: { active: "companies" | "jobs"; b
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <span style={sectionLabel}>Coaches Center</span>
       <h1 style={{ fontSize: TYPE.title, fontWeight: 950, letterSpacing: -0.5, margin: 0, color: WRN.navy }}>Intel</h1>
-      <nav aria-label="Intel" style={{ display: "flex", gap: 24, borderBottom: `1px solid ${WRN.line}` }}>
+      <nav aria-label="Intel" style={{ display: "flex", alignItems: "center", gap: 24, borderBottom: `1px solid ${WRN.line}` }}>
         {tab("companies", "/dashboard/coach/intel", "Companies")}
         {tab("jobs", "/dashboard/coach/intel/jobs", "Jobs")}
+        {action && <span style={{ marginLeft: "auto", paddingBottom: 6 }}>{action}</span>}
       </nav>
       <p style={{ margin: "4px 0 0", color: WRN.navy }}>{blurb}</p>
     </div>

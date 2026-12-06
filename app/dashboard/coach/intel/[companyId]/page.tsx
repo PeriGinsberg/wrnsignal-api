@@ -92,7 +92,9 @@ export default function CompanyIntelCompanyPage() {
   const ext = (href: string, text: string) => <a href={href} target="_blank" rel="noopener noreferrer" style={linkStyle}>{text}</a>
   // One line under the name: only the facts we have.
   const facts: ReactNode[] = [
+    company.byCoach && <span style={chipPeach}>Added by coach</span>,
     ...company.industry.map((t) => <span style={chip}>{t}</span>),
+    company.metro && <span style={{ color: WRN.navy }}>{company.metro}</span>,
     locations.length > 0 && (
       <span title={locations.length > TOP_LOCATIONS ? locations.map((l) => l.location).join("; ") : undefined} style={{ color: WRN.navy }}>
         {locations.slice(0, TOP_LOCATIONS).map((l) => l.location).join("; ")}

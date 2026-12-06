@@ -65,5 +65,17 @@ ok("a company with only a title-only job misses the Role filter", !companyMatche
 ok("but still matches Region", companyMatches(onlyGuess, f({ region: "Northeast" }), NOW))
 ok("and still shows with no filters", companyMatches(onlyGuess, NO_FILTERS, NOW))
 
+console.log("\nCoach-set metro (company added in Intel)")
+const added: FilterCompany = { industry: [], contacts: 0, savedJobs: [], metro: "Boston" }
+const addedWithJob: FilterCompany = { industry: [], contacts: 0, metro: "Boston",
+  savedJobs: [{ role: "Sales", regions: ["Northeast"], metros: ["NYC area"], saved: "2026-12-01T00:00:00Z" }] }
+ok("no saved job, its metro picked: shows", companyMatches(added, f({ metro: "Boston" }), NOW))
+ok("another metro: hidden", !companyMatches(added, f({ metro: "Chicago" }), NOW))
+ok("no saved job, Metro plus a time range: hidden", !companyMatches(added, f({ metro: "Boston", since: "14" }), NOW))
+ok("a job in another metro matches through the coach metro", matchingJobs(addedWithJob, f({ metro: "Boston" }), NOW) === 1)
+ok("job metro still matches too", companyMatches(addedWithJob, f({ metro: "NYC area" }), NOW))
+ok("coach metro with role: the job must have the role", companyMatches(addedWithJob, f({ metro: "Boston", role: "Sales" }), NOW) && !companyMatches(addedWithJob, f({ metro: "Boston", role: "Finance" }), NOW))
+ok("a company without a coach metro is unchanged", !companyMatches(quiet, f({ metro: "Boston" }), NOW))
+
 if (failures) { console.error(`\n${failures} failed`); process.exit(1) }
 console.log("\nall passed")

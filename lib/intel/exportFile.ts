@@ -14,7 +14,7 @@ export { exportFileName } from "./export"
 export async function buildExport(sb: SupabaseClient, ids: string[]): Promise<Buffer> {
   // Read everything once (about 2,500 companies on prod), as the list route does.
   const [cos, evidence, contacts, gives] = await Promise.all([
-    all<ExportCompany & { merged_into_id: string | null }>(sb, "intel_companies", "id, name, industry_tags, domain, merged_into_id"),
+    all<ExportCompany & { merged_into_id: string | null; coach_metro: string | null }>(sb, "intel_companies", "id, name, industry_tags, domain, merged_into_id, coach_metro"),
     all<{ company_id: string; ai_cities: string[] | null; location: string | null }>(sb, "intel_job_evidence", "id, company_id, ai_cities, location"),
     all<Omit<ExportContact, "company_id"> & { company_id: string | null }>(sb, "intel_contacts", "id, company_id, first_name, last_name, title, email, linkedin_url"),
     all<{ contact_id: string; given_at: string }>(sb, "intel_contact_gives", "id, contact_id, given_at"),
@@ -36,7 +36,11 @@ export async function buildExport(sb: SupabaseClient, ids: string[]): Promise<Bu
     for (const x of jobMetros(e)) m.set(x, (m.get(x) ?? 0) + 1)
     metroCount.set(id, m)
   }
-  const metros = new Map([...metroCount].map(([id, m]) => [id, [...m].sort((a, b) => b[1] - a[1]).map(([x]) => x)]))
+  // the coach-set metro (company added in Intel) first, then its saved jobs' metros
+  const metros = new Map(companies.map((c) => {
+    const fromJobs = [...(metroCount.get(c.id) ?? [])].sort((a, b) => b[1] - a[1]).map(([x]) => x)
+    return [c.id, [...new Set([c.coach_metro, ...fromJobs].filter((x): x is string => !!x))]]
+  }))
 
   const atCompanies = contacts
     .filter((c) => c.company_id && wanted.has(home(c.company_id)))

@@ -6,7 +6,8 @@
 // Intel filters need (lib/intel/filters.ts: role, region, metro and saved since
 // per save; industry and contacts from the company) and whether a coach marked
 // the posting Closed (intel_job_closed), and the names of the clients who saved
-// each job (clientNames, for the Client filter). One response; the page filters, sorts
+// each job (clientNames, for the Client filter). A job a coach added in Intel
+// (source 'coach', 20261222) has its own link (url) and no client: byCoach. One response; the page filters, sorts
 // and pages in the browser. Same allowlist as Company Intel.
 import { type NextRequest } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"
@@ -27,6 +28,7 @@ export type IntelJobRow = Omit<IntelJob, "companyId"> & {
   contacts: number
   closed: boolean
   search: string
+  metro: string | null // the company's coach-set metro, for the Metro filter
 }
 
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
@@ -52,10 +54,10 @@ export async function GET(req: NextRequest) {
   try {
     const { sb } = await intelCaller(req)
     const [cos, evidence, contacts, closed] = await Promise.all([
-      all<{ id: string; name: string; industry_tags: string[] | null; merged_into_id: string | null; status: string }>(
-        sb, "intel_companies", "id, name, industry_tags, merged_into_id, status"),
-      all<{ id: string; company_id: string; signal_application_id: string | null; client_profile_id: string | null; job_title: string | null; saved_at: string; location: string | null; ai_cities: string[] | null; work_mode: string | null; role_tag: string | null; title_only: boolean | null }>(
-        sb, "intel_job_evidence", "id, company_id, signal_application_id, client_profile_id, job_title, saved_at, location, ai_cities, work_mode, role_tag, title_only"),
+      all<{ id: string; name: string; industry_tags: string[] | null; merged_into_id: string | null; status: string; coach_metro: string | null }>(
+        sb, "intel_companies", "id, name, industry_tags, merged_into_id, status, coach_metro"),
+      all<{ id: string; company_id: string; signal_application_id: string | null; client_profile_id: string | null; job_title: string | null; saved_at: string; location: string | null; ai_cities: string[] | null; work_mode: string | null; role_tag: string | null; title_only: boolean | null; url: string | null; source: string }>(
+        sb, "intel_job_evidence", "id, company_id, signal_application_id, client_profile_id, job_title, saved_at, location, ai_cities, work_mode, role_tag, title_only, url, source"),
       all<{ company_id: string | null }>(sb, "intel_contacts", "id, company_id"),
       closedSaves(sb),
     ])
@@ -73,8 +75,9 @@ export async function GET(req: NextRequest) {
       .map((e) => ({ e, co: home(e.company_id) }))
       .filter(({ co }) => byId.get(co)?.status === "active")
       .map(({ e, co }) => ({
-        id: e.id, companyId: co, clientId: e.client_profile_id, title: e.job_title,
-        url: e.signal_application_id ? urls.get(e.signal_application_id) ?? null : null,
+        id: e.id, companyId: co, clientId: e.client_profile_id, title: e.job_title, byCoach: e.source === "coach",
+        // a coach-added job keeps its own link; a client save's link is on the saved job
+        url: e.url ?? (e.signal_application_id ? urls.get(e.signal_application_id) ?? null : null),
         savedAt: e.saved_at, location: e.location, aiCities: e.ai_cities, workMode: e.work_mode,
         // the Role filter skips title-only saves, as on Companies (lib/intel/filters.ts filterRole)
         role: filterRole(e),
@@ -89,6 +92,7 @@ export async function GET(req: NextRequest) {
         contacts: ct.get(c.id) ?? 0,
         closed: j.saveIds.some((id) => closedSet.has(id)),
         search: squash(`${j.title} ${c.name}`),
+        metro: c.coach_metro,
       }
     })
     // names for the Client filter and the initials on each row; a deleted client reads "Former client"

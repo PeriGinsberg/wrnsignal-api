@@ -79,5 +79,14 @@ ok("plain text passes through", htmlToText("Line one\n\nLine two & more") === "L
 ok("tags become lines and bullets", htmlToText("<p>About us</p><ul><li>Build</li><li>Ship</li></ul>") === "About us\n\n• Build\n• Ship", htmlToText("<p>About us</p><ul><li>Build</li><li>Ship</li></ul>"))
 ok("entity-encoded HTML is decoded", htmlToText("&lt;p&gt;R&amp;amp;D&nbsp;team&lt;/p&gt;") === "R&D team", htmlToText("&lt;p&gt;R&amp;amp;D&nbsp;team&lt;/p&gt;"))
 
+// a job a coach added in Intel (no client, its own link) joins a client's save of the same posting
+{
+  const coach = s({ clientId: null, byCoach: true, title: "Brand Manager", url: "https://boards.greenhouse.io/acme/jobs/9988776" })
+  const client = s({ title: "Brand Mgr", url: "https://job-boards.greenhouse.io/acme/jobs/9988776?gh_jid=9988776" })
+  const g = groupJobs([coach, client])
+  ok("coach-added job joins a client save by link", g.length === 1 && g[0].byCoach && g[0].clients === 1 && g[0].clientIds.join() === client.clientId, g)
+  ok("a client-only job is not by coach", !groupJobs([s({})])[0].byCoach)
+}
+
 console.log(failures ? `\n${failures} failed` : "\nall passed")
 process.exit(failures ? 1 : 0)
