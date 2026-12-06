@@ -21,11 +21,14 @@ const MUST_CATCH = [
   "Nomad, be prepared to learn Marketo, Hubspot, Pardot", "The Commercial Real Estate business. The program",
   "Commercial Property Analyst/Associate", "Our Full-Time Analyst Program", "Social and Influencer Intern", "Brand Marketing",
   "Clerical", "International", "New York", "Ggg", "Commerce", "HiringCafe: Job Search Engine", "test",
+  "Test Company", "AI-native financial data platform", "A growing fintech organization", "A growing investment management firm",
+  "Large consumer-focused organisation in digital entertainment and subscription space",
 ]
 const MUST_KEEP = [
   "Watts & Associates Recruitment", "Inspired Marketing Associates", "45 Kaufman Hall & Associates, LLC (OpCo)", "LinkedIn Corporation",
   "Indeed", "LinkedIn", "New York Life", "New York Yankees", "International Paper", "Commerce Bank", "Mr. Bar-B-Q", "St. Jude Children's Research Hospital",
   "Major League Baseball (MLB)", "Wilson Elser - Attorneys", "The Judge Group", "EY", "ZS", "Unknown Mortal Orchestra Inc", "Department of Global Communications", "Experience Columbus", "Position Imaging",
+  "Bank of America", "Test Equity", "Testing Services Inc", "goldman sachs group inc", "Brooklyn Academy of Music (BAM)", "Universal parks and resorts",
 ]
 
 async function main() {

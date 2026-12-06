@@ -35,7 +35,9 @@ const JUNK_PATTERNS = [
   /\b(intern|internship|analyst program|associate|analyst|coordinator|specialist)$/,
   // a job site saved as the employer ("HiringCafe: Job Search Engine"); a bare
   // "LinkedIn" or "Indeed" stays, both also hire
-  /^hiring ?cafe\b/, /^(linkedin|indeed|glassdoor|handshake|ziprecruiter|simplyhired|monster|wellfound)( (jobs?|job search|search engine|job board|careers))+$/,
+  // a test entry ("Test Company", "Company Test")
+  /^test (company|co|employer|inc|corp|llc)$|^(company|employer) test$/,
+  /^hiring ?cafe\b/,/^(linkedin|indeed|glassdoor|handshake|ziprecruiter|simplyhired|monster|wellfound)( (jobs?|job search|search engine|job board|careers))+$/,
 ]
 /** The raw name is a placeholder, a description line, a job site or a job title, not a company. */
 export function isJunkName(raw: string | null | undefined): boolean {
@@ -43,5 +45,15 @@ export function isJunkName(raw: string | null | undefined): boolean {
   if (!t) return false
   if (JUNK_EXACT.has(t)) return true
   if (/[a-z]{3,}\. [A-Z][a-z]+ [a-z]/.test(raw ?? "")) return true // a sentence break: "The Commercial Real Estate business. The program"
+  if (isDescription(raw ?? "")) return true
   return JUNK_PATTERNS.some((r) => r.test(t))
+}
+// A description in sentence case, 4+ words, everything after the first word
+// lower case, ending in a generic noun: "AI-native financial data platform".
+// Company names are title case ("Bank of America"); a name typed all in lower
+// case, or one like "Universal parks and resorts", is left alone.
+const GENERIC_END = /^(platform|company|firm|organi[sz]ation|startup|start-up|brand|business|agency|provider|employer|client|space|group|team|leader)$/
+function isDescription(raw: string): boolean {
+  const w = raw.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).filter(Boolean)
+  return w.length >= 4 && /[A-Z]/.test(w[0]) && w.slice(1).every((x) => /^[a-z][a-z-]*,?$/.test(x)) && GENERIC_END.test(w[w.length - 1])
 }
