@@ -1,4 +1,4 @@
--- 20261216_postings_apply_url_index.sql
+-- 20261219_postings_apply_url_index.sql
 --
 -- Company Intel cleanup step 4 looks saved jobs up in postings by their link
 -- (signal_applications.job_url = postings.apply_url). apply_url had no index,

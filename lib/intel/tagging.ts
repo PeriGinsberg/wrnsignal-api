@@ -208,7 +208,7 @@ export async function loadTagInputs(db: SupabaseClient, limit: { jobs?: number; 
   const compEv = ev.filter((e) => e.company_id && compIds.has(e.company_id))
   const appIds = [...new Set([...jobs, ...compEv].map((e) => e.signal_application_id).filter((x): x is string => !!x))]
   const desc = await loadDescriptions(db, appIds)
-  // JobFit's description first; else the one read from the job board (cleanup step 5, 20261218).
+  // JobFit's description first; else the one read from the job board (cleanup step 5, 20261221).
   const d = (e: TagEv) => (e.signal_application_id ? desc.get(e.signal_application_id) ?? null : null) ?? usable(e.board_description)
 
   const jobIn = new Map<string, JobInput>(jobs.map((e) => [e.id, { title: e.job_title, company: e.company_name, description: d(e) }]))
@@ -228,7 +228,7 @@ const blank = (v: string | null) => !(v ?? "").trim()
 /**
  * Tags a job that is still untagged; fills its location from the first city
  * only when it has none. `titleOnly`: tagged without a description (column
- * from 20261217); left out by callers that predate it.
+ * from 20261220); left out by callers that predate it.
  */
 export async function writeJobTag(db: SupabaseClient, e: TagEv, t: JobTag, at: string, titleOnly?: boolean): Promise<{ tagged: boolean; locationFilled: boolean }> {
   const p = { ...jobPatch(t, at), ...(titleOnly === undefined ? {} : { title_only: titleOnly }) }

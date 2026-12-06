@@ -1,4 +1,4 @@
--- 20261217_intel_job_evidence_title_only.sql
+-- 20261220_intel_job_evidence_title_only.sql
 --
 -- Company Intel cleanup step 5: mark saved jobs tagged from the job title
 -- alone (no job description anywhere), so the company page can label them

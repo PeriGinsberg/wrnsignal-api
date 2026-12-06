@@ -31,13 +31,13 @@
 //   --retag-write <results>   snapshot to results/retag-rollback-<time>.json, then
 //                             writes the new tags (and an empty location from the first city)
 //   --rollback-retag <snapshot>  puts the snapshotted tags back
-//   --write-board-descriptions <plan>  needs 20261218: stores the board description
+//   --write-board-descriptions <plan>  needs 20261221: stores the board description
 //                             on the plan's rows (only where none is stored)
 //   --clear-tags <plan>       snapshot to results/retag-rollback-<time>.json, then
 //                             empties the tags of the rows with a stored board
 //                             description, so the nightly sync re-tags them from it
 //                             (undo: --rollback-retag <snapshot>)
-//   --write-title-only <plan> needs 20261217: title_only true for rows with no
+//   --write-title-only <plan> needs 20261220: title_only true for rows with no
 //                             description (JobFit's or a re-tag's), false for the
 //                             rest; only rows where it is still NULL
 //
@@ -324,7 +324,7 @@ async function main() {
     }
   } catch (err) {
     // Before idx_postings_apply_url exists the lookup times out; same match, in memory.
-    console.log(`  postings by apply_url: ${(err as Error).message}; matching in memory instead (apply 20261216 for the index)`)
+    console.log(`  postings by apply_url: ${(err as Error).message}; matching in memory instead (apply 20261219 for the index)`)
     const want = new Set(allVariants)
     for (const p of posts) if (p.apply_url && want.has(p.apply_url)) postByUrl.set(p.apply_url, place(p.location))
   }
