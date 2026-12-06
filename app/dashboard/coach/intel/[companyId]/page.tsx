@@ -228,7 +228,7 @@ export default function CompanyIntelCompanyPage() {
       <SlideInPanel open={!!contact} onClose={closeContact} title={contact ? `${contact.first_name} ${contact.last_name}` : ""}>
         {contact && (
           <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
-            <button type="button" style={{ ...btnSecondary, alignSelf: "flex-start" }} onClick={() => setPush({ kind: "contact", id: contact.id, name: `${contact.first_name} ${contact.last_name}`, company: displayName(company.name) })}>Push to client</button>
+            <button type="button" style={{ ...btnSecondary, alignSelf: "flex-start" }} onClick={() => { setContact(null); setPush({ kind: "contact", id: contact.id, name: `${contact.first_name} ${contact.last_name}`, company: displayName(company.name) }) }}>Push to client</button>
             <Field label="Title">{contact.title || <span style={{ color: WRN.muted }}>Not known</span>}</Field>
             <Field label="Role">{contact.role_tag || NOT_TAGGED}</Field>
             <Field label="LinkedIn">{contactLi ? <a href={contactLi} target="_blank" rel="noopener noreferrer" style={linkStyle}>{contactLi.replace(/^https?:\/\/(www\.)?/, "")}</a> : <span style={{ color: WRN.muted }}>None</span>}</Field>
