@@ -2,7 +2,7 @@
 //
 // The Company Intel list filters (lib/intel/filters.ts) on made-up companies.
 
-import { NO_FILTERS, anyFilterOn, companyMatches, matchingJobs, sortRows, type FilterCompany, type IntelFilters } from "./filters"
+import { NO_FILTERS, anyFilterOn, companyMatches, filterRole, matchingJobs, sortRows, type FilterCompany, type IntelFilters } from "./filters"
 
 let failures = 0
 function ok(label: string, cond: boolean, detail?: unknown) {
@@ -54,6 +54,16 @@ ok("A to Z, case ignored", sortRows(rows, "az").map((r) => r.name).join() === "A
 ok("Z to A", sortRows(rows, "za").map((r) => r.name).join() === "Gamma,beta,Alpha")
 ok("most matching, then contacts, then name", sortRows(rows, "most").map((r) => r.name).join() === "Gamma,Alpha,beta")
 ok("sorting leaves the input alone", rows[0].name === "beta")
+
+console.log("\nTitle-only jobs and the Role filter")
+const guess = { role: filterRole({ role_tag: "Brand marketing", title_only: true }), regions: ["Northeast"] as any, metros: [] as any, saved: "2026-11-01" }
+const real = { role: filterRole({ role_tag: "Brand marketing", title_only: false }), regions: [] as any, metros: [] as any, saved: "2026-11-01" }
+ok("a title-only job has no role for the filter", guess.role === null && real.role === "Brand marketing")
+ok("not tagged yet (NULL) keeps its role", filterRole({ role_tag: "Recruiting", title_only: null }) === "Recruiting")
+const onlyGuess: FilterCompany = { industry: [], contacts: 0, savedJobs: [guess] }
+ok("a company with only a title-only job misses the Role filter", !companyMatches(onlyGuess, f({ role: "Brand marketing" }), NOW))
+ok("but still matches Region", companyMatches(onlyGuess, f({ region: "Northeast" }), NOW))
+ok("and still shows with no filters", companyMatches(onlyGuess, NO_FILTERS, NOW))
 
 if (failures) { console.error(`\n${failures} failed`); process.exit(1) }
 console.log("\nall passed")

@@ -13,6 +13,14 @@
 import type { Metro, Region } from "./regions"
 
 export type FilterJob = { role: string | null; regions: Region[]; metros: Metro[]; saved: string }
+
+/**
+ * A saved job's role for the Role filter and its counts. A title-only job (no
+ * description anywhere, so its role tag is a guess from the title) has none
+ * there (Peri, 2026-12-06); it still counts for region, metro, saved since,
+ * the job totals and the company page, where it shows the Title only chip.
+ */
+export const filterRole = (j: { role_tag: string | null; title_only: boolean | null }) => (j.title_only === true ? null : j.role_tag)
 export type FilterCompany = { industry: string[]; contacts: number; savedJobs: FilterJob[] }
 
 export const SINCE = [
