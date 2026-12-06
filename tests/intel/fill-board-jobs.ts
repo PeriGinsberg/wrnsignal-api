@@ -31,6 +31,12 @@
 //   --retag-write <results>   snapshot to results/retag-rollback-<time>.json, then
 //                             writes the new tags (and an empty location from the first city)
 //   --rollback-retag <snapshot>  puts the snapshotted tags back
+//   --write-board-descriptions <plan>  needs 20261218: stores the board description
+//                             on the plan's rows (only where none is stored)
+//   --clear-tags <plan>       snapshot to results/retag-rollback-<time>.json, then
+//                             empties the tags of the rows with a stored board
+//                             description, so the nightly sync re-tags them from it
+//                             (undo: --rollback-retag <snapshot>)
 //   --write-title-only <plan> needs 20261217: title_only true for rows with no
 //                             description (JobFit's or a re-tag's), false for the
 //                             rest; only rows where it is still NULL
@@ -212,8 +218,39 @@ async function writeTitleOnly(db: SupabaseClient, target: string, file: string) 
   console.log(`title_only: true ${t}, false ${f} (rows already set, left alone: ${ev.length - open.length})`)
 }
 
+async function writeBoardDescriptions(db: SupabaseClient, target: string, file: string) {
+  const plan = JSON.parse(readFileSync(file, "utf8"))
+  if (plan.target !== target) throw new Error(`plan is for ${plan.target}, not ${target}`)
+  let n = 0
+  for (const d of plan.descriptions as { id: string; description: string }[]) {
+    const { data, error } = await db.from("intel_job_evidence").update({ board_description: d.description }).eq("id", d.id).is("board_description", null).select("id")
+    if (error) throw new Error(`${d.id}: ${error.message}`)
+    n += data?.length ?? 0
+  }
+  console.log(`board descriptions stored: ${n} of ${plan.descriptions.length}`)
+}
+
+async function clearTags(db: SupabaseClient, target: string, file: string) {
+  const plan = JSON.parse(readFileSync(file, "utf8"))
+  if (plan.target !== target) throw new Error(`plan is for ${plan.target}, not ${target}`)
+  const ids = (plan.descriptions as { id: string }[]).map((d) => d.id)
+  const { data: rows, error } = await db.from("intel_job_evidence").select(`${TAG_COLS}, board_description`).in("id", ids)
+  if (error) throw new Error(error.message)
+  const ready = (rows ?? []).filter((r: any) => (r.board_description ?? "").trim().length >= 200)
+  if (ready.length !== ids.length) throw new Error(`${ids.length - ready.length} rows have no stored board description; run --write-board-descriptions first. Nothing cleared.`)
+  const out = `tests/intel/results/retag-rollback-${new Date().toISOString().replace(/[:.]/g, "-")}.json`
+  writeFileSync(out, JSON.stringify({ target, rows: ready.map(({ board_description, ...r }: any) => r) }, null, 1))
+  console.log(`snapshot: ${out} (${ready.length} rows)`)
+  const { data, error: e } = await db.from("intel_job_evidence")
+    .update({ role_tag: null, ai_cities: null, work_mode: null, tagged_by: null, tagged_at: null }).in("id", ids).select("id")
+  if (e) throw new Error(`${e.message} (roll back with the snapshot)`)
+  console.log(`tags cleared: ${data?.length ?? 0}; the nightly sync tags them from the stored board description`)
+}
+
 async function main() {
   const { db, target } = connect()
+  if (arg("--write-board-descriptions")) return writeBoardDescriptions(db, target, arg("--write-board-descriptions")!)
+  if (arg("--clear-tags")) return clearTags(db, target, arg("--clear-tags")!)
   if (arg("--retag")) return retag(db, target, arg("--retag")!)
   if (arg("--retag-write")) return retagWrite(db, target, arg("--retag-write")!)
   if (arg("--rollback-retag")) return rollbackRetag(db, target, arg("--rollback-retag")!)
