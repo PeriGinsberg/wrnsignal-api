@@ -97,6 +97,24 @@ export const WORKBOOK_CSS = `
 
 .wb-note{background:var(--peach);padding:22px 24px;display:flex;flex-direction:column;gap:8px}
 .wb-note-body{font-family:var(--wb-font-serif),Georgia,serif;font-size:20px;line-height:1.35}
+details.wb-note>summary{list-style:none}
+details.wb-note>summary::after{content:" ▾";font-weight:400}
+details.wb-note:not([open])>summary::after{content:" ▸"}
+.wb-hint{display:flex;flex-direction:column;gap:12px;border-left:4px solid var(--teal);padding-left:16px}
+.wb-hint-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.wb-hint-toggle{min-height:44px;padding:8px 16px;border:1px solid var(--navy);background:var(--bg);color:var(--navy);font-weight:700;font-size:15px;cursor:pointer}
+.wb-wordcount{font-size:14px}
+.wb-practice{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;font-size:15px;cursor:pointer}
+.wb-practice input{width:20px;height:20px;accent-color:var(--teal);margin:0}
+.wb-answers{display:flex;flex-direction:column;gap:28px}
+.wb-answer-q{font-weight:700;font-size:19px;margin:0 0 8px}
+.wb-answer-part{margin:0 0 6px;white-space:pre-wrap;line-height:1.5}
+.wb-answer-blank{color:var(--muted);font-style:italic}
+@media print{
+  .wb-noprint{display:none!important}
+  .wb-root{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .wb-answers>div{break-inside:avoid}
+}
 .wb-coachonly{border:1.5px dashed var(--navy);background:#fff;padding:18px 20px;display:flex;flex-direction:column;gap:6px}
 
 .wb-field{display:flex;flex-direction:column;gap:8px}

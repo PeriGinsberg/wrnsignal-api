@@ -16,11 +16,17 @@ export type Block =
    * shows THIS block, with a Copy button, at the top of the section, so the
    * coach's prompt can never drift from the client's. The client ignores it.
    */
-  | { type: "text"; body: string; label?: string; size?: "lead"; case_prompt?: boolean }
+  | { type: "text"; body: string; label?: string; size?: "lead"; case_prompt?: boolean; suggested?: boolean }
   | { type: "heading"; text: string }
-  | { type: "list"; style: "bullets" | "numbers" | "quotes"; items: string[]; title?: string }
-  | { type: "callout"; tone: Tone; body: string; title?: string }
-  | { type: "coach_note"; body: string }
+  /**
+   * `suggested` marks suggested material (talking points, an example answer): the
+   * client can hide or show it, and the workbook's practice mode hides it, so
+   * they can try a question from memory.
+   */
+  | { type: "list"; style: "bullets" | "numbers" | "quotes"; items: string[]; title?: string; suggested?: boolean }
+  | { type: "callout"; tone: Tone; body: string; title?: string; suggested?: boolean }
+  /** `collapsible`: the client can fold it away. Practice mode hides every coach note. */
+  | { type: "coach_note"; body: string; collapsible?: boolean }
   // Templates write `body`; the interview-prep files write `text`. Both render.
   | { type: "big_quote"; text?: string; body?: string }
   | {
@@ -45,6 +51,10 @@ export type Block =
        * did everything asked should not see an incomplete bar.
        */
       optional?: boolean
+      /** Show a live word count under the box. */
+      word_count?: boolean
+      /** Soft guidance beside the count, e.g. "Aim for 150-200 words (60-90 seconds out loud)". */
+      word_guide?: string
     }
   | { type: "word_track"; body: string; label?: string }
   | { type: "pick"; key: string; label: string; options: string[]; help?: string; allow_other?: boolean; optional?: boolean }
@@ -174,6 +184,12 @@ export type Block =
       type: "sort"; key: string; title?: string; prompt?: string; categories: string[]
       items: { text: string; category: string }[]; explanation?: string; skill?: string
     }
+  /**
+   * A checklist the client ticks. Each item is its own answer, keyed
+   * `<key>.<n>` from 1, "1" when ticked. Never counted as progress: it is a
+   * day-of list, not work owed.
+   */
+  | { type: "checklist"; key: string; title?: string; items: string[] }
   /** An example answer, locked until every key in `after` has an answer. */
   | { type: "reveal"; title: string; body: string; after: string[]; button?: string }
   /**
@@ -309,6 +325,12 @@ export type SummaryBlock =
   | { type: "quick_answers"; items: ({ label: string; field: string } | { label: string; static: string })[] }
   | { type: "questions"; first: string; fields: string[]; note?: string }
   | { type: "checklist"; items: string[] }
+  /**
+   * Each question with the client's answers under it, and nothing else: the
+   * page to print or keep open on the day. A question with several fields
+   * (situation / what I did / ...) labels each one.
+   */
+  | { type: "answers"; title?: string; items: { question: string; fields: { label?: string; field: string }[] }[] }
   | { type: "signoff"; text: string; from?: string }
 
 export type Interview = {
@@ -345,8 +367,13 @@ export type WorkbookContent = {
   interview: Interview | null
   coach: { first_name: string }
   sections: Section[]
-  /** `link_label` replaces "Read This 1 Hour Before" on the header button. */
-  summary: { title: string; eyebrow: string; blocks: SummaryBlock[]; link_label?: string }
+  /**
+   * `link_label` replaces "Read This 1 Hour Before" on the header button.
+   * `print` adds a "Print or save as PDF" button and a clean print layout.
+   */
+  summary: { title: string; eyebrow: string; blocks: SummaryBlock[]; link_label?: string; print?: boolean }
+  /** Offer a practice mode that hides all suggested material and coach note. */
+  practice_mode?: boolean
   /** What a section is called in its header: "Section" unless this says "Module". */
   section_word?: string
   /** Shown at the end of the last section once every section is done. */
@@ -430,6 +457,16 @@ export function sortKeys(b: Extract<Block, { type: "sort" }>): string[] {
 }
 
 /** A drill's keys: the written answer, the seconds spoken, the self-check. */
+export function checklistKeys(b: Extract<Block, { type: "checklist" }>): string[] {
+  return b.items.map((_, i) => `${b.key}.${i + 1}`)
+}
+
+/** Words in an answer, for the word count under a field. */
+export function wordCount(v: unknown): number {
+  const t = typeof v === "string" ? v.trim() : ""
+  return t ? t.split(/\s+/).length : 0
+}
+
 export function drillKeys(b: Extract<Block, { type: "drill" }>): string[] {
   return [b.key, `${b.key}.secs`, ...(b.check ? [`${b.key}.check`] : [])]
 }
@@ -443,6 +480,8 @@ export function blockFieldKeys(b: Block): string[] {
       return gridKeys(b)
     case "sort":
       return sortKeys(b)
+    case "checklist":
+      return checklistKeys(b)
     case "field":
     case "pick":
     case "select":
@@ -476,6 +515,8 @@ export function blockOptionalKeys(b: Block): string[] {
       return b.optional ? [b.key] : []
     case "grid":
       return gridKeys(b)
+    case "checklist":
+      return checklistKeys(b)
     // Pressing Check is not an answer; sorting every item is.
     case "sort":
       return [`${b.key}.checked`]
@@ -783,6 +824,9 @@ export function validateAnswerValue(c: WorkbookContent, key: string, value: unkn
   if (key.startsWith(CHECKLIST_PREFIX)) return value === "1" || value === "" ? null : "Checklist value must be \"1\" or \"\""
   const practice = practiceValueError(c, key, value)
   if (practice !== undefined) return practice
+  for (const b of c.sections.flatMap((s) => s.blocks)) {
+    if (b.type === "checklist" && checklistKeys(b).includes(key)) return value === "1" || value === "" ? null : "Checklist value must be \"1\" or \"\""
+  }
   const pick =c.sections.flatMap((s) => s.blocks).find((b) => b.type === "pick" && b.key === key) as
     | Extract<Block, { type: "pick" }>
     | undefined
@@ -984,11 +1028,11 @@ const BLOCK_TYPES = new Set([
   "text", "heading", "list", "callout", "coach_note", "big_quote", "field",
   "word_track", "pick", "star", "scenario", "coach_only",
   "select", "story", "coverage", "table", "grid",
-  "video", "link", "quiz", "numeric", "sort", "reveal", "drill",
+  "video", "link", "quiz", "numeric", "sort", "reveal", "drill", "checklist",
 ])
 const SUMMARY_TYPES = new Set([
   "interview_details", "hook", "tmay", "story_map", "quick_answers", "questions", "checklist", "signoff",
-  "story_list", "coverage",
+  "story_list", "coverage", "answers",
 ])
 
 function guideErrors(g: any): string[] {
@@ -1164,12 +1208,17 @@ export function validateContent(raw: unknown): { ok: true; content: WorkbookCont
         if (!str(b.body) && (b.guide == null || typeof b.guide !== "object")) errors.push(`${bt}: coach_only needs a body or a guide`)
         if (b.guide != null) for (const e of guideErrors(b.guide)) errors.push(`${bt}: guide ${e}`)
       }
+      if (b.suggested != null && (typeof b.suggested !== "boolean" || !["text", "list", "callout"].includes(b.type))) errors.push(`${bt}: suggested is true or absent, on text, list or callout`)
+      if (b.collapsible != null && (b.type !== "coach_note" || typeof b.collapsible !== "boolean")) errors.push(`${bt}: collapsible is true or absent, on a coach_note`)
+      if ((b.word_count != null || b.word_guide != null) && b.type !== "field") errors.push(`${bt}: word_count and word_guide belong on a field`)
+      if (b.word_guide != null && !str(b.word_guide)) errors.push(`${bt}: word_guide must be text`)
+      if (b.type === "checklist" && (!Array.isArray(b.items) || !b.items.length || !b.items.every(str))) errors.push(`${bt}: checklist needs items`)
       if (b.type === "text" && b.case_prompt != null && typeof b.case_prompt !== "boolean") errors.push(`${bt}: case_prompt must be true or absent`)
       if (b.type === "reveal") {
         if (!str(b.title) || !str(b.body)) errors.push(`${bt}: reveal needs a title and a body`)
         if (!Array.isArray(b.after) || !b.after.length || !b.after.every(str)) errors.push(`${bt}: reveal needs the keys it waits for`)
       }
-      if (["field", "pick", "star", "scenario", "select", "story", "grid", "video", "quiz", "numeric", "sort", "drill"].includes(b.type)) {
+      if (["field", "pick", "star", "scenario", "select", "story", "grid", "video", "quiz", "numeric", "sort", "drill", "checklist"].includes(b.type)) {
         if (!str(b.key) || b.key.startsWith(CHECKLIST_PREFIX)) { errors.push(`${bt}: key is required and must not be reserved`); continue }
         for (const k of blockFieldKeys(b)) {
           if (keys.has(k)) errors.push(`${bt}: duplicate field key "${k}"`)
@@ -1191,6 +1240,8 @@ export function validateContent(raw: unknown): { ok: true; content: WorkbookCont
     const refs = [...(r.confidence ? [r.confidence] : []), ...(r.confusing ?? []), ...(r.practice ?? [])]
     for (const k of refs) if (!keys.has(k)) errors.push(`results: field "${k}" is not in the content`)
   }
+  if (c.practice_mode != null && typeof c.practice_mode !== "boolean") errors.push("practice_mode must be true or absent")
+  if (c.summary?.print != null && typeof c.summary.print !== "boolean") errors.push("summary.print must be true or absent")
   if (c.completion != null && (!str(c.completion.title) || !str(c.completion.body))) errors.push("completion needs a title and a body")
 
   const sb = c.summary?.blocks
@@ -1203,7 +1254,11 @@ export function validateContent(raw: unknown): { ok: true; content: WorkbookCont
       : b.type === "story_map" ? (b.stars ?? []).map((s: string) => `${s}.story`)
       : b.type === "quick_answers" ? (b.items ?? []).filter((x: any) => x.field).map((x: any) => x.field)
       : b.type === "questions" ? (b.fields ?? [])
+      : b.type === "answers" ? (Array.isArray(b.items) ? b.items : []).flatMap((it: any) => (Array.isArray(it?.fields) ? it.fields : []).map((f: any) => f?.field))
       : []
+    if (b.type === "answers" && (!Array.isArray(b.items) || !b.items.length || !b.items.every((it: any) => str(it?.question) && Array.isArray(it.fields) && it.fields.length && it.fields.every((f: any) => str(f?.field) && (f.label == null || str(f.label)))))) {
+      errors.push(`summary.blocks[${i}]: answers needs items, each with a question and one or more fields`)
+    }
     for (const r of refs) if (!keys.has(r)) errors.push(`summary.blocks[${i}]: field "${r}" is not in the content`)
   }
 

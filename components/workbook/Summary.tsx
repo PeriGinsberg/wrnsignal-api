@@ -227,6 +227,26 @@ export function Summary({ content, answers, interview, onCheck }: Props) {
             {b.note && <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5 }}>{b.note}</p>}
           </section>
         )
+      case "answers":
+        return (
+          <section key={i} className="wb-answers">
+            {b.title && <h2 className="wb-serif" style={{ margin: 0, fontSize: 24, fontWeight: 600 }}>{b.title}</h2>}
+            {b.items.map((it, j) => (
+              <div key={j}>
+                <p className="wb-answer-q">{it.question}</p>
+                {it.fields.map((f) => {
+                  const t = answerText(answers[f.field])
+                  return (
+                    <div key={f.field} style={{ marginBottom: 8 }}>
+                      {f.label && <span style={{ ...tagLabel, display: "block", marginBottom: 2 }}>{f.label.toUpperCase()}</span>}
+                      <p className={`wb-answer-part${t ? "" : " wb-answer-blank"}`}>{t || EMPTY}</p>
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </section>
+        )
       case "checklist":
         return (
           <section key={i} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -275,6 +295,11 @@ export function Summary({ content, answers, interview, onCheck }: Props) {
           </div>
         )}
       </header>
+      {content.summary.print && (
+        <div className="wb-noprint" style={{ padding: "20px 22px 0" }}>
+          <button type="button" className="wb-btn wb-btn-solid" onClick={() => window.print()}>Print or save as PDF</button>
+        </div>
+      )}
       <main style={{ padding: "36px 22px 56px", display: "flex", flexDirection: "column", gap: 44 }}>
         {content.summary.blocks.map(section)}
         {signoff && (
