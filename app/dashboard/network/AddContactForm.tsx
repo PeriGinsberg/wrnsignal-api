@@ -48,6 +48,10 @@ export function AddContactForm({
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [created, setCreated] = useState<{ id: string; name: string } | null>(null)
+  // A coach add that matched a shared contact already given to 2 other clients
+  // in 90 days (POST /api/network/contacts, lib/intel/push.ts). Warn only:
+  // "Add anyway" sends it again with confirm_give.
+  const [giveWarning, setGiveWarning] = useState<{ contact: string; holders: { client: string; given_at: string }[]; recent: number; freeOn: string | null } | null>(null)
 
   // THE COMPANIES ALREADY ON THIS BOARD, for the field below.
   //
@@ -90,10 +94,11 @@ export function AddContactForm({
 
   const canSubmit = firstName.trim() && lastName.trim() && !busy
 
-  async function submit() {
+  async function submit(confirmGive = false) {
     if (!canSubmit) return
     setBusy(true)
     setErr(null)
+    setGiveWarning(null)
     try {
       const res = await authFetch("/api/network/contacts", {
         method: "POST",
@@ -108,9 +113,11 @@ export function AddContactForm({
           relationship: relationship || undefined,
           priority: priority || undefined,
           segment: segment || undefined,
+          ...(confirmGive ? { confirm_give: true } : {}),
         }),
       })
       const j = await res.json().catch(() => ({}))
+      if (res.status === 409 && j?.give_warning) { setGiveWarning(j.give_warning); return }
       if (!res.ok || !j?.ok) {
         // 409 duplicate arrives here as a clean, human message from the route.
         throw new Error(j?.error || `Could not add contact (${res.status})`)
@@ -228,9 +235,20 @@ export function AddContactForm({
             </div>
 
             {err && <div style={{ color: T.ERROR, fontSize: 12, marginTop: 12 }}>{err}</div>}
+            {giveWarning && (
+              <div role="alert" style={{ marginTop: 14, padding: 12, borderRadius: 12, background: T.WARNING_BG, border: `1px solid ${T.ORANGE_BORDER_MED}`, color: T.TEXT, fontSize: 13, lineHeight: "19px" }}>
+                <div style={{ fontWeight: 800 }}>{giveWarning.contact} already went to {giveWarning.recent} clients in the last 90 days.</div>
+                <div>The limit is 2 in 90 days.{giveWarning.freeOn ? ` Free again on ${fmtDay(giveWarning.freeOn)}.` : ""}</div>
+                {giveWarning.holders.map((h, i) => <div key={i}>{h.client} · {fmtDay(h.given_at)}</div>)}
+                <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+                  <button onClick={() => submit(true)} disabled={busy} style={primaryBtn}>{busy ? "Adding…" : "Add anyway"}</button>
+                  <button onClick={() => setGiveWarning(null)} style={secondaryBtn}>Don&apos;t add</button>
+                </div>
+              </div>
+            )}
 
             <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
-              <button onClick={submit} disabled={!canSubmit} style={{ ...primaryBtn, opacity: canSubmit ? 1 : 0.5, cursor: canSubmit ? "pointer" : "default" }}>
+              <button onClick={() => submit()} disabled={!canSubmit} style={{ ...primaryBtn, opacity: canSubmit ? 1 : 0.5, cursor: canSubmit ? "pointer" : "default" }}>
                 {busy ? "Adding…" : "Add contact"}
               </button>
               <button onClick={onClose} style={secondaryBtn}>Cancel</button>
@@ -329,3 +347,5 @@ const secondaryBtn: React.CSSProperties = {
   padding: "11px 18px",
   cursor: "pointer",
 }
+
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" })

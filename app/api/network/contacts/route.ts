@@ -16,6 +16,12 @@
 //   fields from the body.
 //   Dedup is enforced by the DB unique indexes; a 23505 is surfaced as a clean
 //   409 ("you already have a contact named …"), never a raw Postgres error.
+//   A COACH add is matched against the shared contacts (Company Intel) by the
+//   nightly sync's rule (lib/intel/push.ts). On a match the row is linked to the
+//   shared contact and its give recorded at once; if the contact already went to
+//   2 other clients in 90 days the route answers 409 { give_warning } and adds
+//   nothing until it is sent again with confirm_give: true (warn only). Client
+//   self-adds, import and workbook are not matched here; the sync handles them.
 
 import { type NextRequest } from "next/server"
 import { corsOptionsResponse, withCorsJson } from "../../_lib/cors"
@@ -23,6 +29,7 @@ import { routeError } from "../../_lib/routeError"
 import { getSupabaseAdmin } from "@/lib/collab/identity"
 import { createdBy, resolveRequestScope } from "@/lib/collab/scope"
 import { matchOrCreateCompany } from "@/lib/network-tracker/company"
+import { giveCheck, intelCompanyFor, likeEscape, matchIntelContact, recordGive } from "@/lib/intel/push"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -137,9 +144,25 @@ export async function POST(req: NextRequest) {
     // Per-contact context (opening lines, "why this person"). Detail-page only.
     const additionalInfo = str(body?.additional_info)
 
+    // ── a coach add: is this a shared contact, and has it reached its 2-in-90? ──
+    const by = createdBy(scope)
+    let intelContactId: string | null = null
+    const junk = firstName.toLowerCase() === "test" && lastName.toLowerCase() === "test"
+    if (by.created_by_role === "coach" && relationship !== "personal" && !junk) {
+      const boardCo = companyName ? await existingBoardCompany(supabase, scope.subjectId, companyName) : null
+      const intelCo = await intelCompanyFor(supabase, companyName, boardCo)
+      intelContactId = await matchIntelContact(supabase, { linkedin_url: linkedinUrl, intelCompanyId: intelCo, first_name: firstName, last_name: lastName })
+      if (intelContactId && body?.confirm_give !== true) {
+        const check = await giveCheck(supabase, intelContactId, scope.subjectId)
+        if (check.atLimit)
+          return withCorsJson(req, { ok: false, error: `${check.contact} already went to ${check.recent} clients in the last 90 days.`,
+            give_warning: { contact: check.contact, holders: check.holders, recent: check.recent, freeOn: check.freeOn } }, 409)
+      }
+    }
+
     // ── resolve the company (optional) — shared match-or-create ──
     const companyId: string | null = companyName
-      ? await matchOrCreateCompany(supabase, scope.subjectId, companyName, createdBy(scope))
+      ? await matchOrCreateCompany(supabase, scope.subjectId, companyName, by)
       : null
 
     // ── create the contact ── (stage/dates/reminders come from DB defaults:
@@ -148,8 +171,9 @@ export async function POST(req: NextRequest) {
       .from("network_contacts")
       .insert({
         client_profile_id: scope.subjectId,
-        ...createdBy(scope),
+        ...by,
         company_id: companyId,
+        intel_contact_id: intelContactId,
         first_name: firstName,
         last_name: lastName,
         title,
@@ -175,8 +199,17 @@ export async function POST(req: NextRequest) {
       throw new Error(`Contact create failed: ${insErr.message}`)
     }
 
+    // the give, now rather than at tonight's sync (which then finds it and skips the pair)
+    if (intelContactId) await recordGive(supabase, { contactId: intelContactId, clientId: scope.subjectId, networkContactId: contact.id, givenBy: by.created_by_id })
+
     return withCorsJson(req, { ok: true, contact }, 201)
   } catch (err: any) {
     return routeError(req, err)
   }
+}
+
+/** The board company this name already is (case-insensitive, as matchOrCreateCompany matches), without creating one. */
+async function existingBoardCompany(supabase: ReturnType<typeof getSupabaseAdmin>, ownerId: string, name: string): Promise<string | null> {
+  const { data } = await supabase.from("network_companies").select("id, name").eq("client_profile_id", ownerId).ilike("name", likeEscape(name))
+  return (data ?? []).find((c) => c.name.toLowerCase() === name.toLowerCase())?.id ?? null
 }

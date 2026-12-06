@@ -244,5 +244,26 @@ const EARLIER = "2026-11-20T18:00:00Z" // before the night-1 sync
   settle("re-added", d, after, o2, "2026-12-03T08:00:00Z")
 }
 
+{
+  console.log("\nPushed from Intel, or added by a coach and matched (lib/intel/push.ts)")
+  // Jane pushed to Ben's board: a new board company "Acme" linked to the shared
+  // company, a board row linked to Jane, and the give recorded at push time.
+  // Ray added by a coach on Ben's board by name only, matched and linked the same way.
+  const d = day1()
+  const RAY_ID = contactNamed(base, "Ray")!.id
+  d.ncos.push(nco("n20", P2, "Acme"))
+  d.ncts.push(nct("k20", P2, "n20", "Jane", "Doe", { linkedin_url: JANE, created_at: "2026-12-04T10:00:00Z" }))
+  d.ncts.push(nct("k21", P2, "n2", "Ray", "Ng", { created_at: "2026-12-04T11:00:00Z" }))
+  const s = structuredClone(base)
+  s.ncoLinks.set("n20", ACME)
+  s.nctLinks.set("k20", JANE_ID); s.nctLinks.set("k21", RAY_ID)
+  s.gives.push({ contact_id: JANE_ID, client_profile_id: P2 }, { contact_id: RAY_ID, client_profile_id: P2 })
+  const o = run(d, s)
+  ok("a pushed or matched give is not counted again", o.newGives.length === 0, o.newGives)
+  ok("no second shared contact for them", o.newContacts.length === 0, o.newContacts)
+  ok("their board rows are left linked as they are", !o.contactLinks.some((l) => ["k20", "k21"].includes(l.id)) && !o.warnings.some((w) => /k20|k21/.test(w)), o)
+  settle("pushed", d, s, o, "2026-12-05T08:00:00Z")
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nall passed")
 if (failures) process.exit(1)

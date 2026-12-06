@@ -18,8 +18,10 @@ import { SlideInPanel } from "../../../../../components/ui/SlideInPanel"
 import { boardUrl, displayName, giveStatus, GIVE_LIMIT, GIVE_WINDOW_DAYS, mergeJobs, safeUrl, shortDate, topLocations, verifyState, websiteUrl } from "../../../../../lib/intel/view"
 import { EmailIcon } from "../../../../../components/icons"
 import type { IntelCompanyPage } from "../../../../api/coach/intel/companies/[companyId]/route"
-import { blueLabel, chip, chipOk, chipPeach, CollapsibleSection, Dot, IconUsers, fmtDate, frame, linkStyle, LinkedInIcon, sectionLabel, WRN } from "../ui"
+import { PushPanel, type PushTarget } from "./PushPanel"
+import { blueLabel, callout, chip, chipOk, chipPeach, CollapsibleSection, Dot, IconUsers, fmtDate, frame, linkStyle, LinkedInIcon, sectionLabel, WRN } from "../ui"
 
+const smallBtn = { ...btnSecondary, minHeight: 30, padding: "0 12px", fontSize: TYPE.secondary }
 const TOP_JOBS = 10
 const TOP_LOCATIONS = 3
 type Contact = IntelCompanyPage["contacts"][number]
@@ -39,10 +41,16 @@ export default function CompanyIntelCompanyPage() {
   const [contact, setContact] = useState<Contact | null>(null)
   const closeJobs = useCallback(() => setJobsOpen(false), [])
   const closeContact = useCallback(() => setContact(null), [])
+  // Networking push: the contact or company being pushed, and what happened.
+  const [push, setPush] = useState<PushTarget | null>(null)
+  const closePush = useCallback(() => setPush(null), [])
+  const [pushNote, setPushNote] = useState<string | null>(null)
+  const [reload, setReload] = useState(0)
 
   useEffect(() => {
     let live = true
-    setData(null); setError(null)
+    if (!reload) setData(null)
+    setError(null)
     ;(async () => {
       try {
         const res = await authFetch(`/api/coach/intel/companies/${companyId}`)
@@ -57,7 +65,7 @@ export default function CompanyIntelCompanyPage() {
       }
     })()
     return () => { live = false }
-  }, [companyId, router])
+  }, [companyId, router, reload])
 
   const locations = useMemo(() => topLocations(data?.evidence ?? []), [data])
   // No job at this company has a location: drop the column rather than a
@@ -69,8 +77,8 @@ export default function CompanyIntelCompanyPage() {
   // Role and Verified only when at least one contact has one.
   const anyRole = !!data?.contacts.some((c) => c.role_tag)
   const anyVerified = !!data?.contacts.some((c) => c.verified_at)
-  const contactHead = ["Name", ...(anyRole ? ["Role"] : []), ...(anyVerified ? ["Verified"] : []), "Given to", "Status"]
-  const contactCols = ["minmax(200px, 2fr)", ...(anyRole ? ["130px"] : []), ...(anyVerified ? ["130px"] : []), "minmax(160px, 2fr)", "150px"].join(" ")
+  const contactHead = ["Name", ...(anyRole ? ["Role"] : []), ...(anyVerified ? ["Verified"] : []), "Given to", "Status", ""]
+  const contactCols = ["minmax(200px, 2fr)", ...(anyRole ? ["130px"] : []), ...(anyVerified ? ["130px"] : []), "minmax(160px, 2fr)", "150px", "140px"].join(" ")
 
   const back = <a href="/dashboard/coach/intel" style={{ ...linkStyle, fontSize: TYPE.secondary }}><span aria-hidden="true">←</span> Intel: Companies</a>
   if (error) return <div style={frame}>{back}<div style={{ ...card, padding: 16, color: T.ERROR, background: T.ERROR_BG }}>Could not load this company: {error}</div></div>
@@ -106,6 +114,9 @@ export default function CompanyIntelCompanyPage() {
             {facts.map((f, i) => <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>{i > 0 && <span aria-hidden="true">·</span>}{f}</span>)}
           </div>
         )}
+        <div style={{ marginTop: 6 }}>
+          <button type="button" style={smallBtn} onClick={() => setPush({ kind: "company", id: company.id, name: displayName(company.name) })}>Push company</button>
+        </div>
         {spellings.length > 0 && (
           <div style={{ fontSize: TYPE.label }}>
             <button type="button" onClick={() => setShowSpellings((v) => !v)} aria-expanded={showSpellings}
@@ -116,6 +127,13 @@ export default function CompanyIntelCompanyPage() {
           </div>
         )}
       </div>
+
+      {pushNote && (
+        <div role="status" style={{ ...callout, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12 }}>
+          <span style={{ flex: 1 }}>{pushNote}</span>
+          <button type="button" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", font: "inherit", color: WRN.muted }} onClick={() => setPushNote(null)} aria-label="Dismiss">✕</button>
+        </div>
+      )}
 
       <div>
         <CollapsibleSection
@@ -182,6 +200,7 @@ export default function CompanyIntelCompanyPage() {
                     {anyVerified && <span>{v === "never" ? <span style={{ color: WRN.muted }}>Not verified</span> : v === "stale" ? <span style={chipPeach}>Re-verify</span> : fmtDate(c.verified_at!)}</span>}
                     <span style={{ minWidth: 0 }}>{c.gives.length ? c.gives.map((g) => g.client).join(", ") : <span style={{ color: WRN.muted }}>Nobody yet</span>}</span>
                     <span>{st.atLimit ? <span style={chipPeach} title={`Given to ${GIVE_LIMIT} clients in ${GIVE_WINDOW_DAYS} days`}>At limit until {fmtDate(st.freeOn!)}</span> : <span style={chipOk}><Dot color={WRN.teal} />Available</span>}</span>
+                    <span><button type="button" style={smallBtn} onClick={() => setPush({ kind: "contact", id: c.id, name, company: displayName(company.name) })}>Push to client</button></span>
                   </Row>
                 )
               })}
@@ -189,6 +208,8 @@ export default function CompanyIntelCompanyPage() {
           )}
         </CollapsibleSection>
       </div>
+
+      <PushPanel target={push} onClose={closePush} onPushed={(note) => { setPush(null); setContact(null); setPushNote(note); setReload((n) => n + 1) }} />
 
       <SlideInPanel open={jobsOpen} onClose={closeJobs} title={`Every saved job (${evidence.length})`}>
         <div style={{ flex: 1, overflowY: "auto", padding: "8px 24px 24px" }}>
@@ -207,6 +228,7 @@ export default function CompanyIntelCompanyPage() {
       <SlideInPanel open={!!contact} onClose={closeContact} title={contact ? `${contact.first_name} ${contact.last_name}` : ""}>
         {contact && (
           <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px 24px", display: "flex", flexDirection: "column", gap: 14 }}>
+            <button type="button" style={{ ...btnSecondary, alignSelf: "flex-start" }} onClick={() => setPush({ kind: "contact", id: contact.id, name: `${contact.first_name} ${contact.last_name}`, company: displayName(company.name) })}>Push to client</button>
             <Field label="Title">{contact.title || <span style={{ color: WRN.muted }}>Not known</span>}</Field>
             <Field label="Role">{contact.role_tag || NOT_TAGGED}</Field>
             <Field label="LinkedIn">{contactLi ? <a href={contactLi} target="_blank" rel="noopener noreferrer" style={linkStyle}>{contactLi.replace(/^https?:\/\/(www\.)?/, "")}</a> : <span style={{ color: WRN.muted }}>None</span>}</Field>
