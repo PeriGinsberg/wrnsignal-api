@@ -3,7 +3,7 @@
 // The region filter's reading of places (lib/intel/regions.ts), on the
 // spellings found on prod (tests/intel/probe-regions.ts, 2026-12-04).
 
-import { jobMetros, jobRegions, metrosOfPlace, regionsOfPlace } from "./regions"
+import { cityST, jobMetros, jobRegions, metrosOfPlace, regionsOfPlace } from "./regions"
 
 let failures = 0
 function ok(label: string, got: unknown, want: unknown) {
@@ -49,6 +49,16 @@ for (const [s, want] of [
   ["Buffalo, NY", []], ["Orlando, FL", []], ["Remote", []], ["Pasadena", []], ["", []],
 ] as [string, string[]][]) ok(`metro "${s}"`, metrosOfPlace(s), want)
 ok("a job's metros from Claude's cities and its saved location", jobMetros({ ai_cities: ["Chicago, IL", "Seattle, WA"], location: "NYC" }), ["NYC area", "Chicago", "Seattle"])
+
+console.log("\nCity, ST")
+for (const [s, want] of [
+  ["New York, New York, United States", "New York, NY"], ["New York, NY (55th St)", "New York, NY"], ["Rockville, MD", "Rockville, MD"],
+  ["NYC - 1211 Ave of the Americas", "New York, NY"], ["US-NY-New York", "New York, NY"], ["USA - New Jersey - Rahway", "Rahway, NJ"],
+  ["Chicago", "Chicago, IL"], ["Boston, MA, US", "Boston, MA"], ["chicago, il", "Chicago, IL"], ["Remote - US", "Remote"], ["US - Remote", "Remote"],
+  ["London, United Kingdom", "London, United Kingdom"], ["Boston-888 Boylston Corp", "Boston-888 Boylston Corp"], ["Washington", "Washington"],
+  ["Washington, DC", "Washington, DC"], ["Pasadena", "Pasadena"], ["New York", "New York, NY"], ["New York, One Manhattan West, Corp", "New York, NY"],
+  ["Atlanta, Georgia, United States; Boston, Massachusetts, United States", "Atlanta, GA"], ["New York, NEW YORK", "New York, NY"],
+] as [string, string][]) ok(`cityST "${s}"`, cityST(s), want)
 
 if (failures) { console.error(`\n${failures} failed`); process.exit(1) }
 console.log("\nall passed")

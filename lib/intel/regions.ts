@@ -94,6 +94,53 @@ export function jobRegions(j: { ai_cities: string[] | null; location: string | n
   return REGIONS.filter((r) => out.has(r))
 }
 
+// ── City, ST (cleanup step 4, Peri 2026-12-06) ────────────────────────────────
+// Job boards write places many ways: "New York, New York, United States",
+// "US-NY-New York", "USA - New Jersey - Rahway", "New York, NY (55th St)",
+// "NYC - 1211 Ave of the Americas". cityST turns a US place it can read into
+// "City, ST", a remote one into "Remote", and leaves anything else as written.
+const CITY_NAME: Record<string, string> = {
+  nyc: "New York", "new york city": "New York", manhattan: "New York", "washington dc": "Washington", "washington d c": "Washington",
+  dc: "Washington", la: "Los Angeles", philly: "Philadelphia", "san francisco bay area": "San Francisco", "bay area": "San Francisco",
+}
+const stateCode = (s: string): string | null => {
+  const t = s.trim().toUpperCase()
+  if (/^[A-Z]{2}$/.test(t) && STATE_REGION.has(t)) return t
+  return STATE_NAMES[squash(t)] ?? null
+}
+const titleCase = (s: string) => s.replace(/\S+/g, (w) => (w === w.toLowerCase() ? w[0].toUpperCase() + w.slice(1) : w))
+const cityName = (c: string): string | null => {
+  const t = c.replace(/\s+/g, " ").trim()
+  if (!t || /\d/.test(t) || US_WORDS.has(squash(t))) return null
+  return CITY_NAME[squash(t)] ?? titleCase(t)
+}
+
+export function cityST(place: string | null | undefined): string | null {
+  const all = (place ?? "").replace(/\s+/g, " ").trim()
+  if (!all) return null
+  // A list of places keeps the first, as the tagger fills location from ai_cities[0].
+  const raw = all.split(";")[0].trim()
+  if (squash(raw) === "new york") return "New York, NY" // a job "in New York" is the city
+  if (/^(remote|anywhere)\b/i.test(raw) || /^(us|usa|united states)\W+remote$/i.test(raw)) return "Remote"
+  const s = raw.replace(/\s*\([^)]*\)\s*/g, " ").trim() // "(55th St)", "(+1 other)"
+  // "US-NY-New York", "USA - New Jersey - Rahway": country, state, city
+  const dashed = s.split(/\s*-+\s*/)
+  if (dashed.length === 3 && US_WORDS.has(squash(dashed[0]))) {
+    const st = stateCode(dashed[1]), city = cityName(dashed[2])
+    if (st && city) return `${city}, ${st}`
+  }
+  // "City, State[, United States]"
+  const parts = s.split(",").map((p) => p.trim()).filter(Boolean)
+  if ((parts.length === 2 || (parts.length === 3 && US_WORDS.has(squash(parts[2]))))) {
+    const st = stateCode(parts[1]), city = cityName(parts[0])
+    if (st && city) return `${city}, ${st}`
+  }
+  // a known city alone, or before " - <address or office>" or ", <address>"
+  const head = squash(s.split(/\s+-\s+|,/)[0]).replace(/^new york$/, "new york city")
+  if (CITY_STATE[head] && !["washington", "washington state", "la"].includes(head)) return `${cityName(head)}, ${CITY_STATE[head]}`
+  return raw
+}
+
 // ── metros (Peri, 2026-12-04) ─────────────────────────────────────────────────
 // The 13 metro areas of the Metro filter. A place is in a metro when its city
 // and state are on that metro's list (the core city and the suburbs and nearby
