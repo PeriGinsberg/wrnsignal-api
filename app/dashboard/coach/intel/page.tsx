@@ -16,7 +16,7 @@ import { authFetch } from "../_tasks/taskClient"
 import { BackToDashboard } from "../BackToDashboard"
 import type { IntelListCompany } from "../../../api/coach/intel/companies/route"
 import { displayName, shortDate } from "../../../../lib/intel/view"
-import { chip } from "./ui"
+import { chip, IntelHeader } from "./ui"
 import { INDUSTRY_TAGS, ROLE_TAG_NAMES } from "../../../../lib/intel/roles"
 import { METROS, REGIONS } from "../../../../lib/intel/regions"
 import { NO_FILTERS, SINCE, SORTS, anyFilterOn, companyMatches, jobFiltersOn, matchingJobs, sortRows, type IntelFilters, type SinceKey, type SortKey } from "../../../../lib/intel/filters"
@@ -80,10 +80,7 @@ export default function CompanyIntelPage() {
         .ci-row:first-child { border-top: none; }
         .ci-row:hover, .ci-row:focus-visible { background: ${T.ROW_HOVER}; outline: none; }`}</style>
       <BackToDashboard />
-      <div>
-        <h1 style={{ fontSize: TYPE.title, fontWeight: 900, margin: 0 }}>Company Intel</h1>
-        <p style={{ margin: "4px 0 0", color: T.MUTED }}>Every company SIGNAL has proof of, with the saved jobs and contacts behind it. Updated nightly.</p>
-      </div>
+      <IntelHeader active="companies" blurb="Every company SIGNAL has proof of, with the saved jobs and contacts behind it. Updated nightly." />
 
       <div style={{ ...card, padding: 16 }}>
         <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: TYPE.label, fontWeight: 900, letterSpacing: 0.4, color: T.MUTED, textTransform: "uppercase" }}>

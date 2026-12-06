@@ -71,7 +71,7 @@ export default function CompanyIntelCompanyPage() {
   const contactCols = ["minmax(200px, 2fr)", ...(anyRole ? ["130px"] : []), ...(anyVerified ? ["130px"] : []), "minmax(160px, 2fr)", "150px"].join(" ")
 
   const frame = { padding: "24px max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px))", maxWidth: 1280, margin: "0 auto", color: T.TEXT, display: "flex", flexDirection: "column" as const, gap: 16 }
-  const back = <a href="/dashboard/coach/intel" style={{ ...linkStyle, fontSize: TYPE.secondary }}>← Company Intel</a>
+  const back = <a href="/dashboard/coach/intel" style={{ ...linkStyle, fontSize: TYPE.secondary }}>← Intel: Companies</a>
   if (error) return <div style={frame}>{back}<div style={{ ...card, padding: 16, color: T.ERROR, background: T.ERROR_BG }}>Could not load this company: {error}</div></div>
   if (!data) return <div style={frame}>{back}<div style={{ color: T.MUTED }}>Loading…</div></div>
 

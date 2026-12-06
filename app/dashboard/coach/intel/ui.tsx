@@ -47,3 +47,26 @@ export function CollapsibleSection({ title, count, extra, children }: { title: s
     </Section>
   )
 }
+
+/** The Intel header: the title and its two tabs, Companies and Jobs. */
+export function IntelHeader({ active, blurb }: { active: "companies" | "jobs"; blurb: string }) {
+  const tab = (key: "companies" | "jobs", href: string, label: string) => {
+    const on = key === active
+    return (
+      <a href={href} aria-current={on ? "page" : undefined} style={{
+        padding: "8px 16px", borderRadius: 999, fontWeight: 800, fontSize: TYPE.secondary, textDecoration: "none",
+        color: on ? T.TEXT : T.MUTED, background: on ? T.GLASS : "transparent", border: `1px solid ${on ? T.BORDER_SOFT : "transparent"}`,
+      }}>{label}</a>
+    )
+  }
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <h1 style={{ fontSize: TYPE.title, fontWeight: 900, margin: 0 }}>Intel</h1>
+      <nav aria-label="Intel" style={{ display: "flex", gap: 6 }}>
+        {tab("companies", "/dashboard/coach/intel", "Companies")}
+        {tab("jobs", "/dashboard/coach/intel/jobs", "Jobs")}
+      </nav>
+      <p style={{ margin: 0, color: T.MUTED }}>{blurb}</p>
+    </div>
+  )
+}

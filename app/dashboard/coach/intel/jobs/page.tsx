@@ -1,6 +1,6 @@
 "use client"
 
-// Intel Jobs: one row per job that clients saved, across every coach's clients.
+// Intel, Jobs tab: one row per job that clients saved, across every coach's clients.
 // Saves are grouped by lib/intel/jobs.ts (same company + same title, or the
 // same posting link); "2 postings" when a row's links name different postings.
 // Opens on the last 14 days. Filters are Company Intel's (lib/intel/filters.ts),
@@ -10,16 +10,16 @@
 // INTEL_VIEWER_PROFILE_IDS, like Company Intel.
 
 import { useEffect, useMemo, useState } from "react"
-import { T, btnPrimary, btnSecondary, card, fieldLabel, fieldWrap, input, selectDark, selectDarkOption } from "../../../../lib/dashboard-theme"
-import { TYPE } from "../../../../lib/theme/surfaces"
-import { authFetch } from "../_tasks/taskClient"
-import { BackToDashboard } from "../BackToDashboard"
-import type { IntelJobRow } from "../../../api/coach/intel/jobs/route"
-import { displayName, safeUrl, shortDate } from "../../../../lib/intel/view"
-import { chip, chipWarn, linkStyle } from "../intel/ui"
-import { INDUSTRY_TAGS, ROLE_TAG_NAMES } from "../../../../lib/intel/roles"
-import { METROS, REGIONS } from "../../../../lib/intel/regions"
-import { NO_FILTERS, SINCE, anyFilterOn, companyMatches, type IntelFilters, type SinceKey } from "../../../../lib/intel/filters"
+import { T, btnPrimary, btnSecondary, card, fieldLabel, fieldWrap, input, selectDark, selectDarkOption } from "../../../../../lib/dashboard-theme"
+import { TYPE } from "../../../../../lib/theme/surfaces"
+import { authFetch } from "../../_tasks/taskClient"
+import { BackToDashboard } from "../../BackToDashboard"
+import type { IntelJobRow } from "../../../../api/coach/intel/jobs/route"
+import { displayName, safeUrl, shortDate } from "../../../../../lib/intel/view"
+import { chip, chipWarn, IntelHeader, linkStyle } from "../ui"
+import { INDUSTRY_TAGS, ROLE_TAG_NAMES } from "../../../../../lib/intel/roles"
+import { METROS, REGIONS } from "../../../../../lib/intel/regions"
+import { NO_FILTERS, SINCE, anyFilterOn, companyMatches, type IntelFilters, type SinceKey } from "../../../../../lib/intel/filters"
 
 const PAGE = 50
 const START: IntelFilters = { ...NO_FILTERS, since: "14" }
@@ -43,6 +43,7 @@ export default function IntelJobsPage() {
   const [openLinks, setOpenLinks] = useState<string | null>(null)
   const [adding, setAdding] = useState<string | null>(null)
   const [pick, setPick] = useState("")
+  const [readOnly, setReadOnly] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -52,9 +53,10 @@ export default function IntelJobsPage() {
         const j = await res.json().catch(() => null)
         const c = await cRes.json().catch(() => null)
         if (!live) return
-        if (res.status === 403) { setError("Intel Jobs is not open to this account."); return }
+        if (res.status === 403) { setError("Intel is not open to this account."); return }
         if (!res.ok || !j?.ok) { setError(j?.error ?? `HTTP ${res.status}`); return }
         setJobs(j.jobs)
+        setReadOnly(!!j.readOnly)
         const list: Client[] = (c?.clients ?? []).filter((x: Client) => x.client_profile_id)
         setClients(list.sort((a, b) => (a.name || a.email || "").localeCompare(b.name || b.email || "")))
       } catch (e) {
@@ -120,10 +122,7 @@ export default function IntelJobsPage() {
         .ij-row:hover { background: ${T.ROW_HOVER}; }
         .ij-link { background: none; border: none; padding: 0; cursor: pointer; font: inherit; }`}</style>
       <BackToDashboard />
-      <div>
-        <h1 style={{ fontSize: TYPE.title, fontWeight: 900, margin: 0 }}>Intel Jobs</h1>
-        <p style={{ margin: "4px 0 0", color: T.MUTED }}>Every job a client saved, one row per job, newest first. Updated nightly.</p>
-      </div>
+      <IntelHeader active="jobs" blurb="Every job a client saved, one row per job, newest first. Updated nightly." />
 
       <div style={{ ...card, padding: 16 }}>
         <label style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: TYPE.label, fontWeight: 900, letterSpacing: 0.4, color: T.MUTED, textTransform: "uppercase" }}>
@@ -158,6 +157,11 @@ export default function IntelJobsPage() {
         )}
       </div>
 
+      {readOnly && (
+        <div role="note" style={{ ...card, padding: "10px 16px", background: T.WARNING_BG, border: `1px solid ${T.ORANGE_BORDER_MED}` }}>
+          <b>Read-only preview of live data.</b> Mark closed and Add to client are turned off here, and nothing on this page can change data.
+        </div>
+      )}
       {note && (
         <div role="status" style={{ ...card, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <span style={{ flex: 1 }}>{note.text}</span>
@@ -222,8 +226,8 @@ export default function IntelJobsPage() {
                         </>
                       ) : (
                         <>
-                          <button type="button" style={btnSecondary} onClick={() => { setAdding(j.key); setPick("") }}>Add to client</button>
-                          <button type="button" style={btnSecondary} onClick={() => setClosed(j, !j.closed)}>{j.closed ? "Reopen" : "Mark closed"}</button>
+                          <button type="button" style={btnSecondary} disabled={readOnly} title={readOnly ? "Off in the read-only preview" : undefined} onClick={() => { setAdding(j.key); setPick("") }}>Add to client</button>
+                          <button type="button" style={btnSecondary} disabled={readOnly} title={readOnly ? "Off in the read-only preview" : undefined} onClick={() => setClosed(j, !j.closed)}>{j.closed ? "Reopen" : "Mark closed"}</button>
                         </>
                       )}
                     </span>

@@ -12,6 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
 import { all } from "@/lib/intel/plan"
 import { groupJobs, type IntelJob, type JobSave } from "@/lib/intel/jobs"
+import { readOnlyPreview } from "@/lib/readOnlyPreview"
 import { fail, intelCaller, rowsWhere } from "../_shared"
 
 export const runtime = "nodejs"
@@ -33,6 +34,8 @@ async function closedSaves(sb: SupabaseClient): Promise<{ evidence_id: string }[
   const out: { evidence_id: string }[] = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await sb.from("intel_job_closed").select("evidence_id").order("evidence_id").range(from, from + 999)
+    // a read-only preview of prod runs before the table reaches prod: none closed
+    if (error && readOnlyPreview() && /intel_job_closed|PGRST205|42P01/.test(`${error.code} ${error.message}`)) return []
     if (error) throw new Error(`intel_job_closed: ${error.message}`)
     out.push(...(data ?? []))
     if (!data || data.length < 1000) return out
@@ -84,7 +87,7 @@ export async function GET(req: NextRequest) {
         search: squash(`${j.title} ${c.name}`),
       }
     })
-    return withCorsJson(req, { ok: true, jobs })
+    return withCorsJson(req, { ok: true, jobs, readOnly: readOnlyPreview() })
   } catch (err) {
     return fail(req, err)
   }
