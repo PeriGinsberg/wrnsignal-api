@@ -149,6 +149,7 @@ export default function IntelJobsPage() {
   ) : (
     <button type="button" style={btnSecondary} disabled={readOnly} title={offTitle} onClick={() => { setAdding(j.key); setPick("") }}>Add to client</button>
   )
+  const solidNavy = { ...btnPrimary, background: WRN.navy, color: "#FFFFFF", border: "none", cursor: readOnly ? "not-allowed" : "pointer", opacity: readOnly ? 0.55 : 1 }
   const closeButton = (j: IntelJobRow) => (
     <button type="button" style={btnSecondary} disabled={readOnly} title={offTitle} onClick={() => setClosed(j, !j.closed)}>{j.closed ? "Reopen" : "Mark closed"}</button>
   )
@@ -278,7 +279,8 @@ export default function IntelJobsPage() {
 
       <SlideInPanel open={!!pj} onClose={closePanel} title={pj?.title ?? ""}>
         {pj && (
-          <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px 24px", display: "flex", flexDirection: "column", gap: 18, color: WRN.navy }}>
+          // A grid, not a flex column: a flex column shrank the card-styled Posting box (overflow hidden) and cut it off.
+          <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "16px 24px 24px", display: "grid", alignContent: "start", gap: 18, color: WRN.navy }}>
             {/* Check the posting and close it in one place. */}
             <div style={{ ...callout, padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between", flexWrap: "wrap" }}>
@@ -293,7 +295,20 @@ export default function IntelJobsPage() {
                 {closeButton(pj)}
               </div>
             </div>
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>{addControls(pj)}</div>
+            {adding === pj.key ? (
+              <div style={{ display: "grid", gap: 8 }}>
+                <select style={selectDark} value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Client">
+                  <option style={selectDarkOption} value="">Choose a client…</option>
+                  {clients.map((c) => <option key={c.client_profile_id} style={selectDarkOption} value={c.client_profile_id}>{c.name || c.email}</option>)}
+                </select>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" style={{ ...solidNavy, flex: 1, opacity: pick ? 1 : 0.55, cursor: pick ? "pointer" : "not-allowed" }} disabled={!pick} onClick={() => addToClient(pj)}>Open Source a Job</button>
+                  <button type="button" style={btnSecondary} onClick={() => { setAdding(null); setPick("") }}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <button type="button" style={{ ...solidNavy, width: "100%" }} disabled={readOnly} title={offTitle} onClick={() => { setAdding(pj.key); setPick("") }}>Add to client</button>
+            )}
 
             <PanelField label="Company">
               <a href={`/dashboard/coach/intel/${pj.company.id}`} style={linkStyle}>{displayName(pj.company.name)}</a>
