@@ -24,13 +24,25 @@
 //   --rollback-locations <snapshot>  empties them again, only where the location
 //                             is still the one this script wrote
 //
+// Step 5:
+//   --retag <plan>            Claude re-tags the plan's rows that now have a board
+//                             description (ANTHROPIC_API_KEY in the shell); saves
+//                             results/retag-results.json and prints before/after. No writes.
+//   --retag-write <results>   snapshot to results/retag-rollback-<time>.json, then
+//                             writes the new tags (and an empty location from the first city)
+//   --rollback-retag <snapshot>  puts the snapshotted tags back
+//   --write-title-only <plan> needs 20261217: title_only true for rows with no
+//                             description (JobFit's or a re-tag's), false for the
+//                             rest; only rows where it is still NULL
+//
 //   NODE_OPTIONS=--use-system-ca npx tsx tests/intel/fill-board-jobs.ts --target prod [mode]
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { cityST } from "../../lib/intel/regions"
 import { all } from "../../lib/intel/plan"
-import { loadDescriptions } from "../../lib/intel/tagging"
+import Anthropic from "@anthropic-ai/sdk"
+import { JobOut, TAG_MODEL, jobParams, jobPatch, loadDescriptions, readAnswer, usageCost, type JobTag } from "../../lib/intel/tagging"
 import { boardMatches, jobFromLink, parseJobLink, place, titleKey, type BoardJob, type BoardSource } from "../../lib/intel/jobBoards"
 import { boardFromApplyUrl, type WorkdayBoard } from "../../lib/ingest/workday"
 import { arg, connect } from "./cli"
@@ -112,8 +124,100 @@ async function rollbackLocations(db: SupabaseClient, target: string, file: strin
   console.log(`rolled back: ${back}`)
 }
 
+const TAG_COLS = "id, job_title, company_name, location, role_tag, ai_cities, work_mode, tagged_by, tagged_at"
+type Tagged = { id: string; job_title: string | null; company_name: string | null; location: string | null; role_tag: string | null; ai_cities: string[] | null; work_mode: string | null; tagged_by: string | null; tagged_at: string | null }
+
+async function retag(db: SupabaseClient, target: string, file: string) {
+  const plan = JSON.parse(readFileSync(file, "utf8"))
+  if (plan.target !== target) throw new Error(`plan is for ${plan.target}, not ${target}`)
+  const items: { id: string; description: string; url: string }[] = plan.descriptions
+  const { data: rows, error } = await db.from("intel_job_evidence").select(TAG_COLS).in("id", items.map((i) => i.id))
+  if (error) throw new Error(error.message)
+  const client = new Anthropic({ timeout: 120_000, maxRetries: 2 })
+  let cost = 0
+  const results: { before: Tagged; after: JobTag | null; error?: string; url: string }[] = []
+  for (const it of items) {
+    const before = (rows as Tagged[]).find((r) => r.id === it.id)!
+    const msg = await client.messages.create(jobParams({ title: before.job_title, company: before.company_name, description: it.description }, "5m"))
+    cost += usageCost(msg.usage as any, false)
+    const a = readAnswer(msg, JobOut)
+    results.push("error" in a ? { before, after: null, error: a.error, url: it.url } : { before, after: a, url: it.url })
+  }
+  writeFileSync("tests/intel/results/retag-results.json", JSON.stringify({ target, at: new Date().toISOString(), model: TAG_MODEL, cost_usd: cost, results }, null, 1))
+  results.forEach((r, i) => {
+    const b = r.before
+    console.log(`${String(i + 1).padStart(2)}. ${b.job_title} at ${b.company_name}`)
+    console.log(`    before: ${b.role_tag} | ${(b.ai_cities ?? []).join("; ") || "no cities"} | ${b.work_mode} | location ${b.location || "empty"}`)
+    console.log(r.after ? `    after:  ${r.after.role_tag} | ${r.after.cities.join("; ") || "no cities"} | ${r.after.work_mode}   (${r.after.why})` : `    FAILED: ${r.error}, stays as it is`)
+  })
+  console.log(`\ncost: $${cost.toFixed(3)}; saved tests/intel/results/retag-results.json; nothing written`)
+}
+
+async function retagWrite(db: SupabaseClient, target: string, file: string) {
+  const res = JSON.parse(readFileSync(file, "utf8"))
+  if (res.target !== target) throw new Error(`results are for ${res.target}, not ${target}`)
+  const ok = (res.results as { before: Tagged; after: JobTag | null }[]).filter((r) => r.after)
+  const { data: now, error } = await db.from("intel_job_evidence").select(TAG_COLS).in("id", ok.map((r) => r.before.id))
+  if (error) throw new Error(error.message)
+  const out = `tests/intel/results/retag-rollback-${new Date().toISOString().replace(/[:.]/g, "-")}.json`
+  writeFileSync(out, JSON.stringify({ target, rows: now }, null, 1))
+  console.log(`snapshot: ${out} (${now!.length} rows)`)
+  const at = new Date().toISOString()
+  let wrote = 0, loc = 0, moved = 0
+  for (const r of ok) {
+    const cur = (now as Tagged[]).find((x) => x.id === r.before.id)!
+    if (cur.tagged_at !== r.before.tagged_at) { moved++; continue } // re-tagged since the Claude run: leave it
+    const p = jobPatch(r.after!, at)
+    const q = db.from("intel_job_evidence").update(p).eq("id", cur.id)
+    const { data, error: e } = await (cur.tagged_at ? q.eq("tagged_at", cur.tagged_at) : q.is("tagged_at", null)).select("id")
+    if (e) throw new Error(`${cur.id}: ${e.message} (after ${wrote}; roll back with the snapshot)`)
+    wrote += data?.length ?? 0
+    if (data?.length && p.ai_cities.length && blank(cur.location)) {
+      const { data: l, error: le } = await db.from("intel_job_evidence").update({ location: cityST(p.ai_cities[0]) }).eq("id", cur.id).or(blankOr).select("id")
+      if (le) throw new Error(`${cur.id} location: ${le.message}`)
+      loc += l?.length ?? 0
+    }
+  }
+  console.log(`re-tagged: ${wrote} of ${ok.length}; location filled from the first city: ${loc}; changed since the run, skipped: ${moved}`)
+}
+
+async function rollbackRetag(db: SupabaseClient, target: string, file: string) {
+  const snap = JSON.parse(readFileSync(file, "utf8"))
+  if (snap.target !== target) throw new Error(`snapshot is for ${snap.target}, not ${target}`)
+  let back = 0
+  for (const r of snap.rows as Tagged[]) {
+    const { id, job_title, company_name, ...cols } = r
+    const { data, error } = await db.from("intel_job_evidence").update(cols).eq("id", id).select("id")
+    if (error) throw new Error(`${id}: ${error.message}`)
+    back += data?.length ?? 0
+  }
+  console.log(`rolled back: ${back}`)
+}
+
+async function writeTitleOnly(db: SupabaseClient, target: string, file: string) {
+  const plan = JSON.parse(readFileSync(file, "utf8"))
+  if (plan.target !== target) throw new Error(`plan is for ${plan.target}, not ${target}`)
+  const ev = await all<{ id: string; signal_application_id: string | null; title_only: boolean | null }>(db, "intel_job_evidence", "id, signal_application_id, title_only")
+  const desc = await loadDescriptions(db, [...new Set(ev.map((e) => e.signal_application_id).filter((x): x is string => !!x))])
+  const fromBoard = new Set((plan.descriptions as { id: string }[]).map((d) => d.id))
+  const open = ev.filter((e) => e.title_only === null)
+  const yes = open.filter((e) => !fromBoard.has(e.id) && !(e.signal_application_id && desc.has(e.signal_application_id))).map((e) => e.id)
+  const no = open.filter((e) => !yes.includes(e.id)).map((e) => e.id)
+  let t = 0, f = 0
+  for (const [ids, val] of [[yes, true], [no, false]] as [string[], boolean][]) for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await db.from("intel_job_evidence").update({ title_only: val }).in("id", ids.slice(i, i + 150)).is("title_only", null).select("id")
+    if (error) throw new Error(`title_only: ${error.message} (rollback: set title_only = NULL)`)
+    if (val) t += data?.length ?? 0; else f += data?.length ?? 0
+  }
+  console.log(`title_only: true ${t}, false ${f} (rows already set, left alone: ${ev.length - open.length})`)
+}
+
 async function main() {
   const { db, target } = connect()
+  if (arg("--retag")) return retag(db, target, arg("--retag")!)
+  if (arg("--retag-write")) return retagWrite(db, target, arg("--retag-write")!)
+  if (arg("--rollback-retag")) return rollbackRetag(db, target, arg("--rollback-retag")!)
+  if (arg("--write-title-only")) return writeTitleOnly(db, target, arg("--write-title-only")!)
   if (arg("--write-locations")) return writeLocations(db, target, arg("--write-locations")!)
   if (arg("--rollback-locations")) return rollbackLocations(db, target, arg("--rollback-locations")!)
   console.log(`[fill board jobs] target=${target}, DRY RUN, no writes`)

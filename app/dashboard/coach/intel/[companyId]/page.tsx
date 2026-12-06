@@ -24,6 +24,8 @@ const TOP_JOBS = 10
 const TOP_LOCATIONS = 3
 type Contact = IntelCompanyPage["contacts"][number]
 const NOT_TAGGED = <span style={{ color: T.MUTED }}>Not tagged yet</span>
+// No job description was saved anywhere, so its tags come from the title alone.
+const TITLE_ONLY = <span style={{ ...chip, color: T.MUTED, fontWeight: 600 }} title="No job description was saved, so this job was tagged from its title alone">Title only</span>
 
 export default function CompanyIntelCompanyPage() {
   const params = useParams()
@@ -131,6 +133,7 @@ export default function CompanyIntelCompanyPage() {
                     <span>
                       <b>{e.job_title || "Untitled job"}</b>
                       {e.clients > 1 && <span style={{ color: T.MUTED }}> · {e.clients} clients</span>}
+                      {e.title_only && <> {TITLE_ONLY}</>}
                     </span>
                     {anyLocation && <span style={{ color: e.location ? T.TEXT : T.MUTED }}>{e.location || "Not given"}</span>}
                     <span style={{ color: T.MUTED, whiteSpace: "nowrap" }}>{shortDate(e.saved_at, now)}</span>
@@ -191,7 +194,7 @@ export default function CompanyIntelCompanyPage() {
         <div style={{ flex: 1, overflowY: "auto", padding: "8px 24px 24px" }}>
           {evidence.map((e) => (
             <div key={e.id} style={{ padding: "10px 0", borderBottom: `1px solid ${T.BORDER_SOFT}` }}>
-              <div style={{ fontWeight: 700 }}>{e.job_title || "Untitled job"}</div>
+              <div style={{ fontWeight: 700 }}>{e.job_title || "Untitled job"}{e.title_only && <> {TITLE_ONLY}</>}</div>
               <div style={{ color: T.MUTED, fontSize: TYPE.secondary }}>
                 {[e.client, e.location, fmtDate(e.saved_at)].filter(Boolean).join(" · ")}
               </div>

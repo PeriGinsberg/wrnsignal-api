@@ -224,9 +224,13 @@ export async function loadTagInputs(db: SupabaseClient, limit: { jobs?: number; 
 // ── writes: only empty rows ───────────────────────────────────────────────────
 const blank = (v: string | null) => !(v ?? "").trim()
 
-/** Tags a job that is still untagged; fills its location from the first city only when it has none. */
-export async function writeJobTag(db: SupabaseClient, e: TagEv, t: JobTag, at: string): Promise<{ tagged: boolean; locationFilled: boolean }> {
-  const p = jobPatch(t, at)
+/**
+ * Tags a job that is still untagged; fills its location from the first city
+ * only when it has none. `titleOnly`: tagged without a description (column
+ * from 20261217); left out by callers that predate it.
+ */
+export async function writeJobTag(db: SupabaseClient, e: TagEv, t: JobTag, at: string, titleOnly?: boolean): Promise<{ tagged: boolean; locationFilled: boolean }> {
+  const p = { ...jobPatch(t, at), ...(titleOnly === undefined ? {} : { title_only: titleOnly }) }
   const { data, error } = await db.from("intel_job_evidence").update(p).eq("id", e.id).is("tagged_at", null).select("id")
   if (error) throw new Error(`job ${e.id}: ${error.message}`)
   let locationFilled = false
@@ -271,7 +275,7 @@ export async function tagNew(db: SupabaseClient, deadline: number): Promise<TagC
       out.tag_cost_usd += usageCost(m.usage, false)
       const t = readAnswer(m, JobOut)
       if ("error" in t) { out.tag_failed++; return }
-      if ((await writeJobTag(db, e, t, at())).tagged) out.jobs_tagged++
+      if ((await writeJobTag(db, e, t, at(), !jobIn.get(e.id)!.description)).tagged) out.jobs_tagged++
     } catch { out.tag_failed++ }
   })
   await pool(comps, 6, async (c) => {
