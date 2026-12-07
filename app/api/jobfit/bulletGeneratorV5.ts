@@ -15,6 +15,8 @@
 import type { EvalOutput } from "./signals"
 import { segmentJobText } from "./extract"
 
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+
 // ─── Output types ─────────────────────────────────────────────────────────────
 
 export interface WhyBullet {
@@ -238,6 +240,7 @@ function buildPrompt(out: EvalOutput): string {
   // truth so it never contradicts a completed degree (the "still in school"
   // future-date misread). "unknown" when profile signals are absent.
   const degreeStatus = (out.profile_signals?.degreeStatus as string) ?? "unknown"
+  const companyName = String(out.job_signals?.companyName ?? "").trim()
 
   return `You are a career coach generating JobFit analysis bullets for SIGNAL, a career decision engine for college students.
 
@@ -276,6 +279,11 @@ ${degreeStatus}
 ### On dates and degree status
 - DEGREE STATUS above is the engine's ground truth for whether the candidate has completed their degree. You MUST NOT contradict it. If "has_degree", never describe the candidate as still in school, still finishing a degree, or future-dated; a recent completion may be called a "recent grad" but the degree is complete. If "in_progress", treat the degree as not yet finished. If "no_degree" or "unknown", do not assert either way.
 - Use TODAY'S DATE as the reference for any temporal phrasing (past vs upcoming, how recent). A date before today is in the past; do not assume a date is in the future without comparing it to today. Do not re-decide degree completion from resume dates; DEGREE STATUS governs that.
+
+### On facts
+${FACT_RULE}
+- This applies to every field: lead, connection, action, and all three strategy objects.
+- Use the job description's words only where they name the same activity the profile already describes. Never relabel an activity as a different one (reconciling portfolio records is not "daily cashiering"; processing investment subscriptions is not "client onboarding"). Never tell the candidate to name a company, stock, sector, client, or figure the profile does not already name, or to add a quantifier the profile does not show.
 
 ### On transferable skills
 - Make the translation explicit. Show them their experience in the hiring manager's language.
@@ -349,8 +357,10 @@ BAD, gap buried (do not do this):
 ### On cover letter, positioning, and networking strategy
 - CRITICAL: If the input DECISION is "Pass", you MUST return null for ALL THREE: cover_letter_strategy, positioning_strategy, and networking_strategy. The user should NOT apply, so application strategy is incoherent. All three fields must be the literal JSON null, not empty objects, not placeholder strings.
 - LEAD SIGNAL ANCHOR: cover_letter_strategy.lead_signal, positioning_strategy.reframe, and networking_strategy.outreach_angle MUST all anchor on the SAME match_key: the top why_code's match_key. The candidate's strongest qualification is the through-line across all three assets (cover letter, resume positioning, networking). Do not pick a different qualification for any of them.
+- cover_letter_strategy.address_gap: must address one of the risk_bullets you wrote, by that bullet's own subject (for a licensing risk, the license; for a tool risk, the tool). It must never state or imply that the candidate already has what that risk says is missing: say how to acknowledge the gap honestly and what adjacent evidence to point to. If risk_bullets is empty, address_gap is null.
 - positioning_strategy.lead_section: name a SPECIFIC existing resume section or role from the STUDENT PROFILE: name the employer or section title (e.g. "Lead with your Investments Internship at FSU Foundation", "Lead with the Hearts for Healthcare partnership work"). One sentence, max 25 words. Forbid generic phrasing: no "your strongest experience," "your relevant background."
-- positioning_strategy.reframe: a specific reframing instruction that uses the JOB DESCRIPTION's own keywords to relabel the candidate's existing bullets. Anchor on the lead_signal. One to two sentences, max 40 words.
+- positioning_strategy.reframe: a specific reframing instruction that uses the JOB DESCRIPTION's own keywords to relabel the candidate's existing bullets, only where a keyword names the same activity the bullet already describes (see On facts). Every word of a new name must already describe that bullet's work: never rename one activity as a different one (account reconciliation is not "account maintenance"; reconciling accounts is not "account management"). Anchor on the lead_signal. One to two sentences, max 40 words.${companyName ? `
+- In positioning_strategy, name the hiring company only as "${companyName}". Never use another name the posting mentions (a parent firm, affiliate, or abbreviation).` : ""}
 - networking_strategy.target_contacts must reference seniority, function, or team specific to THIS role. Pull from the JOB DESCRIPTION body and from job_signals (function_tags, isSeniorRole, jobFamily, salesSubFamily). Forbid generic phrasing: no "alumni network," "LinkedIn connections," "people at the company," "industry professionals." Must name a role type and team context (e.g., "engineering managers and recent hires on the platform team," "senior product designers in the consumer org," "directors of investor relations at mid-market PE firms").
 - networking_strategy.outreach_angle: one sentence, anchored on the lead_signal. Max 25 words.
 - IMPORTANT: Adding positioning_strategy and networking_strategy must NOT cause why_bullets, risk_bullets, or cover_letter_strategy to be shortened. Each section must remain at the length specified above. Do not reduce field counts or word counts in earlier sections to make room.
@@ -492,18 +502,17 @@ function riskBulletInvalidReason(b: any): string {
   return "unknown"
 }
 
-// ─── Main export ─────────────────────────────────────────────────────────────
+// ─── Model call ──────────────────────────────────────────────────────────────
 
-export async function generateBulletsV5(out: EvalOutput): Promise<V5Output> {
-  const t0 = Date.now()
+type V5Parsed = {
+  why_bullets: WhyBullet[]
+  risk_bullets: RiskBullet[]
+  cover_letter_strategy: CoverLetterStrategy | null
+  positioning_strategy: PositioningStrategy | null
+  networking_strategy: NetworkingStrategy | null
+}
 
-  // The ids a risk bullet may cite; see groundRiskBullets for the rest.
-  const riskIds = writerRisks(out).map((r) => r.risk_id)
-
-  // For PASS decisions, cap WHY bullets at 2 — enough to show transferable strengths
-  // without making an apply case for a role the student shouldn't pursue
-  const isPass = String(out.decision).toLowerCase() === "pass"
-
+async function callV5(prompt: string): Promise<{ parsed: V5Parsed; usage: any }> {
   const apiResponse = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -519,7 +528,7 @@ export async function generateBulletsV5(out: EvalOutput): Promise<V5Output> {
       // causing JSON.parse to fail and silently falling back to the V4
       // template renderer — which produces generic placeholder bullets.
       max_tokens: 4096,
-      messages: [{ role: "user", content: buildPrompt(out) }],
+      messages: [{ role: "user", content: prompt }],
     }),
   })
 
@@ -551,20 +560,176 @@ export async function generateBulletsV5(out: EvalOutput): Promise<V5Output> {
   }
   const clean = fenceStripped.slice(firstBrace, lastBrace + 1)
 
-  let parsed: {
-    why_bullets: WhyBullet[]
-    risk_bullets: RiskBullet[]
-    cover_letter_strategy: CoverLetterStrategy | null
-    positioning_strategy: PositioningStrategy | null
-    networking_strategy: NetworkingStrategy | null
-  }
-
   try {
-    parsed = JSON.parse(clean)
+    return { parsed: JSON.parse(clean), usage }
   } catch {
     throw new Error(
       "V5 JSON parse failed. Raw snippet: " + rawJson.slice(0, 400)
     )
+  }
+}
+
+// ─── Fact check ──────────────────────────────────────────────────────────────
+//
+// Text about the candidate (lead, action, open_with, positioning_strategy)
+// may use only the profile. Text that also describes the job (connection,
+// address_gap) may quote the posting's own figures. See app/api/_lib/factCheck.ts.
+
+type V5Facts = {
+  profileOnly: { profile: string }
+  withJob: { profile: string; job: string; allowJobNumbers: true }
+  jobTitle: string
+  company: string
+}
+
+function factSources(out: EvalOutput): V5Facts {
+  const profile = String((out as any).profile_text || (out as any).profileText || "")
+  const job = String((out as any).job_text || (out as any).jobText || "")
+  return {
+    profileOnly: { profile },
+    withJob: { profile, job, allowJobNumbers: true },
+    jobTitle: String(out.job_signals?.jobTitle ?? ""),
+    company: String(out.job_signals?.companyName ?? ""),
+  }
+}
+
+// Advice that quotes the posting's words for an activity the profile never
+// describes ("retitle it 'new client onboarding'") is a relabel.
+function adviceRelabels(text: string, f: V5Facts): ClaimViolation[] {
+  return findImportedJobTerms(quotedPhrases(text), f.withJob)
+}
+
+function whyBulletViolations(b: WhyBullet, f: V5Facts): ClaimViolation[] {
+  return [
+    ...findUnsupportedClaims(b.lead, f.profileOnly),
+    ...findUnsupportedClaims(b.action, f.profileOnly),
+    ...findUnsupportedClaims(b.connection, f.withJob),
+    ...adviceRelabels(b.action, f),
+  ]
+}
+
+function positioningStrategyViolations(s: PositioningStrategy, f: V5Facts): ClaimViolation[] {
+  return [
+    ...findUnsupportedClaims(String(s.lead_section ?? ""), f.profileOnly),
+    ...findUnsupportedClaims(String(s.reframe ?? ""), f.profileOnly),
+    ...reframeRelabels(String(s.reframe ?? ""), f),
+    ...findActivityRenames(String(s.reframe ?? ""), f.profileOnly.profile),
+  ]
+}
+
+// The reframe is the instruction Positioning follows, so it is checked whole,
+// quoted or not: "reframe reconciliation work as daily cashiering" names an
+// activity the profile never describes. The job title, the company and the
+// words of the instruction itself are not relabels.
+const REFRAME_WORDS =
+  "reframe retitle rename relabel emphasize highlight mirror signal language terminology exact wording phrase phrases description posting bullet bullets section"
+function reframeRelabels(text: string, f: V5Facts): ClaimViolation[] {
+  return findImportedJobTerms(text, {
+    profile: `${f.profileOnly.profile} ${f.jobTitle} ${f.company} ${REFRAME_WORDS}`,
+    job: f.withJob.job,
+  })
+}
+
+function v5Violations(p: V5Parsed, f: V5Facts): ClaimViolation[] {
+  const vs: ClaimViolation[] = []
+  for (const b of p?.why_bullets ?? []) if (isValidWhyBullet(b)) vs.push(...whyBulletViolations(b, f))
+  const cls = p?.cover_letter_strategy
+  if (cls && typeof cls === "object") {
+    vs.push(...findUnsupportedClaims(String(cls.open_with ?? ""), f.profileOnly))
+    vs.push(...findUnsupportedClaims(String(cls.address_gap ?? ""), f.withJob))
+  }
+  const ps = p?.positioning_strategy
+  if (ps && typeof ps === "object") vs.push(...positioningStrategyViolations(ps, f))
+  return vs
+}
+
+// address_gap must be about one of the risk bullets the user actually sees.
+// Shared content words (5-letter stems) with a kept risk's keyword + gap.
+const GAP_STOP = new Set([
+  "about", "acknowledge", "address", "adjacent", "candidate", "directly", "evidence", "experience",
+  "frame", "highlight", "honestly", "profile", "role", "show", "shows", "skills", "that", "their",
+  "this", "with", "your", "you", "have", "not", "and", "the", "for", "job", "while", "work",
+])
+function gapStems(text: string): Set<string> {
+  return new Set(
+    String(text || "")
+      .toLowerCase()
+      .split(/[^a-z0-9+]+/)
+      .filter((w) => w.length >= 3 && !GAP_STOP.has(w))
+      .map((w) => w.slice(0, 5)),
+  )
+}
+export function addressGapMatchesRisk(addressGap: string, risks: RiskBullet[]): boolean {
+  const g = gapStems(addressGap)
+  return risks.some((r) => {
+    const rs = gapStems(r.keyword + " " + r.gap)
+    let shared = 0
+    for (const w of g) if (rs.has(w)) shared++
+    return shared >= 2
+  })
+}
+
+function groundCoverLetterStrategy(
+  s: CoverLetterStrategy,
+  risks: RiskBullet[],
+  f: V5Facts,
+): CoverLetterStrategy | null {
+  if (findUnsupportedClaims(s.open_with, f.profileOnly).length) {
+    console.warn("[V5] cover_letter_strategy.open_with has unsupported claims; setting strategy to null", { open_with: s.open_with })
+    return null
+  }
+  let addressGap = s.address_gap
+  if (addressGap) {
+    const vs = findUnsupportedClaims(addressGap, f.withJob)
+    if (vs.length) {
+      console.warn("[V5] address_gap has unsupported claims; setting to null", { claims: vs })
+      addressGap = null
+    } else if (!addressGapMatchesRisk(addressGap, risks)) {
+      console.warn("[V5] address_gap matches no risk bullet; setting to null", { address_gap: addressGap })
+      addressGap = null
+    }
+  }
+  return { ...s, address_gap: addressGap }
+}
+
+// ─── Main export ─────────────────────────────────────────────────────────────
+
+export async function generateBulletsV5(out: EvalOutput): Promise<V5Output> {
+  const t0 = Date.now()
+
+  // The ids a risk bullet may cite; see groundRiskBullets for the rest.
+  const riskIds = writerRisks(out).map((r) => r.risk_id)
+
+  // For PASS decisions, cap WHY bullets at 2 — enough to show transferable strengths
+  // without making an apply case for a role the student shouldn't pursue
+  const isPass = String(out.decision).toLowerCase() === "pass"
+
+  const prompt = buildPrompt(out)
+  const first = await callV5(prompt)
+  let parsed = first.parsed
+  let usage = first.usage
+
+  // Fact check, one retry. A claim the profile does not contain (a number,
+  // license, tool or result) is sent back once with the rejected claims named.
+  // Whatever still fails after the retry is dropped below.
+  const facts = factSources(out)
+  const firstViolations = v5Violations(parsed, facts)
+  if (firstViolations.length) {
+    console.warn("[V5] unsupported claims, retrying once", { claims: firstViolations })
+    try {
+      const retry = await callV5(
+        prompt +
+          "\n\n## REJECTED: UNSUPPORTED CLAIMS\nYour previous answer contained these claims, which the STUDENT PROFILE does not support. Rewrite without them. Do not replace them with other invented specifics.\n" +
+          describeViolations(firstViolations),
+      )
+      parsed = retry.parsed
+      usage = {
+        input_tokens: (usage.input_tokens ?? 0) + (retry.usage.input_tokens ?? 0),
+        output_tokens: (usage.output_tokens ?? 0) + (retry.usage.output_tokens ?? 0),
+      }
+    } catch (err: any) {
+      console.warn("[V5] fact-check retry failed; keeping first answer, dropping its unsupported parts", err?.message || err)
+    }
   }
 
   // Drop malformed bullets BEFORE the Pass-cap slice so an invalid bullet
@@ -585,7 +750,12 @@ export async function generateBulletsV5(out: EvalOutput): Promise<V5Output> {
       })
     }
   }
-  const whyBullets = isPass ? validWhyBullets.slice(0, 2) : validWhyBullets
+  const groundedWhyBullets = validWhyBullets.filter((b) => {
+    const vs = whyBulletViolations(b, facts)
+    if (vs.length) console.warn("[V5] dropped why bullet with unsupported claims", { claims: vs, bullet: b })
+    return vs.length === 0
+  })
+  const whyBullets = isPass ? groundedWhyBullets.slice(0, 2) : groundedWhyBullets
 
   const jobText = String((out as any).job_text || (out as any).jobText || "")
   const riskBullets = groundRiskBullets(parsed.risk_bullets ?? [], riskIds, jobText)
@@ -613,7 +783,7 @@ export async function generateBulletsV5(out: EvalOutput): Promise<V5Output> {
 
   if (!isPass) {
     if (isValidCoverLetterStrategy(parsed.cover_letter_strategy)) {
-      coverLetterStrategy = parsed.cover_letter_strategy
+      coverLetterStrategy = groundCoverLetterStrategy(parsed.cover_letter_strategy, riskBullets, facts)
     } else {
       console.warn(
         "[V5] cover_letter_strategy missing or malformed for non-Pass decision; setting to null. Decision: " +
@@ -621,7 +791,36 @@ export async function generateBulletsV5(out: EvalOutput): Promise<V5Output> {
       )
     }
     if (isValidPositioningStrategy(parsed.positioning_strategy)) {
-      positioningStrategy = parsed.positioning_strategy
+      const ps = parsed.positioning_strategy
+      const leadClaims = findUnsupportedClaims(ps.lead_section, facts.profileOnly)
+      if (leadClaims.length) {
+        console.warn("[V5] positioning_strategy.lead_section has unsupported claims; setting to null", { claims: leadClaims })
+      } else {
+        // The reframe keeps whatever passes: only the phrases carrying a
+        // rejected claim or relabel are removed (see removeClaimPhrases).
+        const reframeIssues = (t: string) => [...findUnsupportedClaims(t, facts.profileOnly), ...reframeRelabels(t, facts)]
+        // The company as the tracker names it, then no renames of one
+        // activity as another, then no unsupported claims.
+        let reframe = useCompanyName(ps.reframe, facts.company, facts.withJob)
+        const renames = findActivityRenames(reframe, facts.profileOnly.profile)
+        if (renames.length) {
+          const before = reframe
+          reframe = removeActivityRenames(reframe, facts.profileOnly.profile)
+          console.warn("[V5] positioning_strategy.reframe: removed renames", { renames: renames.map((v) => v.claim), before, after: reframe })
+        }
+        const issues = reframeIssues(reframe)
+        if (issues.length) {
+          reframe = removeClaimPhrases(reframe, issues.map((v) => v.claim))
+          const left = reframeIssues(reframe)
+          if (left.length) reframe = ""
+          console.warn("[V5] positioning_strategy.reframe: removed rejected phrases", {
+            claims: issues.map((v) => v.claim),
+            before: ps.reframe,
+            after: reframe,
+          })
+        }
+        positioningStrategy = { lead_section: ps.lead_section, reframe }
+      }
     } else {
       console.warn(
         "[V5] positioning_strategy missing or malformed for non-Pass decision; setting to null. Decision: " +

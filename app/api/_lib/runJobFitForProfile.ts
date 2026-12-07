@@ -114,6 +114,8 @@ export type RunJobFitForProfileResult = {
   why_structured?: any
   risk_structured?: any
   cover_letter_strategy?: any
+  /** Which resume section to lead with and how to reframe it. Positioning reads it. */
+  positioning_strategy?: any
 
   // Cache key + version
   fingerprint_hash: string
@@ -393,6 +395,7 @@ export async function runJobFitForProfile(params: {
 
   // ── V5 AI bullet generator ────────────────────────────────────────
   let cover_letter_strategy: any = undefined
+  let positioning_strategy: any = undefined
   try {
     const { generateBulletsV5 } = await import("../jobfit/bulletGeneratorV5")
     const v5 = await generateBulletsV5({
@@ -424,6 +427,7 @@ export async function runJobFitForProfile(params: {
       ...v5.renderer_debug,
     }
     cover_letter_strategy = v5.cover_letter_strategy
+    positioning_strategy = v5.positioning_strategy
     console.log("[runJobFitForProfile] V5 bullet generator success", {
       why_count: v5.why_structured.length,
       risk_count: v5.risk_structured.length,
@@ -473,6 +477,7 @@ export async function runJobFitForProfile(params: {
     why_structured: cleaned.why_structured,
     risk_structured: cleaned.risk_structured,
     cover_letter_strategy,
+    positioning_strategy,
 
     fingerprint_hash,
     fingerprint_code,

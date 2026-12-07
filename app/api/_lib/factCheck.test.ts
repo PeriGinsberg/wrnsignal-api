@@ -1,0 +1,137 @@
+#!/usr/bin/env tsx
+// Tests for the shared fact check. Cases are the claims found in the
+// 2026-12-07 dev audit, plus the wordings that must stay allowed. Run:
+//   npx tsx app/api/_lib/factCheck.test.ts
+
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName } from "./factCheck"
+
+const PROFILE = `Northfield Investment Partners, Summer Analyst
+- Reconciled position and cash activity across portfolio accounts against custodian records to ensure reporting accuracy
+- Built performance reporting calculating IRR, MOIC, and time-weighted returns; advanced Excel (pivot tables, VLOOKUP)
+Beta Theta Pi, Treasurer: managed an $80,000+ annual operating budget for a 60-member chapter
+Dartmouth Student Investment Fund: over $1M portfolio`
+const JOB = `Client Associate. Series 7 or CFP required. Salesforce a plus. Complete onboarding within your first 120 days.`
+
+let pass = 0
+let fail = 0
+function check(label: string, text: string, want: string[], opts: { job?: boolean } = {}) {
+  const got = findUnsupportedClaims(text, { profile: PROFILE, job: JOB, allowJobNumbers: !!opts.job })
+    .map((v) => `${v.kind}:${v.claim.toLowerCase()}`)
+    .sort()
+  const ok = JSON.stringify(got) === JSON.stringify([...want].sort())
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} ${label}`)
+  if (!ok) console.log(`      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`)
+}
+
+// Rejected: the audit's claims.
+check("invented accuracy figure in advice", "On your resume, add a phrase like 'ensuring 100% reconciliation accuracy' to your Northfield bullet.", ["number:100%"])
+check("invented accuracy figure in a letter", "I reconciled position and cash activity against custodian records with 100% accuracy.", ["number:100%"], { job: true })
+check("newly licensed", "While I am newly licensed, I am committed to quickly obtaining my Series 7 certification.", ["license:licensed"], { job: true })
+check("zero errors", "Quantify how many transactions you processed and zero errors in reporting.", ["number:zero"])
+check("claimed tool", "My experience maintaining Salesforce records prepares me for this role.", ["tool:salesforce"], { job: true })
+check("claimed license", "As a Series 7 holder, I can support advisors from day one.", ["license:series 7"], { job: true })
+
+// Allowed: resume facts in other forms, gaps, plans, and the job's own facts.
+check("resume figure, other format", "You managed an $80K budget for your 60-member chapter.", [])
+check("resume figure, millions", "You researched picks for a $1 million portfolio.", [])
+check("resume tool", "List Excel under a Tools section with pivot tables and VLOOKUP named.", [])
+check("tool the candidate lacks", "While I have not yet worked with Salesforce, I am a fast learner and will upskill on Salesforce before starting.", [], { job: true })
+check("license the job requires", "This role requires a Series 7 or CFP, and your profile shows neither.", [])
+check("license the candidate will get", "I am committed to obtaining my Series 7 within my first months.", [], { job: true })
+check("job's own figure in a letter", "I am ready to take on these responsibilities within the first 120 days.", [], { job: true })
+check("job's own figure not allowed in resume text", "Delivered onboarding within 120 days.", ["number:120"])
+
+// Relabels: posting words for an activity the resume never describes.
+const POSTING = `Support daily cashiering and money movement. Coordinate new client onboarding and account opening. Maintain client information in the database. Ensure reporting accuracy.`
+function relabel(label: string, text: string, want: string[], quotedOnly = false) {
+  const t = quotedOnly ? quotedPhrases(text) : text
+  const got = findImportedJobTerms(t, { profile: PROFILE, job: POSTING }).map((v) => v.claim).sort()
+  const ok = JSON.stringify(got) === JSON.stringify([...want].sort())
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} ${label}`)
+  if (!ok) console.log(`      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`)
+}
+relabel("cashiering relabel", "Verified daily cashiering and money movements by reconciling position and cash activity against custodian records", ["cashiering", "money", "movements"])
+relabel("ordinary words are not relabels", "Both activities map directly to reconciliation; seeking a role where the posting becomes clear.", [])
+relabel("onboarding relabel", "Coordinated new client onboarding and account opening by processing investment subscriptions", ["client", "coordinated", "onboarding", "opening"])
+relabel("plain re-emphasis passes", "Ensured reporting accuracy by reconciling position and cash activity against custodian records", [])
+relabel("quoted advice wording", "Retitle the bullet to emphasize 'new client onboarding' and say you reconciled cash daily.", ["client", "onboarding"], true)
+
+// Removing only the bad phrase (summaries and reframe advice from the dev reruns).
+function clean(label: string, text: string, claims: string[], want: string) {
+  const got = removeClaimPhrases(text, claims)
+  const ok = got === want
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} ${label}`)
+  if (!ok) console.log(`      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`)
+}
+clean("summary: trailing clause", "Economics graduate with experience in portfolio reconciliation, investment reporting, and account processing, ready to contribute operational and analytical skills to a financial services team in Boston.", ["services"], "Economics graduate with experience in portfolio reconciliation, investment reporting, and account processing, ready to contribute operational and analytical skills.")
+clean("summary: middle list item", "Economics graduate with financial operations internship experience supporting portfolio reconciliation, client onboarding, and cash management.", ["onboarding"], "Economics graduate with financial operations internship experience supporting portfolio reconciliation and cash management.")
+clean("reframe: opening clause keeps its words", "Retitle your Northfield bullets to emphasize portfolio performance updates, account maintenance, and documentation coordination, using IEQ's exact language from the Associate role description.", ["updates"], "Retitle your Northfield bullets to emphasize portfolio performance, account maintenance, and documentation coordination, using IEQ's exact language from the Associate role description.")
+clean("reframe: shared modifier", "Retitle the subscription processing bullet to highlight account creation and maintenance; use IEQ's language (money movement, account creation, portfolio performance updates) to match your existing Northfield work without changing what you did.", ["creation", "money", "movement", "updates"], "Retitle the subscription processing bullet to highlight account maintenance.")
+clean("reframe: relabels gone", "Reframe reconciliation work as daily cashiering and money movement accuracy; reframe subscription processing as account opening and new client onboarding support. Use SCS's exact terminology to signal immediate role fluency.", ["daily", "cashiering", "money", "movement", "opening", "onboarding"], "Reframe reconciliation work as accuracy. Use SCS's exact terminology to signal immediate role fluency.")
+clean("reframe: quoted list keeps its quotes", "Retitle your Northfield bullets to emphasize 'portfolio performance updates,' 'account reconciliation,' and 'investment subscription documentation coordination' using IEQ's exact language.", ["updates"], "Retitle your Northfield bullets to emphasize 'portfolio performance,' 'account reconciliation,' and 'investment subscription documentation coordination' using IEQ's exact language.")
+clean("reframe: quoted phrase loses one word", "Rename your subscription processing bullet to highlight 'client documentation and account opening support,' using SCS's own language from the job description.", ["opening"], "Rename your subscription processing bullet to highlight 'client documentation and account support,' using SCS's own language from the job description.")
+clean("reframe: no dangling word at the end", "Use the job's own phrase 'portfolio reconciliation' and 'custodian' to map your work directly onto their client operations.", ["client", "operations"], "Use the job's own phrase 'portfolio reconciliation' and 'custodian' to map your work directly.")
+clean("summary: list tail keeps its and", "Economics graduate with internship experience in investment operations, portfolio reconciliation, and financial documentation coordination in an onboarding role.", ["onboarding"], "Economics graduate with internship experience in investment operations, portfolio reconciliation, and financial documentation coordination.")
+clean("summary: dropped last item hands over its and", "Economics graduate with experience in investment operations, portfolio reconciliation, and client onboarding.", ["onboarding"], "Economics graduate with experience in investment operations and portfolio reconciliation.")
+clean("reframe: two-word phrase goes whole", "Retitle your reconciliation bullet to emphasize accuracy; reframe your subscription processing bullet to highlight documentation coordination. These activities map to account operations and client onboarding in a wealth management context.", ["onboarding"], "Retitle your reconciliation bullet to emphasize accuracy; reframe your subscription processing bullet to highlight documentation coordination. These activities map to account operations in a wealth management context.")
+
+// Renames: a bullet may take the posting's words only for work it describes.
+const RESUME = `Northfield Investment Partners, Boston, MA
+Summer Analyst, Investments | June 2025 to August 2025
+- Built and maintained performance reporting for institutional portfolios, calculating IRR, MOIC, and time-weighted returns across multiple fund strategies
+- Reconciled position and cash activity across portfolio accounts against custodian records to ensure reporting accuracy
+- Supported operational processing of new investment subscriptions and capital activity, coordinating documentation across internal teams
+
+Beta Theta Pi, Dartmouth College
+Treasurer | 2024 to 2025
+- Managed an annual operating budget exceeding $80,000, overseeing cash management, expense tracking, and account reconciliation`
+function rename(label: string, text: string, wantClaims: string[], wantText: string) {
+  const got = findActivityRenames(text, RESUME).map((v) => v.claim)
+  const cleaned = removeActivityRenames(text, RESUME)
+  const ok = JSON.stringify(got) === JSON.stringify(wantClaims) && cleaned === wantText
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} ${label}`)
+  if (!ok) console.log(`      got  ${JSON.stringify(got)} ${JSON.stringify(cleaned)}\n      want ${JSON.stringify(wantClaims)} ${JSON.stringify(wantText)}`)
+}
+rename("IEQ: rename list keeps the good rename",
+  "Retitle your Northfield bullets to use IEQ's exact language: rename performance reporting as 'portfolio performance,' account reconciliation as 'account maintenance,' and subscription processing as 'documentation coordination for account operations.' This mirrors IEQ's Associate duties.",
+  ["account reconciliation as 'account maintenance'", "subscription processing as 'documentation coordination for account operations'"],
+  "Retitle your Northfield bullets to use IEQ's exact language: rename performance reporting as 'portfolio performance.' This mirrors IEQ's Associate duties.")
+rename("Focus: new name loses only its bad item",
+  "Retitle 'reconciled position and cash activity across portfolio accounts against custodian records' to surface reconciliation and account management; reframe 'supported operational processing of new investment subscriptions and capital activity, coordinating documentation across internal teams' to highlight documentation coordination and accuracy.",
+  ["'reconciled position and cash activity across portfolio accounts against custodian records' as account management"],
+  "Retitle 'reconciled position and cash activity across portfolio accounts against custodian records' to surface reconciliation; reframe 'supported operational processing of new investment subscriptions and capital activity, coordinating documentation across internal teams' to highlight documentation coordination and accuracy.")
+rename("same activity in the posting's words passes",
+  "Rename account reconciliation as 'portfolio account reconciliation' and performance reporting as 'portfolio performance reporting'.", [],
+  "Rename account reconciliation as 'portfolio account reconciliation' and performance reporting as 'portfolio performance reporting'.")
+rename("a whole bad rename sentence goes",
+  "Emphasize reconciliation accuracy. Reframe reconciliation work as client onboarding.",
+  ["reconciliation work as client onboarding"], "Emphasize reconciliation accuracy.")
+rename("quoted posting terms without a rename verb",
+  `Reframe your Northfield bullets to highlight portfolio reconciliation, account accuracy, and documentation coordination. Use Focus Financial Partners' language: emphasize "portfolio account reconciliation," "account maintenance," and "coordination" to signal readiness for their operations team.`,
+  ['"account maintenance"'],
+  `Reframe your Northfield bullets to highlight portfolio reconciliation, account accuracy, and documentation coordination. Use Focus Financial Partners' language: emphasize "portfolio account reconciliation" and "coordination" to signal readiness for their operations team.`)
+rename("source naming two bullets",
+  "Retitle your reconciliation and subscription processing bullets to emphasize account, account maintenance, and portfolio performance reporting using IEQ Capital's own role language. This surfaces the same operational work they seek.",
+  ["your reconciliation and subscription processing bullets as account maintenance", "your reconciliation and subscription processing bullets as portfolio performance reporting using IEQ Capital's own role language"],
+  "Retitle your reconciliation and subscription processing bullets to emphasize account. This surfaces the same operational work they seek.")
+
+// The hiring company's name.
+function company(label: string, text: string, name: string, job: string, want: string) {
+  const got = useCompanyName(text, name, { profile: RESUME, job })
+  const ok = got === want
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} ${label}`)
+  if (!ok) console.log(`      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`)
+}
+company("affiliate name replaced", "Use SCS's language: account reconciliation.", "Focus Financial Partners", "SCS Financial is looking for an Associate. SCS's daily cashiering...", "Use Focus Financial Partners' language: account reconciliation.")
+company("affiliate name without a possessive", "Name the specific tasks SCS Financial performs; SCS values accuracy.", "Focus Financial Partners", "SCS Financial is looking for an Associate to join the Wealth Management team.", "Name the specific tasks Focus Financial Partners performs; Focus Financial Partners values accuracy.")
+company("a team name is not a firm", "Mirror the Wealth Management team's language.", "IEQ Capital", "IEQ Capital seeks an Associate for its Wealth Management team.", "Mirror the Wealth Management team's language.")
+company("the company itself stays", "This mirrors IEQ's Associate duties.", "IEQ Capital", "IEQ Capital seeks an Associate. IEQ's clients...", "This mirrors IEQ's Associate duties.")
+company("the candidate's employer stays", "Retitle your Northfield's bullets.", "IEQ Capital", "Northfield is a peer firm.", "Retitle your Northfield's bullets.")
+
+console.log(`\n${pass} passed, ${fail} failed`)
+if (fail) process.exit(1)

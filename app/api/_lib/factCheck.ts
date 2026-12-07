@@ -1,0 +1,689 @@
+// app/api/_lib/factCheck.ts
+//
+// One deterministic check shared by the Why bullets, Positioning and the
+// cover letter: generated text may not state a number, license, tool or
+// result the candidate's resume or intake does not contain.
+//
+// Why it exists (dev audit, 2026-12-07): a Why action told the candidate to
+// add "ensuring 100% reconciliation accuracy" to the resume, and the cover
+// letter then wrote "with 100% accuracy"; a cover_letter_strategy.address_gap
+// said "you are newly licensed" for a candidate whose risk bullet said they
+// hold no license, and the letter repeated it. Neither claim was in the resume.
+//
+// What counts:
+//   - number: any figure ("100%", "$80K", "60-member", "zero errors"). Allowed
+//     when the same value appears in the sources. `allowJobNumbers` also lets
+//     through figures quoted from the posting (the job's own facts: "first 120
+//     days"), for text that describes the job rather than the candidate.
+//   - license / tool: a named credential or tool, or the bare claim
+//     "licensed" / "certified". Allowed when the resume or intake names it, or
+//     when the sentence says the candidate lacks it, will get it, or the job
+//     asks for it ("not yet licensed", "obtain my Series 7", "requires CFA").
+//     The posting is never a source for these: it always names them.
+
+export type ClaimKind = "number" | "license" | "tool" | "status" | "relabel"
+
+export interface ClaimViolation {
+  kind: ClaimKind
+  /** The claim as written in the generated text. */
+  claim: string
+  /** The sentence it sits in, for logs and retry prompts. */
+  sentence: string
+}
+
+export interface FactSources {
+  /** Resume and intake text. */
+  profile: string
+  /** The posting. Used only when allowJobNumbers is true. */
+  job?: string
+  allowJobNumbers?: boolean
+}
+
+// ── numbers ──────────────────────────────────────────────────────────────────
+
+const NUMBER = /\$?\d[\d,]*(?:\.\d+)?\s*(?:%|percent\b|k\b|mm?\b|bn?\b|million\b|billion\b|thousand\b)?/gi
+// Number words that state a result. Ordinary counting words ("two
+// internships") are left alone: they paraphrase a resume, they rarely invent.
+const RESULT_WORDS = /\b(zero|doubled|tripled|quadrupled|halved)\b/gi
+
+function numberValues(text: string): Set<string> {
+  const out = new Set<string>()
+  for (const m of text.matchAll(NUMBER)) {
+    const raw = m[0].toLowerCase()
+    const digits = raw.replace(/[^\d.]/g, "").replace(/\.$/, "")
+    if (!digits) continue
+    const n = Number(digits)
+    if (!Number.isFinite(n)) continue
+    const unit = raw.replace(/[\d$,.\s]/g, "")
+    let mult = 1
+    if (unit === "k" || unit === "thousand") mult = 1e3
+    else if (unit === "m" || unit === "mm" || unit === "million") mult = 1e6
+    else if (unit === "b" || unit === "bn" || unit === "billion") mult = 1e9
+    out.add(String(Math.round(n * mult * 100) / 100))
+  }
+  for (const m of text.matchAll(RESULT_WORDS)) out.add(m[1].toLowerCase())
+  return out
+}
+
+// ── licenses and tools ───────────────────────────────────────────────────────
+
+const LICENSES: Array<[string, RegExp]> = [
+  ["Series license", /\bseries\s*\d{1,2}\b/i],
+  ["SIE", /\bSIE\b/],
+  ["CFA", /\bCFA\b/],
+  ["CFP", /\bCFP\b/],
+  ["CPA", /\bCPA\b/],
+  ["CAIA", /\bCAIA\b/],
+  ["FRM", /\bFRM\b/],
+  ["PMP", /\bPMP\b/],
+  ["CMA", /\bCMA\b/],
+  ["SHRM", /\bSHRM(?:-CP|-SCP)?\b/],
+  ["PE license", /\bP\.?E\.? licen[cs]e\b/i],
+  ["RN", /\bRN\b/],
+  ["bar admission", /\bbar admission\b|\badmitted to the bar\b/i],
+  ["licensed", /\blicensed\b/i],
+  ["certified", /\bcertified\b/i],
+]
+
+const TOOLS = [
+  "excel", "powerpoint", "outlook", "google sheets", "google analytics", "google ads", "meta ads",
+  "sql", "python", "tableau", "power bi", "looker", "sas", "stata", "spss", "matlab", "vba", "alteryx",
+  "salesforce", "hubspot", "microsoft dynamics", "pipedrive", "zoho", "crm",
+  "bloomberg", "capital iq", "capiq", "factset", "pitchbook", "refinitiv", "morningstar",
+  "moneyguidepro", "moneyguide", "emoney", "orion", "addepar", "black diamond", "wealthbench", "schwab advisor center",
+  "quickbooks", "netsuite", "sap", "oracle", "adp",
+  "jira", "asana", "trello", "monday.com", "figma", "canva", "photoshop", "illustrator", "indesign",
+  "adobe creative suite", "autocad", "arcgis", "solidworks",
+  "javascript", "typescript", "java", "c\\+\\+", "aws", "azure", "gcp", "snowflake", "dbt", "airflow",
+]
+const TOOL_RES: Array<[string, RegExp]> = TOOLS.map((t) => [
+  t.replace(/\\/g, ""),
+  new RegExp(`(?<![\\w.])${t}(?![\\w])`, "i"),
+])
+
+// Words before a term that mean the candidate does NOT claim it: they lack
+// it, will get it, or the job asks for it.
+const NOT_A_CLAIM =
+  /\b(no|not|never|without|lacks?|lacking|absent|missing|gap|haven'?t|hasn'?t|don'?t|doesn'?t|isn'?t|unfamiliar|new to|learn|learning|obtain|obtaining|pursue|pursuing|earn|earning|get|getting|toward|towards|plan|planning|commit|committed|upskill|study|studying|prepare|preparing|sit for|eligible|requires?|required|requirement|asks?|lists?|seeks?|expects?|needs?|wants?|prefers?)\b/i
+
+function sentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+function isClaimed(sentence: string, at: number): boolean {
+  // The 10 words before the term, within the same sentence.
+  const before = sentence.slice(0, at).split(/\s+/).slice(-10).join(" ")
+  return !NOT_A_CLAIM.test(before)
+}
+
+// ── main ─────────────────────────────────────────────────────────────────────
+
+export function findUnsupportedClaims(text: string, src: FactSources): ClaimViolation[] {
+  const body = String(text || "")
+  if (!body.trim()) return []
+  const profile = String(src.profile || "")
+  const allowedNumbers = numberValues(profile)
+  if (src.allowJobNumbers && src.job) for (const v of numberValues(src.job)) allowedNumbers.add(v)
+
+  const out: ClaimViolation[] = []
+  const seen = new Set<string>()
+  const add = (v: ClaimViolation) => {
+    const key = v.kind + "|" + v.claim.toLowerCase()
+    if (seen.has(key)) return
+    seen.add(key)
+    out.push(v)
+  }
+
+  for (const s of sentences(body)) {
+    // Numbers. A credential's number ("Series 7") is judged as a license.
+    const sNoSeries = s.replace(/\bseries\s*\d{1,2}\b/gi, "series")
+    for (const m of sNoSeries.matchAll(NUMBER)) {
+      const vals = numberValues(m[0])
+      for (const v of vals) if (!allowedNumbers.has(v)) add({ kind: "number", claim: m[0].trim(), sentence: s })
+    }
+    for (const m of s.matchAll(RESULT_WORDS)) {
+      if (!allowedNumbers.has(m[1].toLowerCase())) add({ kind: "number", claim: m[0], sentence: s })
+    }
+    // Licenses.
+    for (const [, re] of LICENSES) {
+      const m = re.exec(s)
+      if (!m) continue
+      if (re.test(profile)) continue
+      if (!isClaimed(s, m.index)) continue
+      add({ kind: "license", claim: m[0], sentence: s })
+    }
+    // Tools.
+    for (const [, re] of TOOL_RES) {
+      const m = re.exec(s)
+      if (!m) continue
+      if (re.test(profile)) continue
+      if (!isClaimed(s, m.index)) continue
+      add({ kind: "tool", claim: m[0], sentence: s })
+    }
+  }
+  return out
+}
+
+// ── relabels ─────────────────────────────────────────────────────────────────
+//
+// A resume rewrite that takes the posting's words for an activity the resume
+// never describes: "reconciled position and cash activity" rewritten as
+// "verified daily cashiering", "processed investment subscriptions" as
+// "coordinated client onboarding and account opening" (dev audit rerun,
+// 2026-12-07). Flagged: a content word that the posting uses and the resume
+// and intake never use. Words in neither (plain paraphrase) pass.
+
+const RELABEL_STOP = new Set([
+  "about", "across", "also", "within", "while", "their", "these", "those", "this", "that", "with", "from",
+  "into", "your", "have", "more", "most", "other", "such", "than", "them", "they", "were", "will", "when",
+  "where", "which", "what", "work", "team", "teams", "role", "skills", "strong", "ability", "including",
+  // Generic process words: paraphrase, not a different activity.
+  "workflow", "workflows", "process", "processes", "support", "supporting", "ensure", "ensuring",
+  "accurate", "detail", "detailed", "timely", "experience", "experienced",
+  // Ordinary English. Without these, words like "both", "directly",
+  // "becomes", "seeking" read as relabels because the posting happens to use
+  // them and the resume does not (dev rerun 2026-12-07).
+  ...`able above after again against already always among another anyone around because become becomes
+  becoming been before being below best better between both bring brings came cannot come comes could
+  daily day days does doing done down during each early either else enough even every exact exactly first
+  following four full fully further gain gained gives given going good great having help helps here
+  high highly however just keep known large last least less like likely look looking made make makes
+  making many matter means might much must need needs never next nothing often only open order own
+  part past place plus point possible quickly rather ready real really right same seek seeking seeks
+  several should show shown simply since some something soon still take takes taking then there
+  thing things though three today together toward towards under unique until upon used
+  using very want ways well whether whole whose wide without word words would year years yourself
+  directly clearly closely mainly mostly truly fluency immediate immediately signal signals
+  mirror mirrors match matches matching reflect reflects specific specifically language phrase terms
+  context translate translates relevant relevance focus focused existing core responsibility
+  responsibilities duties function functions`.split(/\s+/),
+])
+
+function stem(w: string): string {
+  // First five letters, after a plural "s": "operations" and "operational"
+  // match, "cash" and "cashiering" do not.
+  return w.toLowerCase().replace(/s$/, "").slice(0, 5)
+}
+function contentStems(text: string): Set<string> {
+  const out = new Set<string>()
+  for (const w of String(text || "").toLowerCase().match(/[a-z]{4,}/g) ?? []) {
+    if (!RELABEL_STOP.has(w)) out.add(stem(w))
+  }
+  return out
+}
+
+/**
+ * Words `text` takes from the posting that the resume and intake never use.
+ * For resume rewrites (the whole text) and for quoted wording inside advice
+ * (pass only the quoted phrases).
+ */
+export function findImportedJobTerms(text: string, src: { profile: string; job: string }): ClaimViolation[] {
+  const profile = contentStems(src.profile)
+  const job = contentStems(src.job)
+  const out: ClaimViolation[] = []
+  const seen = new Set<string>()
+  for (const s of sentences(String(text || ""))) {
+    for (const w of s.toLowerCase().match(/[a-z]{4,}/g) ?? []) {
+      if (RELABEL_STOP.has(w)) continue
+      const st = stem(w)
+      if (profile.has(st) || !job.has(st) || seen.has(st)) continue
+      seen.add(st)
+      out.push({ kind: "relabel", claim: w, sentence: s })
+    }
+  }
+  return out
+}
+
+/** The quoted phrases in a piece of advice ('...' or "..."), joined. */
+export function quotedPhrases(text: string): string {
+  const out: string[] = []
+  for (const m of String(text || "").matchAll(/[“"']([^“”"']{3,120})[”"']/g)) out.push(m[1] + ".")
+  return out.join(" ")
+}
+
+// ── removing only the bad phrase ─────────────────────────────────────────────
+//
+// For text that is worth keeping when part of it fails (the resume summary,
+// the reframe advice): drop the list item or clause that carries a rejected
+// claim and keep the rest. "Economics graduate with experience in portfolio
+// reconciliation, client onboarding, and account processing" loses only
+// "client onboarding". A sentence whose opening clause fails keeps its
+// structure and loses only the rejected words.
+
+const SHORT_ITEM_WORDS = 4
+
+function hasClaim(text: string, claims: string[]): boolean {
+  const t = text.toLowerCase()
+  return claims.some((c) => c && t.includes(c.toLowerCase()))
+}
+
+function words(s: string): number {
+  return s.trim().split(/\s+/).filter(Boolean).length
+}
+
+const FUNCTION_WORDS = new Set([
+  "and", "or", "in", "of", "to", "for", "with", "as", "the", "a", "an", "across", "by", "on", "at",
+  "from", "into", "through", "your", "their", "while", "within",
+])
+const isFunctionWord = (w: string | undefined) => !!w && FUNCTION_WORDS.has(w.toLowerCase().replace(/[^a-z]/g, ""))
+
+/**
+ * Drops the rejected words. A two-word phrase standing alone between function
+ * words goes whole ("and client onboarding in" loses "client onboarding");
+ * inside a longer phrase only the word goes ("portfolio performance updates"
+ * keeps "portfolio performance").
+ */
+function dropWords(clause: string, claims: string[]): string {
+  let out = clause
+  for (const c of claims) {
+    if (!c) continue
+    const esc = c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    // "account creation and maintenance" -> "account maintenance".
+    out = out.replace(new RegExp(`\\b(\\w+)\\s+${esc}\\s+(?:and|or)\\s+`, "gi"), "$1 ")
+  }
+  const t = out.split(/\s+/).filter(Boolean)
+  const bad = t.map((w) => hasClaim(w, claims))
+  const drop = bad.slice()
+  bad.forEach((b, i) => {
+    if (!b || i === 0) return
+    if (bad[i - 1] || isFunctionWord(t[i - 1])) return
+    const before = i >= 2 ? t[i - 2] : undefined
+    const after = t[i + 1]
+    if ((i < 2 || isFunctionWord(before)) && (after === undefined || isFunctionWord(after))) drop[i - 1] = true
+  })
+  // A dropped word keeps its quote marks and punctuation: "'performance
+  // updates,'" loses "updates" but keeps ",'".
+  out = t
+    .map((w, i) => (drop[i] ? (/^[^\w$]*/.exec(w)?.[0] ?? "") + (/[^\w%]*$/.exec(w)?.[0] ?? "") : w))
+    .filter(Boolean)
+    .join(" ")
+    // An opening quote left on its own ("' support'") rejoins its word.
+    .replace(/(^|\s)(['‘“"])\s+(?=\w)/g, "$1$2")
+  out = out
+    .replace(/\b(and|or)\s+(and|or)\b/gi, "$1")
+    .replace(/\b(and|or)\s+(in|of|to|for|with|as|across|by|on|at|into)\b/gi, "$2")
+    .replace(/\b(as|in|of|with|to|for|into)\s+(and|or)\s+/gi, "$1 ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,;.])/g, "$1")
+    .replace(/,\s*,/g, ",")
+  // A phrase that lost its noun ends on a function word ("onto their."):
+  // drop those words, one at a time, until a content word ends it.
+  const DANGLING = /\s*\b(in|of|with|as|to|and|or|onto|into|their|your|the|a|an)\s*([,;.]|$)/i
+  for (let prev = ""; prev !== out; ) {
+    prev = out
+    out = out.replace(DANGLING, "$2")
+  }
+  return out.trim()
+}
+
+/** Removes a short list item ("A and B") that carries a claim, when the clause is such a list. */
+function dropListItems(clause: string, claims: string[]): string | null {
+  const items = clause.split(/\s+(?:and|or)\s+/i)
+  if (items.length < 2 || items.some((i) => words(i) > SHORT_ITEM_WORDS)) return null
+  const kept = items.filter((i) => !hasClaim(i, claims))
+  return kept.length ? kept.join(" and ") : ""
+}
+
+const TAIL_START = new Set(["in", "for", "with", "to", "at", "on", "across", "into", "through", "within", "seeking", "while"])
+
+/** The clause up to the phrase that carries the claim, or "" if too little is left. */
+function cutTail(clause: string, claims: string[]): string {
+  const t = clause.split(/\s+/).filter(Boolean)
+  const first = t.findIndex((w) => hasClaim(w, claims))
+  if (first < 1) return ""
+  let cut = -1
+  for (let j = first - 1; j > 0; j--) {
+    if (TAIL_START.has(t[j].toLowerCase())) { cut = j; break }
+  }
+  if (cut < 0) return ""
+  const head = t.slice(0, cut)
+  const content = head.filter((w) => !/^(and|or)$/i.test(w))
+  return content.length >= 2 ? head.join(" ") : ""
+}
+
+function cleanSentence(sentence: string, claims: string[]): string {
+  const end = /[.!?]$/.test(sentence) ? sentence.slice(-1) : ""
+  const body = end ? sentence.slice(0, -1) : sentence
+  // Not at a comma inside quotes ("'portfolio performance updates,' 'account").
+  const clauses = body.split(/\s*[,;](?![’'"”])\s*/)
+  const kept: string[] = []
+  let droppedListTail = false
+  clauses.forEach((clause, i) => {
+    if (!hasClaim(clause, claims)) return kept.push(clause)
+    if (i === clauses.length - 1 && i > 0 && /^(and|or)\s+/i.test(clause)) droppedListTail = true
+    const listed = dropListItems(clause.replace(/^(and|or)\s+/i, ""), claims)
+    if (listed !== null) {
+      if (listed) kept.push((/^(and|or)\s+/i.test(clause) ? "and " : "") + listed)
+      return
+    }
+    // The opening clause carries the sentence: keep it, minus the words.
+    if (i === 0) {
+      const d = dropWords(clause, claims)
+      if (d) kept.push(d)
+      return
+    }
+    // A later clause keeps its head when the claim sits in a trailing
+    // phrase: "and documentation coordination in an onboarding role".
+    const head = cutTail(clause, claims)
+    if (head) kept.push(head)
+  })
+  if (!kept.length) return ""
+  // The list's "and C" went: the new last item takes the "and".
+  const last = kept.length - 1
+  if (droppedListTail && last > 0 && !/^(and|or)\s+/i.test(kept[last]) && words(kept[last]) <= SHORT_ITEM_WORDS) {
+    kept[last] = "and " + kept[last]
+  }
+  // "A, and B" after a middle item went: "A and B".
+  let out = kept.join(", ").replace(/^(and|or)\s+/i, "")
+  if (kept.length === 2) out = out.replace(/,\s+(and|or)\s+/i, " $1 ")
+  out = out.charAt(0).toUpperCase() + out.slice(1)
+  return out + (end || "")
+}
+
+/**
+ * Text with only the phrases that carry `claims` removed. Empty when nothing
+ * is left. The caller re-checks the result.
+ */
+export function removeClaimPhrases(text: string, claims: string[]): string {
+  return sentences(String(text || ""))
+    .map((s) => (hasClaim(s, claims) ? cleanSentence(s, claims) : s))
+    .filter((s) => words(s) >= 3)
+    .join(" ")
+    .trim()
+}
+
+/** Prompt text listing rejected claims, for a single retry. */
+export function describeViolations(vs: ClaimViolation[]): string {
+  return vs
+    .map((v) => `- ${v.kind} "${v.claim}" in: ${v.sentence}`)
+    .join("\n")
+}
+
+/** Shared prompt rule. Same wording in all three generators. */
+export const FACT_RULE = `FACT RULE (ABSOLUTE, checked by code):
+Never state or suggest a number, license, certification, tool, or result that is not in the candidate's resume or intake. This includes advice: never tell the candidate to add a figure ("100% accuracy", "zero errors", "reduced costs 20%") or a credential they do not show. You may name a license or tool the candidate lacks only to say they lack it, will get it, or the job asks for it. Text that breaks this rule is rejected.`
+
+// ── renames: one activity called another ─────────────────────────────────────
+//
+// Reframe advice may give a bullet the posting's words only for work that
+// bullet already describes. "Rename account reconciliation as 'account
+// maintenance'" calls one activity another (dev rerun, IEQ, 2026-12-07):
+// every content word of the new name must appear in the resume line(s) the
+// advice points at, not just somewhere in the resume.
+
+const RENAME_VERBS = "rename|relabel|retitle|reframe|recast|reword|describe|present|position|call"
+const RENAME_LINK = "as|into|to\\s+(?=§)|to\\s+(?:surface|highlight|emphasize|show|stress|reflect|read\\s+as)"
+// Qualities, not activities: "highlight ... accuracy" renames nothing.
+const QUALITY_WORDS = new Set(
+  "accuracy accurate precision precise attention reliability reliable efficiency efficient quality ownership rigor diligence".split(" "),
+)
+// Words that name where the work sits, not the work: "your Northfield bullets".
+const CONTAINER_WORDS = new Set(
+  "bullet bullets section sections experience work role roles internship job position entry entries line lines".split(" "),
+)
+
+type Masked = { t: string; q: Array<{ open: string; inner: string; close: string }> }
+
+// Quoted phrases become §n§ so their commas do not split clauses. A comma or
+// period at the end of a quote moves outside it ("'portfolio performance,'"
+// becomes "§0§,") and goes back inside on restore.
+function maskQuotes(text: string): Masked {
+  const q: Masked["q"] = []
+  const t = text.replace(
+    /(^|[^\p{L}\p{N}])(['‘"“])([^'’"”‘“§]{2,240}?)(['’"”])(?![\p{L}\p{N}])/gu,
+    (_m, pre: string, open: string, inner: string, close: string) => {
+      const punct = /[,.;]$/.exec(inner)?.[0] ?? ""
+      q.push({ open, inner: punct ? inner.slice(0, -1) : inner, close })
+      return `${pre}§${q.length - 1}§${punct}`
+    },
+  )
+  return { t, q }
+}
+function unmask(t: string, q: Masked["q"]): string {
+  return t.replace(/§(\d+)§([,.;]?)/g, (_m, i: string, p: string) => {
+    const x = q[Number(i)]
+    return x ? `${x.open}${x.inner}${p}${x.close}` : ""
+  })
+}
+
+function stemsOf(text: string, drop: Set<string>): string[] {
+  const out: string[] = []
+  for (const w of String(text || "").toLowerCase().match(/[a-z]{4,}/g) ?? []) {
+    if (RELABEL_STOP.has(w) || drop.has(w)) continue
+    out.push(stem(w))
+  }
+  return out
+}
+
+/** The resume lines a piece of advice points at ("account reconciliation", a quoted bullet, "your Northfield bullets"). */
+function linesFor(src: string, profile: string): string[] {
+  const lines = profile.split(/\n|\s\|\s/).map((l) => l.trim())
+  // A quoted bullet: the line it comes from.
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+  const excerpt = norm(src)
+  if (/^\s*['‘"“]/.test(src) && excerpt.split(" ").length >= 4) {
+    const hit = lines.filter((l) => norm(l).includes(excerpt))
+    if (hit.length) return hit
+  }
+  const block = stemsOf(src, new Set()).length > stemsOf(src, CONTAINER_WORDS).length
+  const out = new Set<string>()
+  // "your reconciliation and subscription processing bullets" points at two.
+  const parts = /§\d+§/.test(src) ? [src] : src.split(/\s*,\s*|\s+(?:and|or)\s+/)
+  for (const part of parts) {
+    const want = stemsOf(part, CONTAINER_WORDS)
+    if (!want.length) continue
+    lines.forEach((l, i) => {
+      const have = contentStems(l)
+      if (!want.every((s) => have.has(s))) return
+      out.add(l)
+      // "your Northfield bullets": a heading brings the lines under it.
+      if (block && !/^[-•*]/.test(l)) {
+        for (let j = i + 1; j < lines.length && lines[j] && !/^[A-Z &]+$/.test(lines[j]); j++) out.add(lines[j])
+      }
+    })
+  }
+  return [...out]
+}
+
+/** A new name is backed only when one line describes all of it: "account" and "maintained" on different lines do not make "account maintenance". */
+function backedByOneLine(item: string, lines: string[]): boolean {
+  const want = stemsOf(item, QUALITY_WORDS)
+  return lines.some((l) => {
+    const have = contentStems(l)
+    return want.every((s) => have.has(s))
+  })
+}
+
+type RenamePair = {
+  start: number
+  end: number
+  lead: string
+  src: string
+  link: string
+  tgt: string
+  items: string[]
+  bad: string[]
+}
+
+const PAIR = new RegExp(
+  `(?:^|(?<=[,;:]))(?<lead>\\s*(?:(?:and|or)\\s+)?(?:(?:${RENAME_VERBS})\\s+)?)` +
+    `(?<src>[^,;:]{2,160}?)\\s+(?<link>${RENAME_LINK})(?![a-z])\\s*(?<tgt>[^,;:]{2,160}?)` +
+    `(?=\\s*(?:[,;:.!?]|$)|\\s+(?:and|or)\\s+[^,;:]{2,160}?\\s+(?:as|into)\\s)`,
+  "gi",
+)
+
+const allLines = (profile: string) => profile.split(/\n|\s\|\s/).map((l) => l.trim()).filter(Boolean)
+
+function renamePairs(sentence: string, q: Masked["q"], profile: string): RenamePair[] {
+  const out: RenamePair[] = []
+  for (const m of sentence.matchAll(PAIR)) {
+    const g = m.groups as Record<string, string>
+    const found = linesFor(unmask(g.src, q), profile)
+    // Pointing at nothing we can find: the new name needs a line anywhere.
+    const lines = found.length ? found : allLines(profile)
+    const quoted = /^§\d+§$/.test(g.tgt.trim())
+    let tgt = g.tgt
+    let end = m.index! + m[0].length
+    // "to emphasize account, account maintenance, and ...": the list goes on
+    // past the comma, until a segment that is itself a rename.
+    if (!quoted) {
+      for (;;) {
+        const n = /^,\s*((?:(?:and|or)\s+)?)([^,;:.!?§]{2,120}?)(?=\s*(?:[,;:.!?]|$))/.exec(sentence.slice(end))
+        if (!n || words(n[2]) > 12 || new RegExp(`\s(?:${RENAME_LINK})(?![a-z])`, "i").test(` ${n[2]} `)) break
+        tgt += `, ${n[1]}${n[2]}`
+        end += n[0].length
+      }
+    }
+    const items = quoted ? [tgt.trim()] : tgt.split(/\s*,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+/).filter(Boolean)
+    const bad = items.filter((it) => !backedByOneLine(unmask(it, q), lines))
+    out.push({ start: m.index!, end, lead: g.lead, src: g.src, link: g.link, tgt, items, bad })
+  }
+  return out
+}
+
+// Quoted posting terms outside a rename ("use their language: 'account
+// maintenance'") must also name work one resume line describes.
+function badQuotedTerms(sentence: string, pairs: RenamePair[], q: Masked["q"], profile: string): Set<string> {
+  const inPair = new Set(pairs.flatMap((p) => `${p.src} ${p.tgt}`.match(/§\d+§/g) ?? []))
+  const lines = allLines(profile)
+  const out = new Set<string>()
+  for (const ph of sentence.match(/§\d+§/g) ?? []) {
+    if (!inPair.has(ph) && !backedByOneLine(unmask(ph, q), lines)) out.add(ph)
+  }
+  return out
+}
+
+function maskedSentences(t: string): string[] {
+  return t.split(/(?<=[.!?])\s+/).filter(Boolean)
+}
+
+/** Advice that renames resume work as an activity that work does not describe. */
+export function findActivityRenames(text: string, profile: string): ClaimViolation[] {
+  const { t, q } = maskQuotes(String(text || ""))
+  const out: ClaimViolation[] = []
+  for (const s of maskedSentences(t)) {
+    const pairs = renamePairs(s, q, profile)
+    for (const p of pairs) {
+      for (const b of p.bad) {
+        out.push({ kind: "relabel", claim: `${unmask(p.src, q).trim()} as ${unmask(b, q).trim()}`, sentence: unmask(s, q) })
+      }
+    }
+    for (const ph of badQuotedTerms(s, pairs, q, profile)) {
+      out.push({ kind: "relabel", claim: unmask(ph, q), sentence: unmask(s, q) })
+    }
+  }
+  return out
+}
+
+function listJoin(items: string[]): string {
+  if (items.length <= 1) return items.join("")
+  if (items.length === 2) return `${items[0]} and ${items[1]}`
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`
+}
+
+/**
+ * The advice without its bad renames. A rename whose new name is a list loses
+ * only the bad items ("to surface reconciliation and account management"
+ * keeps "reconciliation"); a rename with nothing left goes whole, and a list
+ * of renames sharing one verb keeps the verb and the good ones. A list of
+ * quoted terms loses the bad terms; a sentence left with none goes.
+ */
+export function removeActivityRenames(text: string, profile: string): string {
+  if (!findActivityRenames(text, profile).length) return text
+  const { t, q } = maskQuotes(String(text || ""))
+  const kept: string[] = []
+  for (const s of maskedSentences(t)) {
+    const pairs = renamePairs(s, q, profile)
+    const badTerms = badQuotedTerms(s, pairs, q, profile)
+    if (!pairs.some((p) => p.bad.length) && !badTerms.size) { kept.push(s); continue }
+    // Runs: renames joined only by "," share the first one's verb.
+    const runs: RenamePair[][] = []
+    pairs.forEach((p, i) => {
+      const gap = i ? s.slice(pairs[i - 1].end, p.start).trim() : null
+      if (gap === "," || gap === "") runs[runs.length - 1].push(p)
+      else runs.push([p])
+    })
+    let out = ""
+    let at = 0
+    for (const run of runs) {
+      const cores = run
+        .map((p) => {
+          const items = p.items.filter((it) => !p.bad.includes(it))
+          if (!items.length) return ""
+          const tgt = p.bad.length ? listJoin(items) : p.tgt
+          return `${p.src.trim()} ${p.link} ${tgt.trim()}`
+        })
+        .filter(Boolean)
+      const verb = /\S/.test(run[0].lead) ? run[0].lead.replace(/^\s*(?:(?:and|or)\s+)?/i, "") : ""
+      const lead = /^\s/.test(run[0].lead) ? " " : ""
+      out += s.slice(at, run[0].start) + (cores.length ? lead + verb + listJoin(cores) : "")
+      at = run[run.length - 1].end
+    }
+    out += s.slice(at)
+    let emptied = false
+    out = out.replace(/§\d+§(?:(?:,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)§\d+§)*/g, (list) => {
+      const items = (list.match(/§\d+§/g) ?? []).filter((ph) => !badTerms.has(ph))
+      if (!items.length) emptied = true
+      return listJoin(items)
+    })
+    if (emptied) continue
+    out = out
+      .replace(/^\s*[,;:]\s*/, "")
+      .replace(/\s*[,;:]\s*([.!?]|$)/, "$1")
+      .replace(/([,;])\s*[,;]/g, "$1")
+      .replace(/\s{2,}/g, " ")
+      .trim()
+    if (stemsOf(unmask(out, q), new Set()).length >= 2) kept.push(out.charAt(0).toUpperCase() + out.slice(1))
+  }
+  return unmask(kept.join(" "), q).trim()
+}
+
+// ── the hiring company's name ────────────────────────────────────────────────
+//
+// Advice names the company the candidate is applying to, as the tracker has
+// it. A posting written by an affiliate ("SCS Financial", for a Focus
+// Financial Partners job) must not lend its name: "use SCS's language"
+// becomes "use Focus Financial Partners' language".
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+export function useCompanyName(text: string, company: string, src: { profile: string; job: string }): string {
+  const name = String(company || "").trim()
+  if (!name) return text
+  const companyWords = new Set(name.toLowerCase().match(/[a-z0-9&]+/g) ?? [])
+  const wrong = new Set<string>()
+  for (const m of String(text || "").matchAll(/\b((?:[A-Z][\w&.-]*\s+)*[A-Z][\w&.-]*)['’]s\b/g)) {
+    const run = m[1].split(/\s+/)
+    for (let i = 0; i < run.length; i++) {
+      const cand = run.slice(i).join(" ")
+      const re = new RegExp(`\\b${esc(cand)}\\b`)
+      if (!re.test(src.job)) continue
+      const own = (cand.toLowerCase().match(/[a-z0-9&]+/g) ?? []).every((w) => companyWords.has(w))
+      if (!own && !re.test(src.profile)) wrong.add(cand)
+      break
+    }
+  }
+  // Not possessive in the advice ("the tasks SCS Financial performs"): names
+  // the posting itself uses for a firm, its own short form included.
+  const ORG = "Financial|Partners|Capital|Group|Advisors|Advisory|Wealth|Management|Investments|LLC|Inc"
+  for (const m of String(src.job || "").matchAll(new RegExp(`\\b([A-Z][A-Za-z&]*(?:\\s+(?:${ORG}))+)\\b`, "g"))) {
+    for (const cand of [m[1], m[1].split(/\s+/)[0]]) {
+      const words = cand.toLowerCase().match(/[a-z0-9&]+/g) ?? []
+      if (words.every((w) => companyWords.has(w))) continue
+      // "Wealth Management" is a team, not a firm.
+      if (new RegExp(`^(?:${ORG}|The|Our|A|An|At|In|For|Join)\\b`).test(cand)) continue
+      const re = new RegExp(`\\b${esc(cand)}\\b`)
+      if (re.test(text) && !re.test(src.profile)) wrong.add(cand)
+    }
+  }
+  let out = String(text || "")
+  const possessive = /s$/i.test(name) ? `${name}'` : `${name}'s`
+  // Longest first: "SCS Financial" before "SCS".
+  for (const w of [...wrong].sort((a, b) => b.length - a.length)) {
+    out = out.replace(new RegExp(`\\b${esc(w)}['’]s\\b`, "g"), possessive).replace(new RegExp(`\\b${esc(w)}\\b`, "g"), name)
+  }
+  return out
+}

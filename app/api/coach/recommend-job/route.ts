@@ -159,6 +159,7 @@ export async function POST(req: NextRequest) {
         why_structured: result.why_structured,
         risk_structured: result.risk_structured,
         cover_letter_strategy: result.cover_letter_strategy,
+        positioning_strategy: result.positioning_strategy,
       }
     }
 

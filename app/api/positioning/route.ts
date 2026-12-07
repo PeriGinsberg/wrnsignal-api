@@ -90,6 +90,7 @@ import { errorStatus } from "../_lib/routeError"
 import { createdBy } from "@/lib/collab/scope"
 import { corsOptionsResponse, withCorsJson } from "../_lib/cors"
 import { computeKeywordCoverage } from "../_lib/keywordCoverage"
+import { findUnsupportedClaims, findImportedJobTerms, removeClaimPhrases, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -97,7 +98,7 @@ export const dynamic = "force-dynamic"
 const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 
 const MISSING = "__MISSING__"
-const POSITIONING_PROMPT_VERSION = "positioning_v2_2026_05_27_jobfit_reframe"
+const POSITIONING_PROMPT_VERSION = "positioning_v3i_2026_12_07_why_advice_factcheck"
 const MODEL_ID = "current"
 
 // Supabase
@@ -319,6 +320,24 @@ function normalizeBulletEdits(
 }
 
 /**
+ * The last-resort summary draft, from the resume's own degree line, when the
+ * model gave no draft that survives the fact check. Plain, but never empty.
+ */
+function fallbackSummary(resumeText: string, candidateStatus: string): string {
+  const degree = /\b((?:Bachelor|Master|Associate)(?:'s)? of [A-Za-z ]+?)(?=\s*[,|;\n]|$)/m.exec(resumeText)?.[1]?.trim()
+  if (candidateStatus === "student") {
+    return degree ? `Student pursuing a ${degree}.` : "Student ready to contribute to this role."
+  }
+  const noun = candidateStatus === "graduated" ? "Recent graduate" : "Early-career candidate"
+  return degree ? `${noun} with a ${degree}.` : `${noun} ready to contribute to this role.`
+}
+
+/** A summary that calls a graduate a student ("Economics student with..."). */
+function calledStudent(summary: string, candidateStatus: string): boolean {
+  return candidateStatus === "graduated" && /\bstudents?\b/i.test(summary)
+}
+
+/**
  * CORS preflight
  */
 export async function OPTIONS(req: Request) {
@@ -352,8 +371,35 @@ export async function POST(req: Request) {
       typeof jobfitResult?.positioning_strategy?.reframe === "string"
         ? jobfitResult.positioning_strategy.reframe.trim()
         : ""
+    // The Why bullets' advice ("reframe your Northfield bullet around X") and
+    // JobFit's lead section. Positioning makes the resume edits the advice
+    // calls for, so the result page, the resume and the letter agree.
+    const whyAdvice: Array<{ keyword: string; action: string }> = (
+      Array.isArray(jobfitResult?.why_structured) ? jobfitResult.why_structured : []
+    )
+      .map((w: any) => ({
+        keyword: typeof w?.keyword === "string" ? w.keyword.trim() : "",
+        action: typeof w?.action === "string" ? w.action.trim() : "",
+      }))
+      .filter((w: { action: string }) => w.action)
+    const positioningLeadSection =
+      typeof jobfitResult?.positioning_strategy?.lead_section === "string"
+        ? jobfitResult.positioning_strategy.lead_section.trim()
+        : ""
     const jobfitSignalPresent =
-      riskStructured.length > 0 || positioningReframe.length > 0
+      riskStructured.length > 0 ||
+      positioningReframe.length > 0 ||
+      whyAdvice.length > 0 ||
+      positioningLeadSection.length > 0
+
+    // Degree status from the JobFit engine, so the summary never calls a
+    // graduate a "student". "unknown" when there is no JobFit run.
+    const degreeStatus: string =
+      typeof jobfitResult?.profile_signals?.degreeStatus === "string"
+        ? jobfitResult.profile_signals.degreeStatus
+        : "unknown"
+    const candidateStatus =
+      degreeStatus === "has_degree" ? "graduated" : degreeStatus === "in_progress" ? "student" : "unknown"
 
     // IMPORTANT — column split. profileText is the intake-form header
     // ("Name: ...\nJob type: ...\nTarget roles: ..." — typically <300 chars).
@@ -428,8 +474,14 @@ export async function POST(req: Request) {
       // drive the cache key — otherwise a positioning re-run after JobFit could
       // serve a stale pre-JobFit cached result. MISSING when no signal.
       jobfit_signal: jobfitSignalPresent
-        ? { risk_structured: riskStructured, positioning_reframe: positioningReframe }
+        ? {
+            risk_structured: riskStructured,
+            positioning_reframe: positioningReframe,
+            positioning_lead_section: positioningLeadSection || MISSING,
+            why_advice: whyAdvice.length ? whyAdvice : MISSING,
+          }
         : MISSING,
+      candidate_status: candidateStatus,
     }
 
     const { fingerprint_hash, fingerprint_code } = buildPositioningFingerprint(fingerprintPayload)
@@ -485,7 +537,8 @@ GROUNDING (ABSOLUTE):
 USE THE JOBFIT SIGNAL TO DECIDE WHAT TO REFRAME:
 - GAPS TO PROBE: each gap is a JD requirement the resume under-signals. For each bullet, ask: do this bullet's OWN facts (actions, tools, metrics, outcomes already present) genuinely speak to any gap? If yes, reframe the bullet to surface that relevance explicitly and lead with it. If no, the gap does NOT apply to this bullet — leave it alone. Never imply a gap is covered if the bullet's own content does not support it.
 - POSITIONING DIRECTION: when provided and it fits a bullet, reframe toward that angle.
-- If neither a gap nor the positioning direction applies to a bullet, do NOT rewrite it — leave it out of the edits. Do not force reframes without signal.
+- JOBFIT ADVICE: the candidate's JobFit result already told them how to change their resume. For EACH advice item that asks for a resume change (reframe, retitle, reword, lead with, emphasize), make that edit on the bullet it names. Skip the item only when the edit would need a fact that bullet does not contain, or when it is about the cover letter, interviews, or networking. Never do the opposite of an advice item. Advice is followed only inside the GROUNDING rules above: a job phrase may replace the bullet's wording only when it names the same activity the bullet describes. If advice asks you to relabel an activity as a different one (reconciling records as "daily cashiering", subscription processing as "client onboarding"), or to add a quantifier the bullet does not state, skip that item.
+- If no gap, positioning direction, or advice item applies to a bullet, do NOT rewrite it — leave it out of the edits. Do not force reframes without signal.
 
 GOOD vs BAD:
 - GOOD: re-leads with the most role-relevant action/outcome already in the bullet; promotes a concrete result that was buried; reads as the same accomplishment told for THIS role.
@@ -533,13 +586,19 @@ ${riskLines || "- (none surfaced)"}
 Positioning direction (lead with this angle where a bullet fits it):
 ${positioningReframe || "None provided."}
 
+Lead section (JobFit's advice on what goes first; use it as Lead With):
+${positioningLeadSection || "None provided."}
+
+JobFit advice (from the Why bullets the candidate sees; make each resume edit it calls for, or skip it per the BULLET EDIT RULE):
+${whyAdvice.length ? whyAdvice.map((w, i) => `${i + 1}. [${w.keyword}] ${w.action}`).join("\n") : "- (none)"}
+
 `
       : ""
 
     const bulletEditTask = jobfitSignalPresent
       ? `5) Resume Bullet Edits (SUBSTANTIVE REFRAME — follow the BULLET EDIT RULE):
    - "before" = a verbatim bullet from the RESUME above. "after" = that SAME bullet restructured, using ONLY facts already in it.
-   - Reframe a bullet ONLY when its own facts are genuinely relevant to a listed gap or to the positioning direction. Skip bullets where no signal applies.
+   - Reframe a bullet ONLY when its own facts are genuinely relevant to a listed gap, the positioning direction, or a JobFit advice item. Make every resume edit the JobFit advice calls for unless the bullet's own facts cannot support it. Skip bullets where no signal applies.
    - Do NOT add metrics, tools, employers, or outcomes not in the original bullet.
    - Return 0–6 edits. Do not pad. If no bullet has grounded, reframe-worthy relevance, return an empty array.`
       : `5) Resume Bullet Edits:
@@ -567,6 +626,8 @@ ANTI-FABRICATION (ABSOLUTE):
 - Never invent tools, metrics, stakeholders, industries, responsibilities, or outcomes.
 - Never change the function or industry of a role.
 - If something is too vague to safely align, skip it.
+
+${FACT_RULE}
 
 EVIDENCE REQUIREMENT (STRICT):
 For every recommendation (role angle, ordering, summary, bullet edits),
@@ -597,6 +658,11 @@ SUMMARY STATEMENT LOGIC:
   for renderer logic; the sentence after is for human readers.
 - recommended_summary must be factual (use only resume facts), one sentence,
   null only when the token is [aligned].
+- recommended_summary must match CANDIDATE STATUS in the user message. If
+  "graduated", never call the candidate a student: use "graduate" or the
+  degree ("Economics graduate"). If "student", student framing is fine. If
+  "unknown", infer from resume dates; a graduation date before today means
+  graduated.
 
 ${bulletEditRules}
 
@@ -684,6 +750,8 @@ ${missingHighPriorityKeywordsText}
 
 ${jobfitAnalysisBlock}${summaryDetectionBlock}
 
+CANDIDATE STATUS (from the JobFit degree check, authoritative): ${candidateStatus}
+
 TASK (do in order):
 1) ROLE ANGLE (DETERMINISTIC):
    Select exactly ONE role angle label from the list below.
@@ -711,6 +779,7 @@ TASK (do in order):
    - Include the sentence: "You have about 7 seconds to make an impact with a hiring manager. Lead with your most relevant experience."
    - Make clear this is reordering existing facts, not rewriting them.
    - Output Lead With (1), Support With (1–2), Then Include (0–2), De-emphasize (0–1) if applicable.
+   - If the JOBFIT ANALYSIS gives a Lead section, Lead With must be that section.
 4) Summary Statement: follow SUMMARY STATEMENT LOGIC in the system prompt.
    Use the deterministic summary_present value from above; do not re-judge
    presence. The why field MUST start with one of [missing], [misaligned],
@@ -721,17 +790,62 @@ ${bulletEditTask}
 Return JSON only. No markdown. No extra text.
     `.trim()
 
-    const resp = await client.responses.create({
-      model: "gpt-4.1-mini",
-      input: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    })
+    const callModel = async (userText: string) => {
+      const resp = await client.responses.create({
+        model: "gpt-4.1-mini",
+        input: [
+          { role: "system", content: system },
+          { role: "user", content: userText },
+        ],
+      })
+      // @ts-ignore
+      const raw = (resp as any).output_text || ""
+      return { raw, parsed: safeJsonParse(raw) }
+    }
 
-    // @ts-ignore
-    const raw = (resp as any).output_text || ""
-    const parsed = safeJsonParse(raw)
+    // Fact check, one retry: a bullet rewrite or summary that states a
+    // number, license, tool or result not in the resume or intake, or a
+    // summary calling a graduate a student, is sent back once with the
+    // rejected claims named. What still fails is dropped below.
+    const factProfile = { profile: `${profileText}\n${resumeText}` }
+    // A rewrite may re-emphasize, never relabel: no posting word for an
+    // activity the resume and intake never describe ("daily cashiering").
+    const rewriteClaims = (text: string): ClaimViolation[] => [
+      ...findUnsupportedClaims(text, factProfile),
+      ...findImportedJobTerms(text, { profile: factProfile.profile, job: jobText }),
+    ]
+    // The summary may name the job it targets ("seeking a wealth management
+    // associate role"): the posting's title words are not a relabel there.
+    const jobTitleWords = String(jobfitResult?.job_signals?.jobTitle ?? "")
+    const summaryClaims = (text: string): ClaimViolation[] => [
+      ...findUnsupportedClaims(text, factProfile),
+      ...findImportedJobTerms(text, { profile: `${factProfile.profile} ${jobTitleWords}`, job: jobText }),
+    ]
+    const positioningViolations = (p: any): ClaimViolation[] => {
+      const vs: ClaimViolation[] = []
+      for (const e of Array.isArray(p?.resume_bullet_edits) ? p.resume_bullet_edits : []) {
+        vs.push(...rewriteClaims(asString(e?.after, "")))
+      }
+      const summary = asString(p?.summary_statement?.recommended_summary, "")
+      vs.push(...summaryClaims(summary))
+      if (calledStudent(summary, candidateStatus)) {
+        vs.push({ kind: "status", claim: "student (candidate has graduated)", sentence: summary })
+      }
+      return vs
+    }
+
+    let { raw, parsed } = await callModel(user)
+    // Kept for the summary fallback: if the retry's summary cannot be
+    // cleaned, the first answer's may be.
+    const firstParsed = parsed
+    const firstViolations = parsed ? positioningViolations(parsed) : []
+    if (firstViolations.length) {
+      console.warn("[positioning] unsupported claims, retrying once", { claims: firstViolations })
+      const retry = await callModel(
+        `${user}\n\nREJECTED: your previous answer made these claims, which the resume and CANDIDATE STATUS do not support. Rewrite without them and do not invent replacements:\n${describeViolations(firstViolations)}`,
+      )
+      if (retry.parsed) ({ raw, parsed } = retry)
+    }
 
     if (!parsed) {
       return withCorsJson(
@@ -867,19 +981,45 @@ Return JSON only. No markdown. No extra text.
     const tableRow =
       RENDERER_TABLE[tableKey] || RENDERER_TABLE["false|missing"] // defensive
 
+    // Whenever a summary is recommended, a draft is shown. A draft that fails
+    // the check loses only the phrases carrying the rejected claims; if
+    // nothing usable is left, the first answer's draft is tried, then a plain
+    // one built from the resume's degree line.
+    const cleanSummary = (draft: unknown): string => {
+      if (!isNonEmptyString(draft)) return ""
+      let s = String(draft).trim()
+      if (calledStudent(s, candidateStatus)) s = s.replace(/\bstudent\b/gi, "graduate")
+      const issues = summaryClaims(s)
+      if (!issues.length) return s
+      const cleaned = removeClaimPhrases(s, issues.map((v) => v.claim))
+      console.warn("[positioning] summary: removed rejected phrases", {
+        claims: issues.map((v) => v.claim),
+        before: s,
+        after: cleaned,
+      })
+      return cleaned && !summaryClaims(cleaned).length ? cleaned : ""
+    }
+    let recommendedSummary: string | null = null
+    if (tableRow.keepRecommended) {
+      recommendedSummary =
+        cleanSummary(summaryRaw?.recommended_summary) ||
+        cleanSummary(firstParsed?.summary_statement?.recommended_summary) ||
+        fallbackSummary(resumeText, candidateStatus)
+    }
     const summary_statement = {
       need_summary: tableRow.need,
       why: tableRow.message,
-      recommended_summary:
-        tableRow.keepRecommended && isNonEmptyString(summaryRaw?.recommended_summary)
-          ? summaryRaw.recommended_summary
-          : null,
+      recommended_summary: recommendedSummary,
       evidence: asStringArray(summaryRaw?.evidence),
     }
 
     const resume_bullet_edits = normalizeBulletEdits(parsed?.resume_bullet_edits, resumeText, {
       profileId: profileId || "",
       fingerprintCode: fingerprint_code,
+    }).filter((e) => {
+      const vs = rewriteClaims(e.after)
+      if (vs.length) console.warn("[positioning] dropped bullet edit with unsupported claims", { claims: vs, after: e.after })
+      return vs.length === 0
     })
 
     const keyword_analysis = {

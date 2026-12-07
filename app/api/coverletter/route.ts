@@ -11,6 +11,7 @@ import { getCandidateTargeting } from "@/lib/candidateTargeting"
 import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
+import { findUnsupportedClaims, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -21,7 +22,9 @@ const MISSING = "__MISSING__"
 // Bumped 2026-05-29 — wrong-status fix. The version bump alone busts
 // every existing v4b cache entry so the next call exercises the new
 // CANDIDATE STATUS branching path.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v5_status_verdict_2026_05_29"
+// Bumped 2026-12-07 — fact check (no number, license, tool or result the
+// resume and intake do not contain) and address_gap may not claim the gap away.
+const COVERLETTER_PROMPT_VERSION = "coverletter_v6i_factcheck_2026_12_07"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -372,6 +375,9 @@ function extractCoverLetterStrategy(jobfitResult: any): string {
     parts.push(
       `  → Address this directly in the letter. Do not omit, minimize, or hide it.`
     )
+    parts.push(
+      `  → Never claim the candidate already has what this gap says is missing (no "newly licensed", no "experienced with" a tool they lack). Acknowledge it honestly and point to real adjacent evidence.`
+    )
   }
 
   if (s.tone) {
@@ -381,6 +387,17 @@ function extractCoverLetterStrategy(jobfitResult: any): string {
   return parts.join("\n")
 }
 // ─────────────────────────────────────────────────────────────────────────────
+
+/** Drops the sentences that carry unsupported claims, keeping paragraphs. */
+function removeSentences(letter: string, vs: ClaimViolation[]): string {
+  let out = letter
+  for (const v of vs) out = out.split(v.sentence).join("")
+  return out
+    .split(/\n{2,}/)
+    .map((p) => p.replace(/[ \t]{2,}/g, " ").trim())
+    .filter(Boolean)
+    .join("\n\n")
+}
 
 export async function POST(req: Request) {
   try {
@@ -606,6 +623,10 @@ VOICE RULE:
 - Preserve professionalism.
 - Use the writing sample for style only, not facts.
 
+${FACT_RULE}
+Job Fit and Positioning advice choose the angle only. If they mention a figure, license, tool or result the resume and intake do not contain, leave it out of the letter. Figures quoted from the job description about the job itself (for example "your first 120 days") are fine.
+Describe each experience as the resume describes it. Do not restate it in the job's terms when those terms name a different activity (reconciling portfolio records is not "daily cashiering"). Do not name a company, stock, sector, client or figure the resume does not name.
+
 CONTENT RULES (STRICT):
 - Use ONLY facts that are present in the resume text.
 - Do NOT import facts from the writing sample, Job Fit, or Positioning unless those facts are also supported by the resume text.
@@ -657,21 +678,38 @@ Write the cover letter following the system rules.
 Return JSON only. No markdown. No commentary.
 `.trim()
 
-    const resp = await client.responses.create({
-      model: "gpt-4.1-mini",
-      input: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-    })
-
-    const raw = extractOutputText(resp)
-    const parsed = safeJsonParse(raw)
-
-    const letter =
-      parsed && typeof parsed === "object" && isNonEmptyString((parsed as any).letter)
+    const writeLetter = async (userText: string) => {
+      const resp = await client.responses.create({
+        model: "gpt-4.1-mini",
+        input: [
+          { role: "system", content: system },
+          { role: "user", content: userText },
+        ],
+      })
+      const raw = extractOutputText(resp)
+      const parsed = safeJsonParse(raw)
+      return parsed && typeof parsed === "object" && isNonEmptyString((parsed as any).letter)
         ? String((parsed as any).letter).trim()
         : String(raw || "").trim()
+    }
+
+    // Fact check, one retry. The letter may quote the job's own figures; any
+    // other number, and every license, tool or result, must be in the resume
+    // or intake. Sentences that still fail after the retry are removed.
+    const facts = { profile: `${profileText}\n${resumeText}`, job: jobText, allowJobNumbers: true }
+    let letter = await writeLetter(user)
+    const firstViolations = findUnsupportedClaims(letter, facts)
+    if (firstViolations.length) {
+      console.warn("[coverletter] unsupported claims, retrying once", { claims: firstViolations })
+      letter = await writeLetter(
+        `${user}\n\nREJECTED: your previous letter made these claims, which the resume and intake do not support. Rewrite the letter without them and do not invent replacements:\n${describeViolations(firstViolations)}`,
+      )
+      const left = findUnsupportedClaims(letter, facts)
+      if (left.length) {
+        console.warn("[coverletter] removing sentences with unsupported claims", { claims: left })
+        letter = removeSentences(letter, left)
+      }
+    }
 
     const sanitizedLetter = enforceSignalStyle(letter)
 
