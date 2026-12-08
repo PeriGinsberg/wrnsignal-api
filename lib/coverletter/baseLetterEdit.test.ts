@@ -2,7 +2,7 @@
 // Tests for the sentence-by-sentence base letter edit. Run:
 //   npx tsx lib/coverletter/baseLetterEdit.test.ts
 
-import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, repeatedSentences, fixRepeats, stripLetterHeader } from "./baseLetterEdit"
+import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, repeatedSentences, fixRepeats, stripLetterHeader, educationClause, protectEducation } from "./baseLetterEdit"
 
 let pass = 0
 let fail = 0
@@ -100,6 +100,24 @@ eq("a letter with no header is unchanged", stripLetterHeader("Dear Team,\n\nHell
   eq("the next sentence repeating a phrase goes",
     fixRepeats(`${kept} These leadership experiences have sharpened my communication and teamwork skills, which I look forward to applying.`, kept),
     kept)
+}
+{
+  const edu = "As a current University of Florida senior pursuing a B.A. in Sociology, a Sports Management certificate, and enrolling in graduate studies in Sport Management starting Fall 2027, I’m excited to apply for the Florida Panthers Internship Program."
+  const clause = "As a current University of Florida senior pursuing a B.A. in Sociology, a Sports Management certificate, and enrolling in graduate studies in Sport Management starting Fall 2027"
+  const u = splitBaseLetter(`Dear Hiring Manager,\n\n${edu} I run merchandise sales.\n\nSincerely,\nPat Lee`)
+  const textOf = (p: any) => p.edits.find((e: any) => e.id === "P2.1")
+  eq("education clause found", educationClause(edu), clause)
+  eq("a rewrite that shortens the education keeps the base clause, the new rest stays",
+    textOf(protectEducation(u, { edits: [{ id: "P2.1", action: "rewrite", text: "As a University of Florida senior pursuing a B.A. in Sociology, I am eager to contribute to USA Hockey this summer." }] })),
+    { id: "P2.1", action: "rewrite", text: `${clause}, I am eager to contribute to USA Hockey this summer.` })
+  eq("a dropped education sentence comes back as its own sentence",
+    textOf(protectEducation(u, { edits: [{ id: "P2.1", action: "drop" }] })),
+    { id: "P2.1", action: "rewrite", text: "I am a current University of Florida senior pursuing a B.A. in Sociology, a Sports Management certificate, and enrolling in graduate studies in Sport Management starting Fall 2027." })
+  const good = { id: "P2.1", action: "rewrite", text: `${clause}, I am eager to join the Islanders.` }
+  eq("a rewrite that keeps the clause is left alone", textOf(protectEducation(u, { edits: [good] })), good)
+  const plain = splitBaseLetter("Dear Team,\n\nI earned a B.A. in Economics from Dartmouth College in 2025. I like data.")
+  eq("an education sentence without a clause is kept whole",
+    protectEducation(plain, { edits: [{ id: "P2.1", action: "drop" }] }).edits, [{ id: "P2.1", action: "keep" }])
 }
 eq("different sentences are not repeats", repeatedSentences("I captained my varsity soccer team for two years. I coached youth soccer for two summers at camp."), [])
 

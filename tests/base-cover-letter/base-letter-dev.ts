@@ -24,6 +24,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { createClient } from "@supabase/supabase-js"
 import { findUnsupportedClaims, findCarryover } from "../../app/api/_lib/factCheck"
 import { wordDiff, keptShare, droppedSentences } from "../../lib/text/wordDiff"
+import { splitBaseLetter, educationUnit, educationClause } from "../../lib/coverletter/baseLetterEdit"
 
 const DEV_REF = "zydrqckpwidipwbhrfgd"
 const BASE_URL = process.env.SMOKE_BASE_URL || "http://localhost:3000"
@@ -115,6 +116,12 @@ async function main() {
     console.log("\n=== Checks (with base) ===")
     console.log(`carryover: ${fail ? "FAIL" : "pass"} | flagged: ${JSON.stringify(carry.map((v) => v.claim))} | "${writtenFor}" words left: ${JSON.stringify(writtenForLeft)}`)
     console.log("unsupported claims:", JSON.stringify(claims.map((v) => v.claim)))
+    const eduUnit = educationUnit(splitBaseLetter(base))
+    const eduText = eduUnit ? educationClause(eduUnit.text) ?? eduUnit.text : ""
+    const flatT = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+    const eduKept = !eduText || flatT(letter).includes(flatT(eduText))
+    failed ||= !eduKept
+    console.log(`education sentence kept word for word: ${eduKept ? "pass" : "FAIL"}`)
     console.log("em or en dashes:", /[—–]/.test(letter), "| contact:", JSON.stringify(withBase.contact))
     console.log("words:", letter.split(/\s+/).length, "with base,", String(noBase.letter).split(/\s+/).length, "without | kept from base:", `${Math.round(keptShare(parts) * 100)}%`)
     console.log("taken out of the base:")
@@ -123,7 +130,7 @@ async function main() {
     const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;")
     const marked = parts.filter((p) => p.kind !== "removed").map((p) => (p.kind === "added" ? `<mark>${esc(p.text)}</mark>` : esc(p.text))).join("")
     page.push(`<h2>${esc(app.company_name)}: ${esc(app.job_title)} <small>JobFit ${app.signal_decision} ${app.signal_score}</small></h2>
-<p class="meta">Kept from base: <b>${Math.round(keptShare(parts) * 100)}%</b> &middot; carryover: <b class="${fail ? "bad" : "ok"}">${fail ? "FAIL " + esc(JSON.stringify([...carry.map((v) => v.claim), ...writtenForLeft])) : "none"}</b> &middot; unsupported claims: ${claims.length ? esc(JSON.stringify(claims.map((v) => v.claim))) : "none"}</p>
+<p class="meta">Kept from base: <b>${Math.round(keptShare(parts) * 100)}%</b> &middot; carryover: <b class="${fail ? "bad" : "ok"}">${fail ? "FAIL " + esc(JSON.stringify([...carry.map((v) => v.claim), ...writtenForLeft])) : "none"}</b> &middot; education kept: <b class="${eduKept ? "ok" : "bad"}">${eduKept ? "yes" : "NO"}</b> &middot; unsupported claims: ${claims.length ? esc(JSON.stringify(claims.map((v) => v.claim))) : "none"}</p>
 <div class="cols"><div><h3>With base letter <small>(highlight = new wording)</small></h3><pre>${marked}</pre>
 <h4>Taken out of the base</h4><ul>${droppedSentences(parts).map((t) => `<li><s>${esc(t)}</s></li>`).join("")}</ul></div>
 <div><h3>Without base letter</h3><pre>${esc(String(noBase.letter))}</pre></div></div>`)

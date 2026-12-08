@@ -210,3 +210,67 @@ export function stripLetterHeader(letter: string): string {
   while (i < lines.length && headerLine(lines[i])) i++
   return lines.slice(i).join("\n").trim()
 }
+
+// ── The education sentence is never dropped ─────────────────────────────
+//
+// The base sentence with the client's school, degree, certificate and grad
+// school plans always survives (Peri, 2026-12-08: both dev letters dropped
+// "enrolling in graduate studies in Sport Management starting Fall 2027").
+// When that sentence opens with an education clause ("As a current University
+// of Florida senior pursuing ..., I'm excited to apply for ..."), the clause
+// is copied word for word and only the rest may change.
+
+const EDU = /\b(?:universit(?:y|ies)|college|bachelor'?s?|master'?s?|mba|degree|major|minor|certificate|certification|graduate (?:studies|school|program)|class of \d{4})\b|\b[BM]\.\s?[AS]\./gi
+
+const eduCount = (t: string) => (String(t || "").match(EDU) ?? []).length
+
+/** The base sentence carrying the client's education: the one naming it most, at least two terms. */
+export function educationUnit(units: BaseUnit[]): BaseUnit | null {
+  let best: BaseUnit | null = null
+  for (const u of units) if (eduCount(u.text) >= 2 && (!best || eduCount(u.text) > eduCount(best.text))) best = u
+  return best
+}
+
+/** "As a <education>, I ..." -> "As a <education>"; null when the sentence is not built that way. */
+export function educationClause(sentence: string): string | null {
+  const m = String(sentence || "").match(/^(As (?:an?|the) [\s\S]*?),\s+(?=I\b|I['’]m\b|I['’]ve\b|My\b)/)
+  return m && eduCount(m[1]) >= 2 ? m[1] : null
+}
+
+const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+
+/**
+ * Makes the model's edit of the education sentence keep it. Returns the
+ * edits with that one entry fixed. A sentence without an education clause is
+ * kept whole, unless it names a word of the company the base was written for
+ * (then the model's edit stands and the fact check judges it).
+ */
+export function protectEducation(units: BaseUnit[], parsed: any, writtenFor = ""): any {
+  const u = educationUnit(units)
+  if (!u) return parsed
+  const edits: any[] = Array.isArray(parsed?.edits) ? [...parsed.edits] : []
+  const at = edits.findIndex((e) => typeof e?.id === "string" && e.id.replace(/^\[|\]$/g, "") === u.id)
+  const e = at >= 0 ? edits[at] : { id: u.id, action: "keep" }
+  const t: string = e.action === "rewrite" && typeof e.text === "string" ? e.text.trim() : e.action === "drop" ? "" : u.text
+  const clause = educationClause(u.text)
+  let fixed: any = e
+  if (clause) {
+    if (!flat(t).startsWith(flat(clause))) {
+      const rest = /^As\b/i.test(t)
+        ? (t.match(/,\s+((?:I\b|I['’]m\b|I['’]ve\b|My\b)[\s\S]*)$/)?.[1] ?? null)
+        : /^(?:I\b|I['’]m\b|I['’]ve\b)/.test(t) ? t : null
+      fixed = rest
+        ? { id: u.id, action: "rewrite", text: `${clause}, ${rest}` }
+        : { id: u.id, action: "rewrite", text: `I am ${clause.replace(/^As (an?|the) /i, "$1 ")}.${t ? ` ${t}` : ""}` }
+    }
+  } else if (e.action !== "keep" && eduCount(t) < eduCount(u.text)) {
+    const oldWords = String(writtenFor || "").split(/\s+/).filter((w) => w.length > 2)
+    const words = flat(u.text).split(" ")
+    if (!oldWords.some((w) => words.includes(flat(w)))) {
+      fixed = { id: u.id, action: "keep" }
+    }
+  }
+  if (at >= 0) edits[at] = fixed
+  else edits.push(fixed)
+  return { ...(parsed ?? {}), edits }
+}

@@ -12,7 +12,7 @@ import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
 import { findUnsupportedClaims, findCarryover, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
-import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats } from "@/lib/coverletter/baseLetterEdit"
+import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, educationUnit } from "@/lib/coverletter/baseLetterEdit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -28,7 +28,7 @@ const MISSING = "__MISSING__"
 const COVERLETTER_PROMPT_VERSION = "coverletter_v6i_factcheck_2026_12_07"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v8_2026_12_08"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v9_2026_12_08"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -708,6 +708,8 @@ Return JSON only. No markdown. No commentary.
     // role, why-this-role and which resume proof points lead. Everything about
     // the company the base was written for goes.
     const writtenFor = baseLetter?.written_for?.trim() || ""
+    const baseUnits = baseLetter ? splitBaseLetter(baseLetter.letter_text) : []
+    const eduId = educationUnit(baseUnits)?.id ?? ""
     const baseSystem = `
 You are WRNSignal by Workforce Ready Now (Cover Letter module).
 
@@ -717,6 +719,7 @@ You are adapting the candidate's own BASE COVER LETTER to a new job. The base le
 - "drop": only when the sentence is about the old company and has no equivalent for the new one.
 
 Keep the close: its sentences are "keep" unless they name the old company.
+${eduId ? `Sentence [${eduId}] carries the candidate's school, degree, certificate and graduate school plans. Never drop it. Copy every education fact in it word for word; you may change only the part about the old company or role.\n` : ""}
 You may add at most 2 new sentences (inserts), each placed after a numbered sentence in an existing paragraph, for example one honest sentence about a gap from the Job Fit strategy. Never add a paragraph.
 
 ADAPT (for the new job):
@@ -724,7 +727,8 @@ ADAPT (for the new job):
 - The "why this role and this company" sentences: rewrite them for the NEW company and role, using only what the NEW job description says.
 - Which resume proof points the fit paragraphs use: choose the resume evidence that matters most for this job (see the Job Fit strategy and Positioning context). You may swap a proof point for another one from the resume, described as the resume describes it.
 - A rewrite never reuses the wording of another base sentence: each fact appears once in the letter. The opener is rewritten from the base opener, not from a later sentence.
-- Never state a preference, passion, goal or interest (a department, a team, "my passion for marketing") that the base letter, resume or intake does not state. If the job lists several departments or tracks, do not pick one for the candidate.
+- The career goal sentence is personalized to the new job's field (for example "a career in hockey development" for a hockey development role). It states a goal only: it never claims experience, skills, involvement or results that the resume, intake or base letter does not support.
+- Never pick one department, team or track for the candidate when the job lists several, and never invent a passion or interest beyond that career goal.
 
 STRIP (from the base letter):
 - Everything specific to the company the base letter was written for${writtenFor ? ` ("${writtenFor}")` : " (work out which company that was from the base letter)"}: its name, people, products, clients, deals, culture, mission, history, location, and any figure about it. Replace a sentence with the new company's equivalent only when the new job description supports it; otherwise remove it.
@@ -758,7 +762,6 @@ Return VALID JSON ONLY, with one entry in "edits" for every numbered sentence, i
 }
 `.trim()
 
-    const baseUnits = baseLetter ? splitBaseLetter(baseLetter.letter_text) : []
     const baseUser = baseLetter
       ? `
 BASE COVER LETTER, NUMBERED (verbatim${writtenFor ? `; written for ${writtenFor}` : ""}):
@@ -809,7 +812,9 @@ Return JSON only. No markdown. No commentary.
         }
         // A rewrite that borrows a kept sentence's opening loses that
         // opening (fixRepeats); a retry did not stop it in the dev test.
-        return fixRepeats(applyBaseEdits(baseUnits, parsed), baseLetter.letter_text)
+        // The education sentence always survives, its education clause word
+        // for word (protectEducation), whatever the model chose.
+        return fixRepeats(applyBaseEdits(baseUnits, protectEducation(baseUnits, parsed, writtenFor)), baseLetter.letter_text)
       }
       return parsed && typeof parsed === "object" && isNonEmptyString((parsed as any).letter)
         ? String((parsed as any).letter).trim()
