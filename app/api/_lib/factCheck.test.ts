@@ -160,6 +160,17 @@ carry("clean adaptation passes",
   [])
 carry("plain words are not names",
   "I enjoy working with partners and asset owners across the platform.", null, [])
+{
+  const got = findCarryover("Attending the Business of Sport Symposium deepened my interest in sports.", {
+    base: "Attending the Business of Sport Symposium last November deepened my understanding.",
+    writtenFor: "Florida Panthers",
+    allowed: "EVENT OPERATIONS VOLUNTEER | Business of Sport Symposium. Attended industry presentations.",
+  }).map((v) => v.claim)
+  const ok = got.length === 0
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} a sentence-initial verb before a name is not carryover ("Attending the Business of...")`)
+  if (!ok) console.log("      got", JSON.stringify(got))
+}
 
 // What changed vs the base letter.
 {

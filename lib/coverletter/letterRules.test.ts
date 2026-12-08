@@ -1,0 +1,86 @@
+#!/usr/bin/env tsx
+// Tests for the cover letter house rules. Run:
+//   npx tsx lib/coverletter/letterRules.test.ts
+
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, RULE } from "./letterRules"
+
+let pass = 0
+let fail = 0
+function eq(label: string, got: unknown, want: unknown) {
+  const ok = JSON.stringify(got) === JSON.stringify(want)
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} ${label}`)
+  if (!ok) console.log(`      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`)
+}
+
+const RESUME = `University of Florida, B.A. in Sociology, Sports Management Certificate. Goal of pursuing graduate study in sports management.
+GAMEDAY OPERATIONS INTERN | University of Florida Ice Hockey Club | Sep 2026 – Present
+Support collegiate hockey game-day operations to ensure smooth event delivery. Manage merchandise sales.
+Dogtown | May 2025 – Aug 2025. Coordinated appointments using scheduling software.`
+const JOB = `Provide logistical and administrative support, including developing schedules. Event logistics for camps. Registration platforms including JotForm.`
+const claims = (letter: string, student = true) =>
+  findLetterRuleViolations(letter, { profile: RESUME, job: JOB, requireEducation: student }).map((v) => v.claim.replace(/ \(.*$/, ""))
+
+const GOOD = `Dear Hiring Manager,
+
+As a University of Florida senior pursuing a B.A. in Sociology and planning graduate study in sports management, I want to bring my game-day experience to USA Hockey. Having supported ice hockey events since September 2026, this opportunity stands out given my interest in hockey development.
+
+I coordinated appointments at Dogtown using scheduling software, preparing me to manage camp schedules.
+
+Building a career in hockey development is my goal.
+
+Sincerely,
+Pat Lee`
+
+eq("a letter that follows every rule passes", claims(GOOD), [])
+eq("first sentence does not end at B.A.", firstSentence(GOOD).endsWith("to USA Hockey."), true)
+
+eq("gap sentence, company praise, aligns with, generic close",
+  claims(GOOD.replace("Building a career", "While I have not yet worked with JotForm, I coordinated appointments at Dogtown. USA Hockey's commitment to youth hockey is inspiring. My background aligns with your needs. Thank you for considering my application. Building a career")),
+  [RULE.gap, RULE.company, RULE.company, RULE.close])
+
+eq("excited to apply after an education clause is caught",
+  claims(GOOD.replace("I want to bring my game-day experience to", "I'm excited to apply for the internship at")), [RULE.opener])
+eq("I'm interested in, in the first sentence, is caught",
+  claims(GOOD.replace("I want to bring my game-day experience to", "I’m interested in the internship at")), [RULE.opener])
+eq("missing grad plans in the opener",
+  claims(GOOD.replace(" and planning graduate study in sports management", "")), [RULE.education])
+eq("education is not required of a non-student",
+  claims(GOOD.replace(" and planning graduate study in sports management", ""), false), [])
+eq("no dated experience", claims(GOOD.replace(" since September 2026", "")), [RULE.why])
+eq("a month without its year counts when the resume dates that month",
+  claims(GOOD.replace(" since September 2026", " since September")), [])
+eq("the posting's word on the candidate's experience is flagged",
+  claims(GOOD.replace("I coordinated appointments at Dogtown using scheduling software", "I manage merchandise sales and support event logistics")),
+  ["logistics"])
+eq("the posting's word about the job (after the turn) is not",
+  claims(GOOD.replace("to manage camp schedules", "to support camp logistics")), [])
+
+eq("gap repair keeps the strength after While",
+  gapRepair("While I have not yet worked with JotForm, I have coordinated appointments using scheduling software."),
+  "I have coordinated appointments using scheduling software.")
+eq("gap repair keeps the strength after but",
+  gapRepair("I am new to registration platforms, but I have coordinated appointments using scheduling software."),
+  "I have coordinated appointments using scheduling software.")
+eq("gap repair does not leave 'these tools' pointing at nothing",
+  gapRepair("While I have not used JotForm, my experience at Dogtown has prepared me well to handle these tools."),
+  "My experience at Dogtown has prepared me well to handle similar tools.")
+eq("a -ing sentence about the candidate is checked, and inflated work is flagged even when the posting never says it",
+  findLetterRuleViolations(GOOD.replace("Building a career", "Volunteering at the symposium involved logistics coordination. Building a career"), { profile: RESUME, job: "Fan events.", requireEducation: true })
+    .filter((v) => v.kind === "relabel").map((v) => v.claim),
+  ["logistics"])
+eq("a sentence that is only a gap goes", gapRepair("I have not yet worked with registration platforms."), "")
+
+{
+  const bad = GOOD
+    .replace("I want to bring my game-day experience to", "I'm excited to apply for the internship at")
+    .replace("Building a career", "While I am new to JotForm, I have coordinated appointments using scheduling software. Thank you for considering my application. Building a career")
+  const vs = findLetterRuleViolations(bad, { profile: RESUME, job: JOB, requireEducation: true })
+  const fixed = fixLetterRules(bad, vs)
+  eq("repair: opener phrase replaced, gap clause dropped, close removed",
+    [fixed.includes("I am pursuing the internship at USA Hockey"), fixed.includes("I have coordinated appointments using scheduling software. Building"), !/Thank you|new to/.test(fixed)],
+    [true, true, true])
+}
+
+console.log(`\n${pass} passed, ${fail} failed`)
+if (fail) process.exit(1)

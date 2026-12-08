@@ -11,7 +11,8 @@ import { getCandidateTargeting } from "@/lib/candidateTargeting"
 import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
-import { findUnsupportedClaims, findCarryover, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findUnsupportedClaims, findCarryover, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findLetterRuleViolations, fixLetterRules, RULE } from "@/lib/coverletter/letterRules"
 import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, educationUnit } from "@/lib/coverletter/baseLetterEdit"
 
 export const runtime = "nodejs"
@@ -25,10 +26,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v6i_factcheck_2026_12_07"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v7e_rules_2026_12_08"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v9_2026_12_08"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v10e_rules_2026_12_08"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -578,6 +579,18 @@ export async function POST(req: Request) {
       )
     }
 
+    // House rules for every letter, base letter or not; checked in code too
+    // (lib/coverletter/letterRules.ts).
+    const letterRules = `LETTER RULES (HARD, every letter; they win over the base letter):
+- For a student or recent graduate, the first sentence gives the full education status: school, degree, any certificate, and future graduate school plans when the resume, intake or base letter states them.
+- Never use "I am excited to apply", "I'm excited", "I am writing to express", "I want to express my interest", "Please accept", "I am interested in", "I would like to apply" or "I am applying for" anywhere in the first sentence, including after an education clause.
+- One "why this job" sentence ties a specific real experience, with its date when the resume gives one, to the job's focus. Example: "Having supported ice hockey events since September 2026, this opportunity stands out given my interest in hockey and youth development in the sport." The experience and its date come from the resume, intake or base letter; the interest may be tailored to the job.
+- Never name what the candidate lacks, has not done or is new to ("While I have not yet...", "While I am new to...", "Although I lack..."). State the relevant experience as a plain strength tied to what the job needs.
+- No sentence that describes the company (its mission, history, programs, culture or focus), and never say the candidate "aligns with" the company or its needs.
+- Describe what the candidate did in the resume's own words. Never attach the job's words to the candidate's experience (reconciling portfolio records is not "daily cashiering").
+- No generic close: no "Thank you for considering...", "Thank you for your time", "available at your convenience", "I look forward to hearing from you". End on the candidate's goal or a confident line.
+- Shorter is fine.`
+
     const statusRules = `CANDIDATE STATUS BRANCHING (HARD — applies to the WHOLE letter, not just the opener):
 
 A CANDIDATE STATUS value is provided in the user prompt with one of three values: "student", "graduated", or "unknown". This value is computed by code from the candidate's graduation date and is AUTHORITATIVE — do not reason about dates yourself; CANDIDATE STATUS is the only source of truth on lifecycle position. The candidate's lifecycle position must match this value in every paragraph of the letter, not just the opener.
@@ -619,10 +632,12 @@ STYLE RULES (DEFAULT):
 - No corporate buzzwords.
 - No em dashes.
 - Short paragraphs. Easy to scan.
-- 220-320 words max.
+- Up to 320 words. Shorter is fine.
 - Build ONE clear job-specific story. Do not wander.
 
 ${statusRules}
+
+${letterRules}
 
 OPENING RULE (HARD):
 - The first paragraph establishes WHO the person is in relation to THIS role (per CANDIDATE STATUS BRANCHING above), then connects to WHY this specific company/role matters to them.
@@ -630,7 +645,7 @@ OPENING RULE (HARD):
 - For experienced professionals applying in their field: lead directly with the connection to the role/company/mission — no self-introduction needed.
 - The role, company, or function MUST appear within the first two sentences. Do not bury what job this is for.
 - The opener should feel like a human explaining why this specific opportunity caught their attention, not a form letter.
-- Forbidden opening patterns (never use these):
+- Forbidden phrases (never anywhere in the first sentence):
   - "I am excited to apply"
   - "I'm excited"
   - "I am writing to express"
@@ -669,7 +684,7 @@ SIGNAL RULE:
 STRUCTURE:
 1) Opener (2-3 sentences): Position who you are in the context of this role, then state why this specific company/role resonates. The reader should know within the first paragraph: who is writing, what role this is for, and why it's a fit.
 2) Fit proof: 2-3 short paragraphs, each centered on one concrete capability tied to resume evidence.
-3) Close: interest, forward motion, availability, thank you.
+3) Close: end on the candidate's goal or a confident line. No thank-you, availability or "look forward to hearing" line.
 
 OUTPUT:
 Return VALID JSON ONLY:
@@ -715,12 +730,12 @@ You are WRNSignal by Workforce Ready Now (Cover Letter module).
 
 You are adapting the candidate's own BASE COVER LETTER to a new job. The base letter is the candidate's voice and story. This is an edit, not a rewrite. The base letter is given with every sentence numbered ([P2.3] = paragraph 2, sentence 3). For EVERY numbered sentence, decide:
 - "keep": the sentence goes into the new letter exactly as written. Choose keep whenever the sentence is still true and fits the new job. This is the default.
-- "rewrite": only when the sentence (a) names or describes the old company, (b) says why the candidate wants the old role or company, (c) carries a proof point the new job makes clearly less relevant, or (d) breaks a STYLE or CANDIDATE STATUS rule below. Write the replacement in the candidate's own voice, about the same length, saying the same kind of thing. Change only what has to change: a greeting changes only the name in it.
+- "rewrite": only when the sentence (a) names or describes the old company, (b) says why the candidate wants the old role or company, (c) carries a proof point the new job makes clearly less relevant, or (d) breaks a STYLE, LETTER RULE or CANDIDATE STATUS rule below (a gap sentence is rewritten as a plain strength). Write the replacement in the candidate's own voice, about the same length, saying the same kind of thing. Change only what has to change: a greeting changes only the name in it.
 - "drop": only when the sentence is about the old company and has no equivalent for the new one.
 
-Keep the close: its sentences are "keep" unless they name the old company.
+Keep the close: its sentences are "keep" unless they name the old company or break a LETTER RULE (a generic thank-you or availability line is dropped).
 ${eduId ? `Sentence [${eduId}] carries the candidate's school, degree, certificate and graduate school plans. Never drop it. Copy every education fact in it word for word; you may change only the part about the old company or role.\n` : ""}
-You may add at most 2 new sentences (inserts), each placed after a numbered sentence in an existing paragraph, for example one honest sentence about a gap from the Job Fit strategy. Never add a paragraph.
+You may add at most 2 new sentences (inserts), each placed after a numbered sentence in an existing paragraph, for example the "why this job" sentence the LETTER RULES ask for. Never add a paragraph.
 
 ADAPT (for the new job):
 - The company name, the role title, and any team or function named.
@@ -734,11 +749,13 @@ STRIP (from the base letter):
 - Everything specific to the company the base letter was written for${writtenFor ? ` ("${writtenFor}")` : " (work out which company that was from the base letter)"}: its name, people, products, clients, deals, culture, mission, history, location, and any figure about it. Replace a sentence with the new company's equivalent only when the new job description supports it; otherwise remove it.
 - The new letter never mentions the old company.
 
+${letterRules}
+
 STYLE (these win over the base letter):
 - No em dashes or en dashes.
-- Never open with "I am excited to apply", "I'm excited", "I am writing to express", "I want to express my interest", "Please accept", "I am interested in", "I would like to apply" or "I am applying for". If the base letter opens that way, rewrite only the opener.
+- None of the forbidden phrases in the LETTER RULES anywhere in the first sentence. If the base letter's first sentence uses one, rewrite only that phrase.
 - The role or company appears within the first two sentences.
-- 220-350 words. If the base is longer, cut proof points, not the voice.
+- Up to 350 words; shorter is fine. If the base is longer, cut proof points, not the voice.
 
 ${statusRules}
 CANDIDATE STATUS wins over the base letter: if the base letter calls the candidate a student and the status is "graduated", fix every such phrase.
@@ -831,17 +848,13 @@ Return JSON only. No markdown. No commentary.
       job: jobText,
       allowJobNumbers: true,
     }
-    // A base letter's own opener can break the house style; kept verbatim it
-    // would slip through, so it counts as a rejected claim too.
-    const FORBIDDEN_OPENER =
-      /^(?:I am excited to apply|I'm excited|I am writing to express|I want to express my interest|Please accept|I am interested in|I would like to apply|I am applying for)/i
-    const openerViolations = (text: string): ClaimViolation[] => {
-      const first = text.split(/\n\s*\n/).map((p) => p.trim()).find((p) => !/^dear\b/i.test(p) && !/^[^.!?\n]{0,80},$/.test(p)) ?? ""
-      const sentence = first.split(/(?<=[.!?])\s+/)[0] ?? ""
-      return FORBIDDEN_OPENER.test(sentence) ? [{ kind: "status", claim: "forbidden opener", sentence }] : []
-    }
+    // The house rules, every letter (lib/coverletter/letterRules.ts): no gap
+    // sentences, no company description or "aligns with", no generic close,
+    // no "I'm excited to apply" anywhere in the first sentence, full
+    // education in the opener, a dated why-this-job sentence, and the
+    // candidate's experience in the resume's words, not the posting's.
     const checkLetter = (text: string) => [
-      ...(baseLetter ? openerViolations(text) : []),
+      ...findLetterRuleViolations(text, { profile: facts.profile, job: jobText, requireEducation: candidateStatus === "student" }),
       ...findUnsupportedClaims(text, facts),
       ...(baseLetter
         ? findCarryover(text, {
@@ -851,17 +864,46 @@ Return JSON only. No markdown. No commentary.
           })
         : []),
     ]
+    const isRule = (v: ClaimViolation) => v.kind === "status" && Object.values(RULE).some((c) => v.claim.startsWith(c))
     let letter = await writeLetter(promptUser)
     const firstViolations = checkLetter(letter)
     if (firstViolations.length) {
       console.warn("[coverletter] unsupported claims, retrying once", { claims: firstViolations })
+      const factVs = firstViolations.filter((v) => !isRule(v))
+      const ruleVs = firstViolations.filter(isRule)
       letter = await writeLetter(
-        `${promptUser}\n\nREJECTED: your previous letter made these claims, which the resume and intake${baseLetter ? " (and the base letter, about the candidate)" : ""} do not support${baseLetter ? ", or kept these names from the old company, or broke a style rule" : ""}. ${baseLetter ? "Return the edits JSON again, rewriting or dropping the sentences that carry them," : "Rewrite the letter without them"} and do not invent replacements:\n${describeViolations(firstViolations)}`,
+        `${promptUser}\n\nREJECTED: ${baseLetter ? "Return the edits JSON again, rewriting or dropping only the sentences named below." : "Rewrite the letter, fixing only what is named below."}` +
+          (factVs.length
+            ? `\nThese claims are not supported by the resume and intake${baseLetter ? " (or the base letter, about the candidate), or are names kept from the old company" : ""}. Remove them and do not invent replacements. A "relabel" word is the job's term put on the candidate's experience: describe that experience in the resume's own words.\n${describeViolations(factVs)}`
+            : "") +
+          (ruleVs.length ? `\nThese break the LETTER RULES. Fix each one as those rules say:\n${describeViolations(ruleVs)}` : ""),
       )
       const left = checkLetter(letter)
       if (left.length) {
-        console.warn("[coverletter] removing sentences with unsupported claims", { claims: left })
-        letter = removeSentences(letter, left)
+        console.warn("[coverletter] repairing after retry", { claims: left })
+        // House rules first: a gap sentence keeps its strength clause, a
+        // company, "aligns with" or generic-close sentence goes, a forbidden
+        // first-sentence phrase is replaced. Education and the dated why
+        // sentence cannot be written in code; they stay as the retry left them.
+        letter = fixLetterRules(letter, left.filter(isRule))
+        // A posting word on the candidate's experience: the phrase goes, or
+        // the whole sentence when cutting it would leave a stub ("... I
+        // gained exposure.", dev 2026-12-08).
+        const relabelSentences = new Map<string, string[]>()
+        for (const v of left) if (v.kind === "relabel") relabelSentences.set(v.sentence, [...(relabelSentences.get(v.sentence) ?? []), v.claim])
+        const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length
+        for (const [sentence, words] of relabelSentences) {
+          if (!letter.includes(sentence)) continue
+          const cleaned = removeClaimPhrases(sentence, words)
+          letter = letter.replace(sentence, wordCount(cleaned) >= 0.7 * wordCount(sentence) ? cleaned : "")
+        }
+        letter = letter
+          .split(/\n{2,}/)
+          .map((p) => p.replace(/[ \t]{2,}/g, " ").trim())
+          .filter(Boolean)
+          .join("\n\n")
+        // Unsupported facts and carryover: the sentence goes.
+        letter = removeSentences(letter, left.filter((v) => v.kind !== "relabel" && v.kind !== "status"))
       }
     }
 

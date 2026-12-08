@@ -1,0 +1,273 @@
+// lib/coverletter/letterRules.ts
+//
+// House rules for every cover letter, base letter or not (Peri, 2026-12-08),
+// checked in code after the model writes. The route retries once with the
+// violations listed, then repairs what is left with fixLetterRules:
+//   1. no gap sentences ("While I have not yet...", "While I am new to...")
+//   2. no sentence describing the company, no "aligns with"
+//   3. no generic close ("Thank you for considering...", "at your convenience")
+//   4. the opener carries the full education status, grad plans included
+//   5. one "why this job" sentence tying a dated real experience to the job
+//   6. the candidate's experience in the resume's words, not the posting's
+//   7. no "I'm excited to apply" (and the like) anywhere in the first sentence
+
+import type { ClaimViolation } from "@/app/api/_lib/factCheck"
+
+export const RULE = {
+  gap: "gap sentence",
+  company: "describes the company",
+  close: "generic close",
+  opener: "forbidden phrase in the first sentence",
+  education: "opener without full education status",
+  why: "no dated why-this-job sentence",
+} as const
+
+function sentences(text: string): string[] {
+  // Not after an initial ("B.A. in Sociology", "U.S. Army").
+  return String(text || "")
+    .split(/(?<=[.!?]["”’)]?)(?<!\b[A-Z]\.)(?<!\b[A-Z]\.[A-Z]\.)\s+(?=["“‘(]?[A-Z0-9])|\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+// The letter body: no greeting, no sign-off.
+function bodyParas(letter: string): string[] {
+  return String(letter || "")
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter((p) => p && !/^dear\b/i.test(p) && !/^[^.!?\n]{0,80},$/.test(p) && !/^(sincerely|best|regards|warmly|respectfully|thank you),?\s*(\n|$)/i.test(p))
+}
+
+/** The first sentence of the letter body. */
+export function firstSentence(letter: string): string {
+  return sentences(bodyParas(letter)[0] ?? "")[0] ?? ""
+}
+
+// ── 1. gaps ──────────────────────────────────────────────────────────────────
+const GAP =
+  /\b(?:have not yet|haven['’]t yet|have not (?:worked|used|had|managed)|not yet (?:worked|used|had)|have yet to|am new to|I['’]m new to|new to (?:crm|registration|these|this|the)|(?:I|I['’]m|I am) (?:still )?lacking|I lack|lack (?:direct|formal|prior|hands-on)|do not (?:yet )?have|don['’]t (?:yet )?have|no (?:direct|prior|formal|hands-on) experience|limited (?:direct |prior |formal |hands-on )?experience)\b/i
+
+export function isGapSentence(s: string): boolean {
+  return GAP.test(s) && /\b(?:I|my|me)\b/.test(s)
+}
+
+/** The strength left once the gap goes: the clause after the gap, else nothing. */
+export function gapRepair(s: string): string {
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+  // "While I have not yet worked with X, I have used Y..." -> "I have used Y..."
+  const lead = s.match(/^(?:While|Although|Though|Even though|Despite)\b[^,]*,\s*([\s\S]+)$/i)
+  // "...prepared me to handle these tools": the tools were named in the gap.
+  const unrefer = (t: string) => t.replace(/\bthese (tools|systems|platforms|programs|technologies)\b/gi, "similar $1")
+  if (lead && !isGapSentence(lead[1])) return cap(unrefer(lead[1].trim()))
+  // "I have not yet worked with X, but I have used Y..." -> "I have used Y..."
+  const but = s.match(/^[\s\S]*?(?:,\s*but|;\s*however,?|,\s*however,?)\s+([\s\S]+)$/i)
+  if (but && !isGapSentence(but[1])) return cap(unrefer(but[1].trim()))
+  return ""
+}
+
+// ── 2. the company ───────────────────────────────────────────────────────────
+const ALIGN = /\balign(?:s|ed|ing)?\b(?:\s+\w+){0,3}\s+with\b|\bin (?:line|alignment) with\b/i
+const ORG_TRAITS =
+  "mission|vision|values|commitment|dedication|legacy|reputation|history|culture|focus|emphasis|approach|leadership|tradition|excellence|success|growth|passion|investment"
+const ABOUT_ORG = new RegExp(
+  // "The Panthers' focus on...", "USA Hockey's commitment to..."
+  `[A-Z][\\w&.-]*(?:\\s+[A-Z][\\w&.-]*)*['’]s?\\s+(?:${ORG_TRAITS})\\b` +
+  // "Your organization...", "The organization is..."
+  `|^(?:Your|The)\\s+(?:organization|company|team|club|franchise|department|program|programs|mission|work)\\b`,
+)
+
+export function isCompanySentence(s: string): boolean {
+  if (ALIGN.test(s)) return true
+  return ABOUT_ORG.test(s)
+}
+
+// ── 3. the close ─────────────────────────────────────────────────────────────
+const GENERIC_CLOSE =
+  /\bthank you for (?:your )?(?:time|consideration|considering)|\bthanks for (?:your )?(?:time|considering)|\b(?:at|available at) your (?:earliest )?convenience\b|\blook forward to hearing from you\b|\bI hope to (?:speak|hear) (?:with|from) you\b|\bplease (?:feel free to )?(?:contact|reach) (?:me|out)\b|\bI appreciate (?:your|the) (?:time|consideration)\b|\bthank you for reviewing\b/i
+
+export function isGenericClose(s: string): boolean {
+  return GENERIC_CLOSE.test(s)
+}
+
+// ── 7. the first sentence ────────────────────────────────────────────────────
+const OPENER_PHRASES: Array<[RegExp, string]> = [
+  [/\bI am writing to express my (?:strong |sincere )?interest in\b/i, "I am pursuing"],
+  [/\bI want to express my interest in\b/i, "I am pursuing"],
+  [/\b(?:I am|I['’]m) (?:very |so |truly )?excited to apply (?:for|to)\b/i, "I am pursuing"],
+  [/\b(?:I am|I['’]m) (?:very |so |truly )?excited (?:about|by)\b/i, "I am drawn to"],
+  [/\b(?:I am|I['’]m) (?:very |so |truly )?excited to\b/i, "I look forward to the chance to"],
+  [/\bI(?: would|['’]d) like to apply (?:for|to)\b/i, "I am pursuing"],
+  [/\bI(?: am|['’]m) applying (?:for|to)\b/i, "I am pursuing"],
+  [/\bI(?: am|['’]m) (?:very |really |particularly |especially )?interested in\b/i, "I am drawn to"],
+  [/\bPlease accept (?:this letter|my application)(?: as my application)?(?: for)?\b/i, "I am pursuing"],
+]
+
+export function openerPhrase(s: string): RegExp | null {
+  return OPENER_PHRASES.find(([re]) => re.test(s))?.[0] ?? null
+}
+
+export function fixOpener(s: string): string {
+  let out = s
+  for (const [re, to] of OPENER_PHRASES) out = out.replace(re, to)
+  return out
+}
+
+// ── 4. education in the opener ───────────────────────────────────────────────
+const SCHOOL = /\b(?:universit(?:y|ies)|college|institute|school)\b|\b[A-Z]{2,5}\b(?= (?:senior|junior|student|graduate))/i
+const GRAD_PLAN = /\b(?:graduate (?:study|studies|school|degree|program)|master['’]?s|mba|ph\.?d)\b/i
+
+/** Missing pieces of the education status in the first sentence. Empty when it is all there. */
+export function educationGaps(first: string, sources: string): string[] {
+  const out: string[] = []
+  if (!SCHOOL.test(first)) out.push("school and degree")
+  if (GRAD_PLAN.test(sources) && !GRAD_PLAN.test(first)) out.push("graduate school plans")
+  return out
+}
+
+// ── 5. a dated "why this job" sentence ───────────────────────────────────────
+const MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
+const MONTH_YEAR = new RegExp(`\\b(${MONTHS})\\.?\\s+(\\d{4})\\b`, "gi")
+const monthKey = (m: string) => m.toLowerCase().slice(0, 3)
+
+/** Month-year dates in the resume, intake or base letter ("sep 2026"). */
+export function sourceDates(sources: string): Set<string> {
+  const out = new Set<string>()
+  for (const m of String(sources || "").matchAll(MONTH_YEAR)) out.add(`${monthKey(m[1])} ${m[2]}`)
+  return out
+}
+
+/** True when the letter dates an experience with a date from the sources, or the sources have none. */
+export function hasDatedWhy(letter: string, sources: string): boolean {
+  const dates = sourceDates(sources)
+  if (!dates.size) return true
+  for (const m of String(letter || "").matchAll(MONTH_YEAR)) if (dates.has(`${monthKey(m[1])} ${m[2]}`)) return true
+  // A month without its year ("last November", "since September") counts when
+  // the sources date something in that month.
+  const months = new Set([...dates].map((d) => d.split(" ")[0]))
+  const bare = new RegExp(`\\b(?:since|in|last|this|during|from)\\s+(${MONTHS})\\b`, "gi")
+  for (const m of String(letter || "").matchAll(bare)) if (months.has(monthKey(m[1]))) return true
+  return false
+}
+
+// ── 6. the candidate's experience in the posting's words ─────────────────────
+//
+// The cover letter fact check covered numbers, licenses and tools only. A
+// posting word laid over the candidate's own work passed: "I manage
+// merchandise sales, coordinate arena lighting and music, and support event
+// logistics" (USA Hockey letter, 2026-12-08); the resume says "support
+// collegiate hockey game-day operations", "logistics" is the posting's word.
+// Checked: what a sentence says the candidate DID, the part before it turns
+// to the job ("preparing me to...", "for your..."). A word the posting uses
+// and the resume, intake and base letter never do is flagged.
+
+const RELABEL_OK = new Set(
+  `about across also within while their these those this that with from into your have more most other such than
+  them they were will when where which what work team teams role skills strong ability including support supporting
+  ensure ensuring experience experienced hands handson help helped helping daily over during each every events event
+  current currently gaining gained valuable well like role roles position internship intern summer fall spring
+  season seasons skill program programs multiple various several creating create created providing provide
+  provided building build enhancing enhance making required requires essential`.split(/\s+/),
+)
+const TURN = /,?\s*(?:which|preparing|prepared|equip|equips|equipped|that (?:will|would|prepare)|to help|to bring|to contribute|to support|for your|qualities|skills (?:I|that)|and (?:I am|I'm) (?:eager|ready|confident)|eager|ready to|look forward|this (?:role|internship|position|opportunity|program)|your\b|ambition|goal|career|while (?:expanding|building|learning|growing|developing|deepening))/i
+// Any "I <verb>" except wanting, planning or being ("I am eager", "I hope to"):
+// "I bring hands-on experience supporting ... event logistics" (dev,
+// 2026-12-08) used a verb the first list did not have.
+const DID = /\b(?:I|I['’]ve)\s+(?:\w+ly\s+)?(?!(?:am|was|were|want|wanted|hope|plan|look|looking|would|will|can|could|should|seek|wish|aim|believe|feel|know|think|see|appreciate|welcome|thrive|enjoy|value|admire|love|like|am|bring\s+(?:enthusiasm|energy|a\s+passion))\b)[a-z]+\b|\bmy (?:role|work|experience|time) (?:as|at|with|in)\b/
+
+const stem5 = (w: string) => w.toLowerCase().replace(/['’]s$/, "").replace(/s$/, "").slice(0, 5)
+function stems(text: string): Set<string> {
+  const out = new Set<string>()
+  for (const w of String(text || "").toLowerCase().match(/[a-z]{3,}/g) ?? []) out.add(stem5(w))
+  return out
+}
+
+// Work the candidate is often credited with when the resume shows something
+// smaller: flagged in what the candidate did when the resume, intake and base
+// letter never say it, whether or not the posting does ("Volunteering at the
+// Symposium involved ... logistics coordination", Islanders letter,
+// 2026-12-08: the resume says welcomed attendees and gave seating guidance).
+const INFLATED = /\b(?:logistic(?:s|al)?|budget(?:s|ing)?|forecast(?:s|ing)?|analytics|fundrais(?:ing|ed|er)|sponsorships?|partnerships?|marketing|campaigns?|recruit(?:ing|ed|ment)|onboarding|procurement|vendors?|contracts?|negotiat\w*|ticketing|scouting|compliance|inventory|payroll|crm)\b/gi
+
+// Where a sentence starts on what the candidate did: "I <verb>", "my role
+// as", or a sentence-initial "-ing" ("Volunteering at ...", "Having supported").
+function didStart(s: string): number {
+  if (/^[A-Z][a-z]+ing\b/.test(s)) return 0
+  return s.search(DID)
+}
+
+export function findExperienceRelabels(letter: string, src: { profile: string; job: string }): ClaimViolation[] {
+  const profile = stems(src.profile)
+  const job = stems(src.job)
+  const out: ClaimViolation[] = []
+  const seen = new Set<string>()
+  for (const s of sentences(letter)) {
+    const at = didStart(s)
+    if (at < 0) continue
+    const rest = s.slice(at)
+    const cut = rest.search(TURN)
+    const did = cut > 0 ? rest.slice(0, cut) : rest
+    // Names (the company, a team) are not activities.
+    const plain = did.replace(/\b[A-Z][\w&'’.-]*/g, " ").toLowerCase()
+    for (const w of plain.match(/[a-z]{4,}/g) ?? []) {
+      if (RELABEL_OK.has(w)) continue
+      const st = stem5(w)
+      if (profile.has(st) || !job.has(st) || seen.has(st)) continue
+      seen.add(st)
+      out.push({ kind: "relabel", claim: w, sentence: s })
+    }
+    for (const m of plain.matchAll(INFLATED)) {
+      const st = stem5(m[0])
+      if (profile.has(st) || seen.has(st)) continue
+      seen.add(st)
+      out.push({ kind: "relabel", claim: m[0], sentence: s })
+    }
+  }
+  return out
+}
+
+// ── all of it ────────────────────────────────────────────────────────────────
+
+export function findLetterRuleViolations(
+  letter: string,
+  src: { profile: string; job: string; requireEducation?: boolean },
+): ClaimViolation[] {
+  const out: ClaimViolation[] = []
+  const first = firstSentence(letter)
+  if (first && openerPhrase(first)) out.push({ kind: "status", claim: RULE.opener, sentence: first })
+  // Students only: an experienced candidate leads with the role (route prompt).
+  const eduGaps = first && src.requireEducation ? educationGaps(first, src.profile) : []
+  if (eduGaps.length) out.push({ kind: "status", claim: `${RULE.education} (missing: ${eduGaps.join(", ")})`, sentence: first })
+  for (const p of bodyParas(letter)) {
+    for (const s of sentences(p)) {
+      if (isGapSentence(s)) out.push({ kind: "status", claim: RULE.gap, sentence: s })
+      else if (isCompanySentence(s)) out.push({ kind: "status", claim: RULE.company, sentence: s })
+      else if (isGenericClose(s)) out.push({ kind: "status", claim: RULE.close, sentence: s })
+    }
+  }
+  if (!hasDatedWhy(letter, src.profile)) {
+    out.push({ kind: "status", claim: `${RULE.why} (dates in the resume: ${[...sourceDates(src.profile)].join(", ")})`, sentence: "" })
+  }
+  out.push(...findExperienceRelabels(letter, src))
+  return out
+}
+
+/**
+ * Repairs what the retry left. Gap sentences keep their strength clause;
+ * company, "aligns with" and generic-close sentences go; a forbidden opener
+ * phrase is replaced. Education and the dated why sentence cannot be made up
+ * in code: they stay as the retry left them (logged by the route).
+ */
+export function fixLetterRules(letter: string, vs: ClaimViolation[]): string {
+  let out = String(letter || "")
+  for (const v of vs) {
+    if (!v.sentence || !out.includes(v.sentence)) continue
+    if (v.claim === RULE.opener) out = out.replace(v.sentence, fixOpener(v.sentence))
+    else if (v.claim === RULE.gap) out = out.replace(v.sentence, gapRepair(v.sentence))
+    else if (v.claim === RULE.company || v.claim === RULE.close) out = out.replace(v.sentence, "")
+  }
+  return out
+    .split(/\n{2,}/)
+    .map((p) => p.replace(/[ \t]{2,}/g, " ").replace(/ +\n/g, "\n").trim())
+    .filter(Boolean)
+    .join("\n\n")
+}

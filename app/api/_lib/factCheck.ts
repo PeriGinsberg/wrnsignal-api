@@ -715,6 +715,11 @@ function baseNames(base: string): string[] {
       let name = m[0].replace(/['’]s$/, "").trim()
       // Sentence-initial capital proves nothing on its own: "Working with ..."
       if (m.index === 0 && !/\s/.test(name) && !/^[A-Z]{2,6}$/.test(name)) continue
+      // Nor for the first word of a longer run: "Attending the Business of
+      // Sport Symposium" flagged "Attending" (dev, 2026-12-08). An old-company
+      // name at the start of a sentence is still caught by its other words and
+      // by the "written for" company.
+      if (m.index === 0 && /\s/.test(name) && !/^[A-Z]{2,6}\b/.test(name)) name = name.replace(/^\S+\s+/, "")
       const words = name.split(/\s+/).filter((w) => !CARRYOVER_STOP.has(w.toLowerCase().replace(/[^a-z']/g, "")))
       name = words.join(" ")
       if (name.length >= 2) out.add(name)

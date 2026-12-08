@@ -25,6 +25,23 @@ import { createClient } from "@supabase/supabase-js"
 import { findUnsupportedClaims, findCarryover } from "../../app/api/_lib/factCheck"
 import { wordDiff, keptShare, droppedSentences } from "../../lib/text/wordDiff"
 import { splitBaseLetter, educationUnit, educationClause } from "../../lib/coverletter/baseLetterEdit"
+import { findLetterRuleViolations, RULE } from "../../lib/coverletter/letterRules"
+
+// The house rules (lib/coverletter/letterRules.ts), one line each.
+function ruleReport(letter: string, sources: string, job: string): Array<{ rule: string; ok: boolean; detail: string }> {
+  const vs = findLetterRuleViolations(letter, { profile: sources, job, requireEducation: true })
+  const of = (pred: (c: string, k: string) => boolean) => vs.filter((v) => pred(v.claim, v.kind))
+  const row = (rule: string, hits: typeof vs) => ({ rule, ok: !hits.length, detail: hits.map((v) => (v.kind === "relabel" ? v.claim : v.sentence || v.claim).slice(0, 90)).join(" | ") })
+  return [
+    row("1 no gap sentence", of((c) => c === RULE.gap)),
+    row("2 no company description / aligns with", of((c) => c === RULE.company)),
+    row("3 no generic close", of((c) => c === RULE.close)),
+    row("4 full education in the opener", of((c) => c.startsWith(RULE.education))),
+    row("5 dated why-this-job sentence", of((c) => c.startsWith(RULE.why))),
+    row("6 experience in the resume's words", of((_, k) => k === "relabel")),
+    row("7 no 'excited to apply' in the first sentence", of((c) => c === RULE.opener)),
+  ]
+}
 
 const DEV_REF = "zydrqckpwidipwbhrfgd"
 const BASE_URL = process.env.SMOKE_BASE_URL || "http://localhost:3000"
@@ -75,6 +92,7 @@ async function main() {
   const rawBase = readFileSync(basePath, "utf8")
   const onlyJobs = args("--job").map((j) => j.toLowerCase())
   const out = arg("--out")
+  const noBaseFor = args("--no-base-for").map((j) => j.toLowerCase())
 
   const { data: client } = await admin.from("client_profiles").select("id, name, profile_text").eq("email", CLIENT_EMAIL).single()
   if (!client || !/\(TEST COPY\)$/.test(client.name)) throw new Error("test copy not found; run tests/dev-copy first")
@@ -98,8 +116,15 @@ async function main() {
 
     await put()
     const withBase = await call(token, "POST", `/api/coverletter?client_profile_id=${client.id}`, { application_id: app.id })
-    await call(token, "DELETE", basePathUrl)
-    const noBase = await call(token, "POST", `/api/coverletter?client_profile_id=${client.id}`, { application_id: app.id })
+    const wantNoBase = !noBaseFor.length || noBaseFor.includes(String(app.company_name).toLowerCase())
+    let noBase: any = null
+    if (wantNoBase) {
+      await call(token, "DELETE", basePathUrl)
+      noBase = await call(token, "POST", `/api/coverletter?client_profile_id=${client.id}`, { application_id: app.id })
+    }
+    const rulesWith = ruleReport(withBase.letter, `${sources}\n${base}`, run!.job_description)
+    const rulesWithout = noBase ? ruleReport(noBase.letter, sources, run!.job_description) : []
+    for (const r of [...rulesWith, ...rulesWithout]) failed ||= !r.ok
 
     const letter: string = withBase.letter
     const claims = findUnsupportedClaims(letter, { profile: `${sources}\n${base}`, job: run!.job_description, allowJobNumbers: true })
@@ -112,7 +137,13 @@ async function main() {
 
     console.log(`\n################ ${app.company_name} | ${app.job_title} (JobFit ${app.signal_decision} ${app.signal_score})`)
     console.log(`\n=== WITH base (reused: ${withBase.reused}) ===\n${letter}`)
-    console.log(`\n=== WITHOUT base (reused: ${noBase.reused}) ===\n${noBase.letter}`)
+    if (noBase) console.log(`\n=== WITHOUT base (reused: ${noBase.reused}) ===\n${noBase.letter}`)
+    const showRules = (label: string, rs: typeof rulesWith) => {
+      console.log(`\n=== Rules, ${label} ===`)
+      for (const r of rs) console.log(`  ${r.ok ? "pass" : "FAIL"}  ${r.rule}${r.ok ? "" : `: ${r.detail}`}`)
+    }
+    showRules("with base", rulesWith)
+    if (noBase) showRules("without base", rulesWithout)
     console.log("\n=== Checks (with base) ===")
     console.log(`carryover: ${fail ? "FAIL" : "pass"} | flagged: ${JSON.stringify(carry.map((v) => v.claim))} | "${writtenFor}" words left: ${JSON.stringify(writtenForLeft)}`)
     console.log("unsupported claims:", JSON.stringify(claims.map((v) => v.claim)))
@@ -123,17 +154,19 @@ async function main() {
     failed ||= !eduKept
     console.log(`education sentence kept word for word: ${eduKept ? "pass" : "FAIL"}`)
     console.log("em or en dashes:", /[—–]/.test(letter), "| contact:", JSON.stringify(withBase.contact))
-    console.log("words:", letter.split(/\s+/).length, "with base,", String(noBase.letter).split(/\s+/).length, "without | kept from base:", `${Math.round(keptShare(parts) * 100)}%`)
+    console.log("words:", letter.split(/\s+/).length, "with base,", noBase ? String(noBase.letter).split(/\s+/).length : "-", "without | kept from base:", `${Math.round(keptShare(parts) * 100)}%`)
     console.log("taken out of the base:")
     for (const t of droppedSentences(parts)) console.log("  -", t)
 
     const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    const rulesHtml = (rs: typeof rulesWith) => `<table class="rules">${rs.map((r) => `<tr><td class="${r.ok ? "ok" : "bad"}">${r.ok ? "pass" : "FAIL"}</td><td>${esc(r.rule)}${r.ok ? "" : `<br><small>${esc(r.detail)}</small>`}</td></tr>`).join("")}</table>`
     const marked = parts.filter((p) => p.kind !== "removed").map((p) => (p.kind === "added" ? `<mark>${esc(p.text)}</mark>` : esc(p.text))).join("")
     page.push(`<h2>${esc(app.company_name)}: ${esc(app.job_title)} <small>JobFit ${app.signal_decision} ${app.signal_score}</small></h2>
 <p class="meta">Kept from base: <b>${Math.round(keptShare(parts) * 100)}%</b> &middot; carryover: <b class="${fail ? "bad" : "ok"}">${fail ? "FAIL " + esc(JSON.stringify([...carry.map((v) => v.claim), ...writtenForLeft])) : "none"}</b> &middot; education kept: <b class="${eduKept ? "ok" : "bad"}">${eduKept ? "yes" : "NO"}</b> &middot; unsupported claims: ${claims.length ? esc(JSON.stringify(claims.map((v) => v.claim))) : "none"}</p>
 <div class="cols"><div><h3>With base letter <small>(highlight = new wording)</small></h3><pre>${marked}</pre>
 <h4>Taken out of the base</h4><ul>${droppedSentences(parts).map((t) => `<li><s>${esc(t)}</s></li>`).join("")}</ul></div>
-<div><h3>Without base letter</h3><pre>${esc(String(noBase.letter))}</pre></div></div>`)
+<div><h3>Without base letter</h3>${noBase ? `<pre>${esc(String(noBase.letter))}</pre>` : "<p><i>Not generated for this job.</i></p>"}</div></div>
+<div class="cols"><div>${rulesHtml(rulesWith)}</div><div>${noBase ? rulesHtml(rulesWithout) : ""}</div></div>`)
   }
 
   await put()
@@ -142,7 +175,7 @@ async function main() {
     writeFileSync(out, `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Base cover letter test</title><style>
 body{font:14px/1.5 system-ui,sans-serif;margin:24px;color:#1b2430}h2{margin-top:36px;border-top:1px solid #ccd;padding-top:16px}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:24px}pre{white-space:pre-wrap;font:inherit;background:#f6f7f9;padding:14px;border-radius:6px}
-mark{background:rgba(45,212,191,.3)}.bad{color:#b42318}.ok{color:#067647}.meta{color:#445}small{color:#667;font-weight:normal}s{color:#667}
+mark{background:rgba(45,212,191,.3)}.rules td{padding:2px 8px;vertical-align:top}.bad{color:#b42318}.ok{color:#067647}.meta{color:#445}small{color:#667;font-weight:normal}s{color:#667}
 </style></head><body><h1>${client.name.replace(/&/g, "&amp;").replace(/</g, "&lt;")}: base letter vs no base</h1>
 <h3>Base letter as saved (written for ${saved.written_for})</h3><pre>${base.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>${page.join("\n")}</body></html>`)
     console.log("Side by side:", out)
