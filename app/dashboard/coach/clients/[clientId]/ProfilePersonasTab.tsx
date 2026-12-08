@@ -800,6 +800,227 @@ export default function ProfilePersonasTab({
           )}
         </div>
       )}
+
+      <BaseCoverLetterCard clientId={clientId} getToken={getToken} />
+    </div>
+  )
+}
+
+// ──────────────────────────────────────────────────────────────
+// Base cover letter (coach only)
+//   GET/PUT/DELETE /api/coach/clients/[clientId]/base-cover-letter
+//   Uploads go through POST /api/resume-upload (text only, stores nothing).
+// Cover letters for this client are then adapted from this letter.
+// ──────────────────────────────────────────────────────────────
+
+type BaseLetter = {
+  letter_text: string
+  written_for: string | null
+  source: "paste" | "docx" | "pdf" | "txt"
+  source_filename: string | null
+  updated_at: string
+}
+
+function BaseCoverLetterCard({ clientId, getToken }: { clientId: string; getToken: () => Promise<string | null> }) {
+  const [base, setBase] = useState<BaseLetter | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const [confirmRemove, setConfirmRemove] = useState(false)
+  const [draft, setDraft] = useState("")
+  const [writtenFor, setWrittenFor] = useState("")
+  const [source, setSource] = useState<BaseLetter["source"]>("paste")
+  const [filename, setFilename] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const url = `/api/coach/clients/${clientId}/base-cover-letter`
+
+  async function call(method: "GET" | "PUT" | "DELETE", body?: unknown) {
+    const token = await getToken()
+    if (!token) throw new Error("Not authenticated")
+    const res = await fetch(url, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    const j = await res.json().catch(() => ({}))
+    if (!res.ok || !j.ok) throw new Error(j.error || `Request failed (${res.status})`)
+    return j.baseLetter as BaseLetter | null
+  }
+
+  useEffect(() => {
+    let live = true
+    call("GET")
+      .then((b) => { if (live) setBase(b) })
+      .catch((e) => { if (live) setMsg(e.message) })
+      .finally(() => { if (live) setLoaded(true) })
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId])
+
+  function startEdit() {
+    setDraft(base?.letter_text ?? "")
+    setWrittenFor(base?.written_for ?? "")
+    setSource("paste")
+    setFilename(null)
+    setMsg(null)
+    setEditing(true)
+  }
+
+  async function upload(file: File) {
+    if (file.size > 5 * 1024 * 1024) { setMsg("File too large (max 5MB)"); return }
+    const ext = (file.name.split(".").pop() || "").toLowerCase()
+    setBusy(true)
+    setMsg(null)
+    try {
+      const token = await getToken()
+      if (!token) { setMsg("Not authenticated"); return }
+      const fd = new FormData()
+      fd.append("file", file)
+      const res = await fetch("/api/resume-upload", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: fd })
+      const data = await res.json()
+      if (res.ok && data.text) {
+        setDraft(data.text)
+        setSource(ext === "pdf" ? "pdf" : ext === "txt" ? "txt" : "docx")
+        setFilename(file.name)
+        setMsg("Letter extracted. Check the text, then save.")
+      } else {
+        setMsg(String(data.error || "Extraction failed").replace(/resume/gi, "letter"))
+      }
+    } catch {
+      setMsg("Upload failed")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function save() {
+    if (!draft.trim()) { setMsg("Paste or upload a letter first."); return }
+    setBusy(true)
+    setMsg(null)
+    try {
+      setBase(await call("PUT", { letter_text: draft, written_for: writtenFor, source, source_filename: filename }))
+      setEditing(false)
+    } catch (e: any) {
+      setMsg(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove() {
+    setBusy(true)
+    setMsg(null)
+    try {
+      await call("DELETE")
+      setBase(null)
+      setConfirmRemove(false)
+    } catch (e: any) {
+      setMsg(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const small = { ...btnSecondary, fontSize: TYPE.secondary, padding: "7px 14px", borderRadius: 10 }
+
+  return (
+    <div style={{ marginTop: 28 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
+        <div style={{ ...eyebrow, color: T.INK_LINK }}>BASE COVER LETTER</div>
+        {loaded && !editing && !base && (
+          <button onClick={startEdit} style={{ ...small, color: T.INK_EMPHASIS, borderColor: "rgba(254,176,106,0.3)" }}>
+            + Add base letter
+          </button>
+        )}
+      </div>
+
+      <div style={{ ...card, padding: 20 }}>
+        <div style={{ fontSize: TYPE.secondary, color: T.MUTED, marginBottom: 12 }}>
+          Cover letters for this client are adapted from this letter: same voice, story and close, rewritten for each new job.
+        </div>
+
+        {!loaded && <div style={{ fontSize: TYPE.secondary, color: T.DIM }}>Loading…</div>}
+
+        {loaded && !editing && !base && (
+          <div style={{ fontSize: TYPE.secondary, color: T.DIM }}>No base letter. Cover letters are written from scratch.</div>
+        )}
+
+        {loaded && !editing && base && (
+          <div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px", fontSize: TYPE.secondary, color: T.MUTED, marginBottom: 10 }}>
+              <span><span style={{ color: T.DIM }}>Written for:</span> {base.written_for || "not given"}</span>
+              <span><span style={{ color: T.DIM }}>Source:</span> {base.source_filename || base.source}</span>
+              <span><span style={{ color: T.DIM }}>Updated:</span> {new Date(base.updated_at).toLocaleDateString()}</span>
+            </div>
+            <div
+              style={{
+                fontSize: TYPE.secondary, color: T.TEXT, lineHeight: "20px", whiteSpace: "pre-wrap",
+                maxHeight: expanded ? "none" : 120, overflow: "hidden",
+              }}
+            >
+              {base.letter_text}
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 12, alignItems: "center", flexWrap: "wrap" }}>
+              <button onClick={() => setExpanded((x) => !x)} style={small}>{expanded ? "Collapse" : "View full letter"}</button>
+              <button onClick={startEdit} style={small}>Replace</button>
+              {!confirmRemove ? (
+                <button onClick={() => setConfirmRemove(true)} style={{ ...small, color: T.ERROR }}>Remove</button>
+              ) : (
+                <>
+                  <span style={{ fontSize: TYPE.secondary, color: T.ERROR }}>Remove the base letter?</span>
+                  <button onClick={remove} disabled={busy} style={{ ...small, color: T.ERROR }}>Yes, remove</button>
+                  <button onClick={() => setConfirmRemove(false)} style={small}>Keep it</button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {editing && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <FieldRow labelText="Written for (company, optional)">
+              <input
+                type="text"
+                style={input}
+                placeholder="The company this letter was first written for"
+                value={writtenFor}
+                onChange={(e) => setWrittenFor(e.target.value)}
+              />
+            </FieldRow>
+            <FieldRow labelText="Letter">
+              <textarea
+                style={{ ...textarea, minHeight: 220 }}
+                placeholder="Paste the client's cover letter here, or upload a file."
+                value={draft}
+                onChange={(e) => { setDraft(e.target.value); if (source !== "paste" && !filename) setSource("paste") }}
+              />
+            </FieldRow>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.docx,.txt"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) void upload(f)
+                e.target.value = ""
+              }}
+            />
+            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <button onClick={save} disabled={busy} style={{ ...btnPrimary, fontSize: TYPE.secondary, padding: "8px 16px", borderRadius: 10 }}>
+                {busy ? "Working…" : "Save base letter"}
+              </button>
+              <button onClick={() => fileRef.current?.click()} disabled={busy} style={small}>Upload .docx, .pdf or .txt</button>
+              <button onClick={() => { setEditing(false); setMsg(null) }} disabled={busy} style={small}>Cancel</button>
+              {filename && <span style={{ fontSize: TYPE.secondary, color: T.DIM }}>{filename}</span>}
+            </div>
+          </div>
+        )}
+
+        {msg && <div style={{ fontSize: TYPE.secondary, color: msg.startsWith("Letter extracted") ? T.SUCCESS : T.ERROR, marginTop: 10 }}>{msg}</div>}
+      </div>
     </div>
   )
 }

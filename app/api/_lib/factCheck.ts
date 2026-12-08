@@ -21,7 +21,7 @@
 //     asks for it ("not yet licensed", "obtain my Series 7", "requires CFA").
 //     The posting is never a source for these: it always names them.
 
-export type ClaimKind = "number" | "license" | "tool" | "status" | "relabel"
+export type ClaimKind = "number" | "license" | "tool" | "status" | "relabel" | "carryover"
 
 export interface ClaimViolation {
   kind: ClaimKind
@@ -684,6 +684,72 @@ export function useCompanyName(text: string, company: string, src: { profile: st
   // Longest first: "SCS Financial" before "SCS".
   for (const w of [...wrong].sort((a, b) => b.length - a.length)) {
     out = out.replace(new RegExp(`\\b${esc(w)}['’]s\\b`, "g"), possessive).replace(new RegExp(`\\b${esc(w)}\\b`, "g"), name)
+  }
+  return out
+}
+
+// ── carryover from a base cover letter ───────────────────────────────────────
+//
+// A letter adapted from the client's base letter must not keep anything about
+// the company the base was written for. Flagged: a name in the base letter (a
+// capitalized run or an acronym, or the "written for" company) that the
+// resume, intake and new job posting never use, when it shows up in the new
+// letter. The candidate's own employers, school and name are in the resume,
+// so they pass.
+
+const CARRYOVER_STOP = new Set(
+  `i i'm i've i'd my me we our you your dear hiring manager managers team committee recruiter recruiting
+  talent acquisition sincerely regards best thank thanks respectfully warmly cordially yours kind
+  mr mrs ms dr the a an and in at for to of on with as this that these it its as from by
+  january february march april may june july august september october november december
+  monday tuesday wednesday thursday friday saturday sunday summer fall spring winter
+  linkedin email phone resume cover letter`.split(/\s+/),
+)
+
+const nameRe = /\b(?:[A-Z][\w&'’.-]*(?:\s+(?:of|and|&|the)?\s*[A-Z][\w&'’.-]*)*|[A-Z]{2,6})\b/g
+
+function baseNames(base: string): string[] {
+  const out = new Set<string>()
+  for (const s of sentences(base)) {
+    for (const m of s.matchAll(nameRe)) {
+      let name = m[0].replace(/['’]s$/, "").trim()
+      // Sentence-initial capital proves nothing on its own: "Working with ..."
+      if (m.index === 0 && !/\s/.test(name) && !/^[A-Z]{2,6}$/.test(name)) continue
+      const words = name.split(/\s+/).filter((w) => !CARRYOVER_STOP.has(w.toLowerCase().replace(/[^a-z']/g, "")))
+      name = words.join(" ")
+      if (name.length >= 2) out.add(name)
+    }
+  }
+  return [...out]
+}
+
+export function findCarryover(
+  letter: string,
+  src: { base: string; writtenFor?: string | null; allowed: string },
+): ClaimViolation[] {
+  const allowed = String(src.allowed || "").toLowerCase()
+  const inAllowed = (w: string) => new RegExp(`\\b${esc(w.toLowerCase())}\\b`).test(allowed)
+  const cands = new Set<string>()
+  for (const n of baseNames(src.base)) {
+    // "Goldman Sachs Asset Management": any word the new context never uses.
+    for (const w of n.split(/\s+/)) {
+      const bare = w.replace(/[^\w&]/g, "")
+      if (bare.length < 2 || CARRYOVER_STOP.has(bare.toLowerCase()) || inAllowed(bare)) continue
+      cands.add(bare)
+    }
+  }
+  for (const w of String(src.writtenFor || "").split(/\s+/)) {
+    const bare = w.replace(/[^\w&]/g, "")
+    if (bare.length >= 2 && !CARRYOVER_STOP.has(bare.toLowerCase()) && !inAllowed(bare)) cands.add(bare)
+  }
+  const out: ClaimViolation[] = []
+  for (const s of sentences(String(letter || ""))) {
+    for (const c of cands) {
+      // Names are capitalized: "partners" in plain prose is not "Partners".
+      if (new RegExp(`\\b${esc(c)}\\b`).test(s)) {
+        out.push({ kind: "carryover", claim: c, sentence: s })
+      }
+    }
   }
   return out
 }

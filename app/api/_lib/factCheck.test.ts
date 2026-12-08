@@ -3,7 +3,8 @@
 // 2026-12-07 dev audit, plus the wordings that must stay allowed. Run:
 //   npx tsx app/api/_lib/factCheck.test.ts
 
-import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName } from "./factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover } from "./factCheck"
+import { wordDiff, keptShare } from "../../../lib/text/wordDiff"
 
 const PROFILE = `Northfield Investment Partners, Summer Analyst
 - Reconciled position and cash activity across portfolio accounts against custodian records to ensure reporting accuracy
@@ -132,6 +133,45 @@ company("affiliate name without a possessive", "Name the specific tasks SCS Fina
 company("a team name is not a firm", "Mirror the Wealth Management team's language.", "IEQ Capital", "IEQ Capital seeks an Associate for its Wealth Management team.", "Mirror the Wealth Management team's language.")
 company("the company itself stays", "This mirrors IEQ's Associate duties.", "IEQ Capital", "IEQ Capital seeks an Associate. IEQ's clients...", "This mirrors IEQ's Associate duties.")
 company("the candidate's employer stays", "Retitle your Northfield's bullets.", "IEQ Capital", "Northfield is a peer firm.", "Retitle your Northfield's bullets.")
+
+// Carryover from a base cover letter: the old company must not survive.
+const BASE = `Dear Hiring Team,
+
+As a recent Economics graduate from Dartmouth College, I was drawn to Goldman Sachs Asset Management because of its Marcus platform and its commitment to client service.
+
+At Northfield Investment Partners, I reconciled position and cash activity across portfolio accounts.
+
+Thank you for your consideration.
+Sincerely,
+Jordan Bergman`
+const ALLOWED = `${RESUME}\nDartmouth College, Bachelor of Arts in Economics\nJordan Bergman\nIEQ Capital seeks an Associate for its Wealth Management team.`
+function carry(label: string, letter: string, writtenFor: string | null, want: string[]) {
+  const got = findCarryover(letter, { base: BASE, writtenFor, allowed: ALLOWED }).map((v) => v.claim)
+  const ok = JSON.stringify(got) === JSON.stringify(want)
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} ${label}`)
+  if (!ok) console.log(`      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`)
+}
+carry("old company and its product carried over",
+  "I was drawn to IEQ Capital, much as Goldman Sachs and its Marcus platform once drew me.", "Goldman Sachs",
+  ["Goldman", "Sachs", "Marcus"])
+carry("clean adaptation passes",
+  "As a recent Economics graduate from Dartmouth College, I was drawn to IEQ Capital and its Wealth Management team. At Northfield Investment Partners, I reconciled position and cash activity. Sincerely, Jordan Bergman", "Goldman Sachs",
+  [])
+carry("plain words are not names",
+  "I enjoy working with partners and asset owners across the platform.", null, [])
+
+// What changed vs the base letter.
+{
+  const parts = wordDiff("I admire Goldman Sachs.\n\nThank you.", "I admire IEQ Capital.\n\nThank you.")
+  const added = parts.filter((p) => p.kind === "added").map((p) => p.text.trim()).join("|")
+  const removed = parts.filter((p) => p.kind === "removed").map((p) => p.text.trim()).join("|")
+  const rebuilt = parts.filter((p) => p.kind !== "removed").map((p) => p.text).join("")
+  const ok = added === "IEQ Capital." && removed === "Goldman Sachs." && rebuilt === "I admire IEQ Capital.\n\nThank you." && Math.round(keptShare(parts) * 100) === 67
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} word diff marks the new company, keeps paragraphs`)
+  if (!ok) console.log("      got", JSON.stringify({ added, removed, rebuilt, kept: keptShare(parts) }))
+}
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

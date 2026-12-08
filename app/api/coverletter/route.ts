@@ -11,7 +11,8 @@ import { getCandidateTargeting } from "@/lib/candidateTargeting"
 import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
-import { findUnsupportedClaims, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findUnsupportedClaims, findCarryover, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats } from "@/lib/coverletter/baseLetterEdit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -25,6 +26,9 @@ const MISSING = "__MISSING__"
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
 const COVERLETTER_PROMPT_VERSION = "coverletter_v6i_factcheck_2026_12_07"
+// Letters adapted from the client's base cover letter use their own prompt
+// and version, so adding the feature leaves every other cached letter valid.
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v8_2026_12_08"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -482,6 +486,21 @@ export async function POST(req: Request) {
       )
     }
 
+    // The client's base cover letter, if their coach saved one
+    // (client_base_cover_letters). With one, the letter is adapted from it.
+    let baseLetter: { letter_text: string; written_for: string | null } | null = null
+    {
+      const { data: baseRow, error: baseErr } = await supabaseAdmin
+        .from("client_base_cover_letters")
+        .select("letter_text, written_for")
+        .eq("client_profile_id", profileId)
+        .maybeSingle()
+      if (baseErr) console.warn("client_base_cover_letters lookup failed in coverletter:", baseErr.message)
+      else if (baseRow && typeof baseRow.letter_text === "string" && baseRow.letter_text.trim()) {
+        baseLetter = { letter_text: baseRow.letter_text.trim(), written_for: baseRow.written_for ?? null }
+      }
+    }
+
     // Contact resolution. DB column wins over regex for name; DB column
     // is the only server source for email (regex fallback removed per
     // docs/Features/cover-letter-header-investigation.md — auth email
@@ -504,6 +523,9 @@ export async function POST(req: Request) {
         resume: resumeText || MISSING,
         persona_id: activePersonaId || MISSING,
         writing_sample: writingSample || MISSING,
+        // Only present with a base letter, so letters without one keep their
+        // cache. Replacing the base letter makes a new letter.
+        ...(baseLetter ? { base_letter: baseLetter } : {}),
       },
       upstream: {
         jobfit: jobfitContext || MISSING,
@@ -523,6 +545,7 @@ export async function POST(req: Request) {
       system: {
         coverletter_prompt_version: COVERLETTER_PROMPT_VERSION,
         model_id: MODEL_ID,
+        ...(baseLetter ? { base_letter_prompt_version: BASE_LETTER_PROMPT_VERSION } : {}),
       },
     }
 
@@ -555,20 +578,7 @@ export async function POST(req: Request) {
       )
     }
 
-    const system = `
-You are WRNSignal by Workforce Ready Now (Cover Letter module).
-
-Write a recruiter-ready cover letter that reads like it was written by a strong college student or early-career candidate.
-
-STYLE RULES (DEFAULT):
-- Direct, confident, human, and recruiter-ready.
-- No corporate buzzwords.
-- No em dashes.
-- Short paragraphs. Easy to scan.
-- 220-320 words max.
-- Build ONE clear job-specific story. Do not wander.
-
-CANDIDATE STATUS BRANCHING (HARD — applies to the WHOLE letter, not just the opener):
+    const statusRules = `CANDIDATE STATUS BRANCHING (HARD — applies to the WHOLE letter, not just the opener):
 
 A CANDIDATE STATUS value is provided in the user prompt with one of three values: "student", "graduated", or "unknown". This value is computed by code from the candidate's graduation date and is AUTHORITATIVE — do not reason about dates yourself; CANDIDATE STATUS is the only source of truth on lifecycle position. The candidate's lifecycle position must match this value in every paragraph of the letter, not just the opener.
 
@@ -597,7 +607,22 @@ If CANDIDATE STATUS = "graduated":
 
 If CANDIDATE STATUS = "unknown":
 - No structured signal was extractable for this candidate. Read the resume carefully and infer their lifecycle position from dates and degree language.
-- If the most recent graduation date appears to be in the past relative to today, default to the "graduated" framing rules above. If a current or future grad date appears with no degree-completion language, default to "student".
+- If the most recent graduation date appears to be in the past relative to today, default to the "graduated" framing rules above. If a current or future grad date appears with no degree-completion language, default to "student".`
+
+    const system = `
+You are WRNSignal by Workforce Ready Now (Cover Letter module).
+
+Write a recruiter-ready cover letter that reads like it was written by a strong college student or early-career candidate.
+
+STYLE RULES (DEFAULT):
+- Direct, confident, human, and recruiter-ready.
+- No corporate buzzwords.
+- No em dashes.
+- Short paragraphs. Easy to scan.
+- 220-320 words max.
+- Build ONE clear job-specific story. Do not wander.
+
+${statusRules}
 
 OPENING RULE (HARD):
 - The first paragraph establishes WHO the person is in relation to THIS role (per CANDIDATE STATUS BRANCHING above), then connects to WHY this specific company/role matters to them.
@@ -678,16 +703,114 @@ Write the cover letter following the system rules.
 Return JSON only. No markdown. No commentary.
 `.trim()
 
+    // With a base letter: an edit of the client's own letter, not a new one.
+    // The base sets voice, story, order and close; the new job sets company,
+    // role, why-this-role and which resume proof points lead. Everything about
+    // the company the base was written for goes.
+    const writtenFor = baseLetter?.written_for?.trim() || ""
+    const baseSystem = `
+You are WRNSignal by Workforce Ready Now (Cover Letter module).
+
+You are adapting the candidate's own BASE COVER LETTER to a new job. The base letter is the candidate's voice and story. This is an edit, not a rewrite. The base letter is given with every sentence numbered ([P2.3] = paragraph 2, sentence 3). For EVERY numbered sentence, decide:
+- "keep": the sentence goes into the new letter exactly as written. Choose keep whenever the sentence is still true and fits the new job. This is the default.
+- "rewrite": only when the sentence (a) names or describes the old company, (b) says why the candidate wants the old role or company, (c) carries a proof point the new job makes clearly less relevant, or (d) breaks a STYLE or CANDIDATE STATUS rule below. Write the replacement in the candidate's own voice, about the same length, saying the same kind of thing. Change only what has to change: a greeting changes only the name in it.
+- "drop": only when the sentence is about the old company and has no equivalent for the new one.
+
+Keep the close: its sentences are "keep" unless they name the old company.
+You may add at most 2 new sentences (inserts), each placed after a numbered sentence in an existing paragraph, for example one honest sentence about a gap from the Job Fit strategy. Never add a paragraph.
+
+ADAPT (for the new job):
+- The company name, the role title, and any team or function named.
+- The "why this role and this company" sentences: rewrite them for the NEW company and role, using only what the NEW job description says.
+- Which resume proof points the fit paragraphs use: choose the resume evidence that matters most for this job (see the Job Fit strategy and Positioning context). You may swap a proof point for another one from the resume, described as the resume describes it.
+- A rewrite never reuses the wording of another base sentence: each fact appears once in the letter. The opener is rewritten from the base opener, not from a later sentence.
+- Never state a preference, passion, goal or interest (a department, a team, "my passion for marketing") that the base letter, resume or intake does not state. If the job lists several departments or tracks, do not pick one for the candidate.
+
+STRIP (from the base letter):
+- Everything specific to the company the base letter was written for${writtenFor ? ` ("${writtenFor}")` : " (work out which company that was from the base letter)"}: its name, people, products, clients, deals, culture, mission, history, location, and any figure about it. Replace a sentence with the new company's equivalent only when the new job description supports it; otherwise remove it.
+- The new letter never mentions the old company.
+
+STYLE (these win over the base letter):
+- No em dashes or en dashes.
+- Never open with "I am excited to apply", "I'm excited", "I am writing to express", "I want to express my interest", "Please accept", "I am interested in", "I would like to apply" or "I am applying for". If the base letter opens that way, rewrite only the opener.
+- The role or company appears within the first two sentences.
+- 220-350 words. If the base is longer, cut proof points, not the voice.
+
+${statusRules}
+CANDIDATE STATUS wins over the base letter: if the base letter calls the candidate a student and the status is "graduated", fix every such phrase.
+
+${FACT_RULE}
+For this letter, the base letter also counts as the candidate's own record, but only for facts about the candidate. Nothing the base letter says about the old company is a fact for the new letter. Figures quoted from the NEW job description about the job itself are fine.
+Describe each experience as the resume or the base letter describes it. Do not restate it in the job's terms when those terms name a different activity. Do not name a company, stock, sector, client or figure the resume, intake or base letter does not name about the candidate.
+
+SIGNAL RULE:
+- Use Job Fit and Positioning to choose which proof points lead and the angle for "why this role". Never to add facts.
+
+OUTPUT:
+Return VALID JSON ONLY, with one entry in "edits" for every numbered sentence, in order:
+{
+  "edits": [
+    { "id": "P1.1", "action": "keep" },
+    { "id": "P1.2", "action": "rewrite", "text": "the new sentence" },
+    { "id": "P2.4", "action": "drop" }
+  ],
+  "inserts": [ { "after": "P3.2", "text": "a new sentence" } ]
+}
+`.trim()
+
+    const baseUnits = baseLetter ? splitBaseLetter(baseLetter.letter_text) : []
+    const baseUser = baseLetter
+      ? `
+BASE COVER LETTER, NUMBERED (verbatim${writtenFor ? `; written for ${writtenFor}` : ""}):
+${numberedBaseLetter(baseUnits)}
+
+CANDIDATE INTAKE (verbatim):
+${profileText}
+
+${buildCandidateStatusBlock(candidateStatus)}
+
+RESUME (verbatim):
+${resumeText}
+
+NEW JOB DESCRIPTION (verbatim):
+${jobText}
+
+${coverLetterStrategyBlock ? coverLetterStrategyBlock + "\n" : ""}
+JOB FIT CONTEXT (use for angle only, not new facts):
+${jobfitContext ? JSON.stringify(jobfitContext, null, 2) : "None provided."}
+
+POSITIONING CONTEXT (use for angle only, not new facts):
+${positioningContext ? JSON.stringify(positioningContext, null, 2) : "None provided."}
+
+TASK:
+Adapt the base cover letter to the new job following the system rules: one keep, rewrite or drop for every numbered sentence.
+Return JSON only. No markdown. No commentary.
+`.trim()
+      : ""
+
+    const promptSystem = baseLetter ? baseSystem : system
+    const promptUser = baseLetter ? baseUser : user
+
     const writeLetter = async (userText: string) => {
       const resp = await client.responses.create({
         model: "gpt-4.1-mini",
         input: [
-          { role: "system", content: system },
+          { role: "system", content: promptSystem },
           { role: "user", content: userText },
         ],
       })
       const raw = extractOutputText(resp)
       const parsed = safeJsonParse(raw)
+      // Base letter: the code assembles the letter from the edits, so a kept
+      // sentence is the client's own wording, exactly.
+      if (baseLetter) {
+        if (!parsed || !Array.isArray((parsed as any).edits)) {
+          console.warn("[coverletter] base letter edits missing; keeping the base as is", { raw: String(raw).slice(0, 200) })
+        }
+        // A rewrite that borrows a kept sentence's opening loses that
+        // opening (fixRepeats); a retry did not stop it in the dev test.
+        return fixRepeats(applyBaseEdits(baseUnits, parsed), baseLetter.letter_text)
+      }
       return parsed && typeof parsed === "object" && isNonEmptyString((parsed as any).letter)
         ? String((parsed as any).letter).trim()
         : String(raw || "").trim()
@@ -696,15 +819,41 @@ Return JSON only. No markdown. No commentary.
     // Fact check, one retry. The letter may quote the job's own figures; any
     // other number, and every license, tool or result, must be in the resume
     // or intake. Sentences that still fail after the retry are removed.
-    const facts = { profile: `${profileText}\n${resumeText}`, job: jobText, allowJobNumbers: true }
-    let letter = await writeLetter(user)
-    const firstViolations = findUnsupportedClaims(letter, facts)
+    // With a base letter, its facts count too, and nothing may carry over from
+    // the company it was written for (findCarryover).
+    const facts = {
+      profile: `${profileText}\n${resumeText}${baseLetter ? `\n${baseLetter.letter_text}` : ""}`,
+      job: jobText,
+      allowJobNumbers: true,
+    }
+    // A base letter's own opener can break the house style; kept verbatim it
+    // would slip through, so it counts as a rejected claim too.
+    const FORBIDDEN_OPENER =
+      /^(?:I am excited to apply|I'm excited|I am writing to express|I want to express my interest|Please accept|I am interested in|I would like to apply|I am applying for)/i
+    const openerViolations = (text: string): ClaimViolation[] => {
+      const first = text.split(/\n\s*\n/).map((p) => p.trim()).find((p) => !/^dear\b/i.test(p) && !/^[^.!?\n]{0,80},$/.test(p)) ?? ""
+      const sentence = first.split(/(?<=[.!?])\s+/)[0] ?? ""
+      return FORBIDDEN_OPENER.test(sentence) ? [{ kind: "status", claim: "forbidden opener", sentence }] : []
+    }
+    const checkLetter = (text: string) => [
+      ...(baseLetter ? openerViolations(text) : []),
+      ...findUnsupportedClaims(text, facts),
+      ...(baseLetter
+        ? findCarryover(text, {
+            base: baseLetter.letter_text,
+            writtenFor: baseLetter.written_for,
+            allowed: `${profileText}\n${resumeText}\n${jobText}`,
+          })
+        : []),
+    ]
+    let letter = await writeLetter(promptUser)
+    const firstViolations = checkLetter(letter)
     if (firstViolations.length) {
       console.warn("[coverletter] unsupported claims, retrying once", { claims: firstViolations })
       letter = await writeLetter(
-        `${user}\n\nREJECTED: your previous letter made these claims, which the resume and intake do not support. Rewrite the letter without them and do not invent replacements:\n${describeViolations(firstViolations)}`,
+        `${promptUser}\n\nREJECTED: your previous letter made these claims, which the resume and intake${baseLetter ? " (and the base letter, about the candidate)" : ""} do not support${baseLetter ? ", or kept these names from the old company, or broke a style rule" : ""}. ${baseLetter ? "Return the edits JSON again, rewriting or dropping the sentences that carry them," : "Rewrite the letter without them"} and do not invent replacements:\n${describeViolations(firstViolations)}`,
       )
-      const left = findUnsupportedClaims(letter, facts)
+      const left = checkLetter(letter)
       if (left.length) {
         console.warn("[coverletter] removing sentences with unsupported claims", { claims: left })
         letter = removeSentences(letter, left)
@@ -721,7 +870,11 @@ Return JSON only. No markdown. No commentary.
         positioning: Boolean(positioningContext),
         writing_sample: Boolean(writingSample),
         cover_letter_strategy: Boolean(coverLetterStrategyBlock),
+        base_letter: Boolean(baseLetter),
       },
+      // The base letter this one was adapted from, for the coach's "what
+      // changed" view. Absent when there was no base letter.
+      ...(baseLetter ? { based_on: { letter_text: baseLetter.letter_text, written_for: baseLetter.written_for } } : {}),
     }
 
     // Resolve the jobfit run this letter is for, most-reliable-source first:

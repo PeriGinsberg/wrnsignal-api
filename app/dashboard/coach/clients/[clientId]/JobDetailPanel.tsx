@@ -25,6 +25,7 @@ import { useCallback, useEffect, useState } from "react"
 import { SPACE, TYPE } from "../../../../../lib/theme/surfaces"
 import { T, btnPrimary, btnSecondary, eyebrow, textarea } from "../../../../../lib/dashboard-theme"
 import { getSupabaseBrowser } from "../../../../../lib/supabase-browser"
+import { wordDiff, keptShare, droppedSentences } from "../../../../../lib/text/wordDiff"
 
 export type PanelSection = "jobfit" | "positioning" | "coverletter"
 
@@ -180,6 +181,7 @@ function CoverLetterSection({ coverLetter }: { coverLetter: any }) {
     return <Empty>Cover letter not generated for this job.</Empty>
   }
   const letter = typeof coverLetter.letter === "string" ? coverLetter.letter : null
+  const base = typeof coverLetter.based_on?.letter_text === "string" ? coverLetter.based_on.letter_text : null
   const contact = coverLetter.contact
   const contactLines: [string, string][] =
     contact && typeof contact === "object"
@@ -197,9 +199,53 @@ function CoverLetterSection({ coverLetter }: { coverLetter: any }) {
           ))}
         </div>
       )}
-      {letter
-        ? <div style={{ fontSize: TYPE.secondary, color: T.TEXT, lineHeight: "20px", whiteSpace: "pre-wrap" }}>{letter}</div>
-        : <Empty>No letter body on this run.</Empty>}
+      {letter && base
+        ? <BaseLetterChanges letter={letter} base={base} writtenFor={str(coverLetter.based_on?.written_for)} />
+        : letter
+          ? <div style={{ fontSize: TYPE.secondary, color: T.TEXT, lineHeight: "20px", whiteSpace: "pre-wrap" }}>{letter}</div>
+          : <Empty>No letter body on this run.</Empty>}
+    </div>
+  )
+}
+
+// A letter adapted from the client's base cover letter: new wording is
+// highlighted; what was taken out of the base is listed under it.
+function BaseLetterChanges({ letter, base, writtenFor }: { letter: string; base: string; writtenFor: string }) {
+  const [showChanges, setShowChanges] = useState(true)
+  const parts = wordDiff(base, letter)
+  const removed = droppedSentences(parts)
+  const kept = Math.round(keptShare(parts) * 100)
+  return (
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 10, fontSize: TYPE.secondary, color: T.MUTED }}>
+        <span>
+          Adapted from the base letter{writtenFor ? ` (written for ${writtenFor})` : ""}. {kept}% of its wording kept.
+        </span>
+        <button
+          onClick={() => setShowChanges((x) => !x)}
+          style={{ ...btnSecondary, fontSize: TYPE.micro, padding: "4px 10px", borderRadius: 8 }}
+        >
+          {showChanges ? "Hide changes" : "Show changes"}
+        </button>
+      </div>
+      <div style={{ fontSize: TYPE.secondary, color: T.TEXT, lineHeight: "20px", whiteSpace: "pre-wrap" }}>
+        {showChanges
+          ? parts.filter((p) => p.kind !== "removed").map((p, i) =>
+              p.kind === "added"
+                ? <mark key={i} style={{ background: "rgba(45,212,191,0.22)", color: "inherit", borderRadius: 3, padding: "0 1px" }}>{p.text}</mark>
+                : <span key={i}>{p.text}</span>)
+          : letter}
+      </div>
+      {showChanges && removed.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <div style={{ ...eyebrow, fontSize: TYPE.micro, color: T.DIM, marginBottom: 6 }}>TAKEN OUT OF THE BASE LETTER</div>
+          {removed.map((text, i) => (
+            <div key={i} style={{ fontSize: TYPE.secondary, color: T.MUTED, textDecoration: "line-through", marginBottom: 4 }}>
+              {text}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
