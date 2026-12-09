@@ -27,10 +27,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v12c_vague_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v12d_nobullet_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v15c_vague_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v15d_nobullet_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)

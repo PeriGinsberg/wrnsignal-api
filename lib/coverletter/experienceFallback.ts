@@ -5,7 +5,8 @@
 //   - with a base letter: to her own base sentence it came from, old-company
 //     names stripped; failing that, her base sentence about the same role
 //   - without one (or when the base has nothing): to the resume bullet's own
-//     wording, "At Dogtown, I coordinated appointments across ..."
+//     wording, "At Dogtown, I coordinated appointments across ...", only when
+//     the sentence names that resume role
 // It is deleted only when the fallback fails too. And a resume role the first
 // draft mentioned never disappears from the letter: keepRoles adds a fallback
 // sentence for it back.
@@ -142,8 +143,11 @@ export function experienceFallback(
       if (ok(s)) return { text: s, source: "base sentence" }
     }
   }
+  // A sentence that names no resume role gets no bullet: guessing one put
+  // the Ice Hockey Club bullet where a Dogtown sentence was (Peri,
+  // 2026-12-09). It is deleted instead.
   const mentioned = rolesIn(sentence, opts.roles)
-  const hit = bestBullet(sentence, mentioned.length ? mentioned : opts.roles)
+  const hit = mentioned.length ? bestBullet(sentence, mentioned) : null
   if (hit) {
     const s = bulletSentence(hit.role, hit.bullet)
     if (ok(s)) return { text: s, source: "resume bullet" }

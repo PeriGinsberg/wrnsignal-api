@@ -68,6 +68,9 @@ eq("a cut that leaves a dangling word is not clean",
     "I study history.\n\nI support race-day operations at the Rowing Club. At Paws Place, I coordinated appointments across grooming and boarding services using scheduling software.\n\nI want a career in sport.")
 }
 
+eq("a failing sentence that names no resume role gets no bullet",
+  experienceFallback("This experience taught me to organize schedules and appointments for camp logistics.", { oldNames: [], roles, fails: never }),
+  null)
 eq("experience sentences: a role named, or a start on her background; not a goal sentence",
   [
     isExperienceSentence("These roles required clear communication.", roles),
