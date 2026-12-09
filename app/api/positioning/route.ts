@@ -91,6 +91,7 @@ import { createdBy } from "@/lib/collab/scope"
 import { corsOptionsResponse, withCorsJson } from "../_lib/cors"
 import { computeKeywordCoverage } from "../_lib/keywordCoverage"
 import { findUnsupportedClaims, findImportedJobTerms, removeClaimPhrases, describeViolations, droppedAdvisedContent, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { addedQualifiers } from "@/lib/coverletter/letterRules"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -827,7 +828,11 @@ Return JSON only. No markdown. No extra text.
       .map((w: any) => [w?.keyword, w?.lead, w?.action].filter((x) => typeof x === "string").join(" "))
     const droppedWhyContent = (before: string, after: string): ClaimViolation[] => {
       const words = droppedAdvisedContent(before, after, whyTexts)
-      return words.length ? [{ kind: "relabel", claim: `drops "${words.join(" ")}", which the Why advice says to add or keep`, sentence: after }] : []
+      return [
+        ...(words.length ? [{ kind: "relabel" as const, claim: `drops "${words.join(" ")}", which the Why advice says to add or keep`, sentence: after }] : []),
+        // "primary", "lead", "sole"... the original bullet never had.
+        ...addedQualifiers(before, after).map((q) => ({ kind: "relabel" as const, claim: q, sentence: after })),
+      ]
     }
     const positioningViolations = (p: any): ClaimViolation[] => {
       const vs: ClaimViolation[] = []

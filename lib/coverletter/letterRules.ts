@@ -114,10 +114,51 @@ function buildsRequiredSkill(s: string, job: string): boolean {
   return learnsNamedSystem(s, jobStems)
 }
 
+// "While my profile strongly emphasizes content creation ..., I recognize
+// that Warren Wilson requires direct hands-on operations involvement", "prepares
+// me to quickly master these responsibilities" (Warren Wilson rerun, dev
+// 2026-12-09).
+const GAP_CONTRAST =
+  /\b(?:recogni[sz]e|understand|realize|know|acknowledge|appreciate)\s+(?:that\s+)?(?:[\w’'&-]+\s+){0,5}?(?:requires?|needs?|calls? for|demands?|expects?)\s+(?:more\s+|a\s+)?(?:direct|hands-on|formal|deeper|additional|more)\b|\b(?:learn|master|pick up|get up to speed (?:on|with))\s+(?:these|those|the required|the necessary|such)\b/i
+
 /** A sentence saying the candidate lacks, is new to, or still has to build a skill. */
 export function isGapSentence(s: string, job = ""): boolean {
   if (!/\b(?:I|my|me)\b/.test(s)) return false
-  return GAP.test(s) || GAP_NEW.test(s) || GAP_SECONDARY.test(s) || buildsRequiredSkill(s, job)
+  return GAP.test(s) || GAP_NEW.test(s) || GAP_SECONDARY.test(s) || GAP_CONTRAST.test(s) || buildsRequiredSkill(s, job)
+}
+
+// ── sentences left pointing at nothing ───────────────────────────────────────
+// "This technical familiarity prepares me...", "These design skills
+// provide...": the sentence they pointed back to was cut by the repair
+// (Warren Wilson rerun, dev 2026-12-09).
+const BACK_REF =
+  /^(?:This|These|That|Those|Such)\s+(?:(?:[\w-]+\s+){0,2}?(?:experience|exposure|familiarity|skills?|skill set|background|work|knowledge|expertise|foundation|training|combination|blend|mix|versatility|abilit(?:y|ies)|responsibilit(?:y|ies)|efforts?|achievements?|accomplishments?)\b|(?:has|have|had|gave|taught|prepared|helped|built|developed|sharpened|strengthened|equipped|allowed|enabled|deepened|honed)\b)/
+
+function paraSentences(letter: string): string[][] {
+  return letter.split(/\n{2,}/).map((p) => sentences(p))
+}
+
+/** Drops a back-reference sentence whose preceding sentence (in `before`) is gone from `after`. */
+export function dropOrphanedReferences(before: string, after: string): string {
+  const prevIn = (text: string) => {
+    const m = new Map<string, string>()
+    for (const ss of paraSentences(text)) ss.forEach((s, i) => m.set(s, i ? ss[i - 1] : ""))
+    return m
+  }
+  const was = prevIn(before)
+  let out = after
+  for (let guard = 0; guard < 5; guard++) {
+    const now = prevIn(out)
+    const orphan = [...now.entries()].find(([s, prev]) => BACK_REF.test(s) && was.has(s) && was.get(s) !== "" && was.get(s) !== prev)
+    if (!orphan) break
+    out = out
+      .replace(orphan[0], "")
+      .split(/\n{2,}/)
+      .map((p) => p.replace(/[ \t]{2,}/g, " ").trim())
+      .filter(Boolean)
+      .join("\n\n")
+  }
+  return out
 }
 
 /** The strength left once the gap goes: the clause after the gap, else nothing. */
@@ -196,6 +237,21 @@ export function unsupportedQualifiers(s: string, sources: string): string[] {
     if (!backed) out.push(m[1])
   }
   return out
+}
+
+/**
+ * A resume bullet rewrite that adds a qualifier the original bullet never had:
+ * "Served as on-site athletic communications contact for NCAA Division 1
+ * events" became "...acted as the primary communications contact during NCAA
+ * Division 1 events" (Positioning, Warren Wilson rerun, dev 2026-12-09).
+ */
+export function addedQualifiers(before: string, after: string): string[] {
+  const had = new Set((String(before || "").toLowerCase().match(/[a-z]+/g) ?? []))
+  const out = new Set<string>()
+  for (const m of String(after || "").matchAll(new RegExp(`\\b(?:a|an|the|as|my|our)\\s+(${QUALIFIERS})\\b`, "gi"))) {
+    if (!had.has(m[1].toLowerCase())) out.add(m[1])
+  }
+  return [...out]
 }
 
 function dropQualifier(s: string, word: string): string {

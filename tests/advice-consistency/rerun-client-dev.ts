@@ -19,7 +19,7 @@ import { writeFileSync } from "node:fs"
 import { createClient } from "@supabase/supabase-js"
 import { runJobFitForProfile } from "../../app/api/_lib/runJobFitForProfile"
 import { findUnsupportedClaims, findRiskClaims, riskLackText, droppedAdvisedContent } from "../../app/api/_lib/factCheck"
-import { findLetterRuleViolations } from "../../lib/coverletter/letterRules"
+import { findLetterRuleViolations, addedQualifiers } from "../../lib/coverletter/letterRules"
 
 const DEV_REF = "zydrqckpwidipwbhrfgd"
 const BASE = process.env.SMOKE_BASE_URL || "http://localhost:3000"
@@ -115,6 +115,7 @@ async function main() {
       whyClaimsRisk: why.map((w, i) => ({ why: i + 1, claims: findRiskClaims(`${w.lead} ${w.action}`, risks.map(riskLackText), profile).map((v) => v.claim) })).filter((x) => x.claims.length),
       positioningDropsWhy: (pos.resume_bullet_edits ?? []).map((e: any) => droppedAdvisedContent(e.before, e.after, whyTexts)).filter((d: string[]) => d.length),
       positioningFacts: (pos.resume_bullet_edits ?? []).flatMap((e: any) => findUnsupportedClaims(e.after, { profile }).map((v) => `${v.kind} "${v.claim}"`)),
+      positioningQualifiers: (pos.resume_bullet_edits ?? []).flatMap((e: any) => addedQualifiers(e.before, e.after)),
       letterFacts: findUnsupportedClaims(cl.letter, { profile, job: jobText, allowJobNumbers: true }).map((v) => `${v.kind} "${v.claim}"`),
       letterRules: findLetterRuleViolations(cl.letter, { profile, job: jobText }).map((v) => v.claim),
     }

@@ -12,7 +12,7 @@ import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
 import { findUnsupportedClaims, findCarryover, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
-import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, sourceDates, addNextStep, RULE } from "@/lib/coverletter/letterRules"
+import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, sourceDates, addNextStep, dropOrphanedReferences, RULE } from "@/lib/coverletter/letterRules"
 import { experienceFallback, isExperienceSentence, keepRoles, parseResumeRoles } from "@/lib/coverletter/experienceFallback"
 import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, keepGapStrength, educationUnit } from "@/lib/coverletter/baseLetterEdit"
 
@@ -924,6 +924,7 @@ Return JSON only. No markdown. No commentary.
       }
       if (left.length) {
         console.warn("[coverletter] repairing after retry", { claims: left })
+        const beforeRepair = letter
         // House rules first: a gap sentence keeps its strength clause, a
         // company, "aligns with" or generic-close sentence goes, a forbidden
         // first-sentence phrase is replaced, a missing grad plan is added in
@@ -993,6 +994,9 @@ Return JSON only. No markdown. No commentary.
           .map((p) => p.replace(/[ \t]{2,}/g, " ").trim())
           .filter(Boolean)
           .join("\n\n")
+        // A "This experience..." sentence whose sentence before it was cut
+        // goes too.
+        letter = dropOrphanedReferences(beforeRepair, letter)
       }
       // A resume role the first draft mentioned stays in the letter: one
       // fallback sentence comes back for any role the retry or the repair

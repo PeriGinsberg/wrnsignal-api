@@ -2,7 +2,7 @@
 // Tests for the cover letter house rules. Run:
 //   npx tsx lib/coverletter/letterRules.test.ts
 
-import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, isGapSentence, unsupportedQualifiers, RULE } from "./letterRules"
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, isGapSentence, unsupportedQualifiers, dropOrphanedReferences, addedQualifiers, RULE } from "./letterRules"
 
 let pass = 0
 let fail = 0
@@ -204,6 +204,27 @@ eq("vague filler about the job is flagged",
       isGapSentence("I aim to build a career in sports management, and this internship lets me apply my skills and deepen my experience in event operations.", job2),
     ],
     [true, true, true, true, false, false, false])
+  eq("gap: 'I recognize the job requires more hands-on...' and 'master these responsibilities'",
+    [
+      isGapSentence("While my profile strongly emphasizes content creation, I recognize that Warren Wilson requires direct hands-on operations involvement during game days.", job2),
+      isGapSentence("My on-site experience prepares me to quickly master these responsibilities.", job2),
+      isGapSentence("I understand the importance of clear game notes, and I prepared them for 15+ teams.", job2),
+    ],
+    [true, true, false])
+  const before = "I used StatCrew daily to compile statistics. This technical familiarity prepares me for reporting.\n\nI designed posters in Photoshop. These design skills give me a foundation.\n\nThis experience shaped me."
+  eq("a bullet rewrite may not add a qualifier the bullet never had",
+    [
+      addedQualifiers("Served as on-site athletic communications contact for NCAA Division 1 events", "Managed on-site media materials and acted as the primary communications contact during NCAA Division 1 events"),
+      addedQualifiers("Assist in daily tasks while being a primary contact for 4 NCAA Division 1 programs", "Serve as the primary contact for four NCAA Division 1 programs"),
+      addedQualifiers("Led intern team while assisting with media interviews", "Led an intern team through media interviews"),
+    ],
+    [["primary"], [], []])
+  eq("a back-reference whose sentence before it was cut goes; one that kept its sentence stays",
+    [
+      dropOrphanedReferences(before, "This technical familiarity prepares me for reporting.\n\nI designed posters in Photoshop. These design skills give me a foundation.\n\nThis experience shaped me."),
+      dropOrphanedReferences(before, before),
+    ],
+    ["I designed posters in Photoshop. These design skills give me a foundation.\n\nThis experience shaped me.", before])
 }
 {
   const resume = "Primary athletic communications contact for multiple varsity programs\n• Served as on-site athletic communications contact for 50+ events\n• Assist in daily tasks while being a primary contact for 4 NCAA Division 1 programs"
