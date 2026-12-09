@@ -209,8 +209,9 @@ eq("vague filler about the job is flagged",
       isGapSentence("While my profile strongly emphasizes content creation, I recognize that Warren Wilson requires direct hands-on operations involvement during game days.", job2),
       isGapSentence("My on-site experience prepares me to quickly master these responsibilities.", job2),
       isGapSentence("I understand the importance of clear game notes, and I prepared them for 15+ teams.", job2),
+      isGapSentence("My quick learning of these systems will support my adaption to new software tools.", job2),
     ],
-    [true, true, false])
+    [true, true, false, true])
   const before = "I used StatCrew daily to compile statistics. This technical familiarity prepares me for reporting.\n\nI designed posters in Photoshop. These design skills give me a foundation.\n\nThis experience shaped me."
   eq("an 'aligns with' clause goes, not the sentence it ends",
     [

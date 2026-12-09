@@ -119,7 +119,7 @@ function buildsRequiredSkill(s: string, job: string): boolean {
 // me to quickly master these responsibilities" (Warren Wilson rerun, dev
 // 2026-12-09).
 const GAP_CONTRAST =
-  /\b(?:recogni[sz]e|understand|realize|know|acknowledge|appreciate)\s+(?:that\s+)?(?:[\w’'&-]+\s+){0,5}?(?:requires?|needs?|calls? for|demands?|expects?)\s+(?:more\s+|a\s+)?(?:direct|hands-on|formal|deeper|additional|more)\b|\b(?:learn|master|pick up|get up to speed (?:on|with))\s+(?:these|those|the required|the necessary|such)\b/i
+  /\b(?:recogni[sz]e|understand|realize|know|acknowledge|appreciate)\s+(?:that\s+)?(?:[\w’'&-]+\s+){0,5}?(?:requires?|needs?|calls? for|demands?|expects?)\s+(?:more\s+|a\s+)?(?:direct|hands-on|formal|deeper|additional|more)\b|\b(?:learn(?:ing)?|master(?:ing)?|pick(?:ing)? up|get(?:ting)? up to speed (?:on|with))\s+(?:of\s+)?(?:these|those|the required|the necessary|such)\b/i
 
 /** A sentence saying the candidate lacks, is new to, or still has to build a skill. */
 export function isGapSentence(s: string, job = ""): boolean {
