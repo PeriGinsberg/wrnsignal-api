@@ -514,10 +514,10 @@ export default function SignalJobAnalysis() {
             return {
                 text:
                     n +
-                    " characters \u2014 good, paste the full posting if you have it",
+                    " characters. Good, paste the full posting if you have it",
                 ready: false,
             }
-        return { text: n + " characters \u2014 ready to analyze", ready: true }
+        return { text: n + " characters, ready to analyze", ready: true }
     }
 
     return (
@@ -772,7 +772,7 @@ function InputState({
                 >
                     Paste any job description. SIGNAL breaks down what the role
                     really demands, how competitive the pool is, and what hiring
-                    managers expect {"\u2014"} but don't say.
+                    managers expect but don't say.
                 </div>
 
                 {/* Intel banner */}
@@ -808,7 +808,7 @@ function InputState({
                         <strong style={{ color: C.blue, fontWeight: 600 }}>
                             This is market intelligence, not a personal score.
                         </strong>{" "}
-                        The analysis is based on the job and company {"\u2014"}{" "}
+                        The analysis is based on the job and company,{" "}
                         not your specific background. To find out how YOU
                         compare to this role, you'll need full SIGNAL access.
                     </div>
@@ -976,7 +976,7 @@ function InputState({
                     <textarea
                         value={jd}
                         onChange={(e) => setJd(e.target.value)}
-                        placeholder="Paste the full job posting here \u2014 title, responsibilities, requirements, company info. The more you include, the better the analysis."
+                        placeholder="Paste the full job posting here: title, responsibilities, requirements, company info. The more you include, the better the analysis."
                         style={textareaStyle}
                     />
                     <div
@@ -1072,7 +1072,7 @@ function InputState({
                                 marginBottom: 2,
                             }}
                         >
-                            Skip ahead {"\u2014"} get full SIGNAL access
+                            Skip ahead: get full SIGNAL access
                         </div>
                         <div
                             style={{
