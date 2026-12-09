@@ -340,8 +340,14 @@ function rolePhrase(title: string, company: string): string {
   if (company) t = t.replace(new RegExp(`^${company.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+`, "i"), "")
   const intern = t.match(/^Intern(?:ship)?\s*[,:-]\s*(.+)$/i)
   if (intern) t = `${intern[1].trim()} internship`
+  // "in the Assistant Director of Athletics / Director of Athletic
+  // Communications." is not a sentence (prod 2026-12-09): a bare job title
+  // needs a noun after it. One that already ends on one keeps its words.
+  if (t && !ROLE_NOUN_END.test(t)) t = `${t} role`
   return t
 }
+
+const ROLE_NOUN_END = /\b(?:internship|internships|program|programme|role|position|fellowship|apprenticeship|rotation|co-op|opportunity)\.?$/i
 
 /**
  * The next-step sentence code adds when the retry still left it out:

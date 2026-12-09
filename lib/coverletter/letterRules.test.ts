@@ -263,6 +263,20 @@ eq("the code-written next step names company and role",
     "I look forward to discussing how I can contribute to USA Hockey in the Hockey Development Operations internship.",
     "I look forward to discussing how I can contribute to your team.",
   ])
+// Prod 2026-12-09: a plain job title left the sentence without its noun.
+eq("the code-written next step is a sentence for a plain job title",
+  [
+    nextStepSentence("Warren Wilson", "Assistant Director of Athletics / Director of Athletic Communications"),
+    nextStepSentence("Acme Bank", "Analyst"),
+    nextStepSentence("Florida Panthers", "Florida Panthers 2027 Summer Internship Program"),
+    nextStepSentence("Acme Bank", "Analyst Role"),
+  ],
+  [
+    "I look forward to discussing how I can contribute to Warren Wilson in the Assistant Director of Athletics / Director of Athletic Communications role.",
+    "I look forward to discussing how I can contribute to Acme Bank in the Analyst role.",
+    "I look forward to discussing how I can contribute to the Florida Panthers in the 2027 Summer Internship Program.",
+    "I look forward to discussing how I can contribute to Acme Bank in the Analyst Role.",
+  ])
 eq("addNextStep adds a last paragraph when missing, and leaves a good close alone",
   [addNextStep("I study.\n\nBuilding a career is my goal.", "USA Hockey", "").endsWith("my goal.\n\nI look forward to discussing how I can contribute to USA Hockey."), addNextStep(GOOD, "USA Hockey", "") === GOOD],
   [true, true])
