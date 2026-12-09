@@ -190,6 +190,17 @@ function stems(text: string): Set<string> {
 // 2026-12-08: the resume says welcomed attendees and gave seating guidance).
 const INFLATED = /\b(?:logistic(?:s|al)?|budget(?:s|ing)?|forecast(?:s|ing)?|analytics|fundrais(?:ing|ed|er)|sponsorships?|partnerships?|marketing|campaigns?|recruit(?:ing|ed|ment)|onboarding|procurement|vendors?|contracts?|negotiat\w*|ticketing|scouting|compliance|inventory|payroll|crm)\b/gi
 
+// Stretches with no posting word to catch them, checked anywhere in a sentence
+// about the candidate ("I am comfortable troubleshooting ... and operational
+// oversight", "During my time coordinating operations at Dogtown", USA Hockey
+// letters, 2026-12-08). Each is fine when the resume, intake or base letter
+// says it: the second pattern is what the sources must contain.
+const INFLATED_PHRASES: [RegExp, RegExp][] = [
+  [/\boperational oversight\b/i, /\boperational oversight\b/i],
+  [/\btroubleshoot\w*/i, /\btroubleshoot/i],
+  [/\bcoordinat\w* (?:the )?operations\b/i, /\bcoordinat\w* (?:the )?operations\b/i],
+]
+
 // Where a sentence starts on what the candidate did: "I <verb>", "my role
 // as", or a sentence-initial "-ing" ("Volunteering at ...", "Having supported").
 function didStart(s: string): number {
@@ -203,6 +214,18 @@ export function findExperienceRelabels(letter: string, src: { profile: string; j
   const out: ClaimViolation[] = []
   const seen = new Set<string>()
   for (const s of sentences(letter)) {
+    if (/\b(?:I|my|me)\b/.test(s)) {
+      const cut = s.search(TURN)
+      const about = cut > 0 ? s.slice(0, cut) : s
+      for (const [said, source] of INFLATED_PHRASES) {
+        const m = about.match(said)
+        if (!m || source.test(src.profile) || seen.has(m[0].toLowerCase())) continue
+        seen.add(m[0].toLowerCase())
+        // The word check below does not flag the same word again.
+        for (const w of m[0].toLowerCase().split(/\s+/)) seen.add(stem5(w))
+        out.push({ kind: "relabel", claim: m[0], sentence: s })
+      }
+    }
     const at = didStart(s)
     if (at < 0) continue
     const rest = s.slice(at)

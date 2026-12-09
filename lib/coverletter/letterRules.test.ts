@@ -96,5 +96,14 @@ eq("repair: \"As a senior\" goes on with I",
   fixDanglingOpener("As a senior at the University of Florida pursuing a B.A. in Sociology, a Sports Management certificate, and graduate study, this internship caught my attention."),
   "I am a senior at the University of Florida pursuing a B.A. in Sociology, a Sports Management certificate, and graduate study, and this internship caught my attention.")
 
+eq("stretch phrases are flagged in any sentence about the candidate",
+  findLetterRuleViolations(GOOD.replace("Building a career", "I am comfortable troubleshooting in fast-paced environments while maintaining operational oversight. During my time coordinating operations at Dogtown, I used scheduling software. Building a career"), { profile: RESUME, job: JOB })
+    .filter((v) => v.kind === "relabel").map((v) => v.claim),
+  ["operational oversight", "troubleshooting", "coordinating operations"])
+eq("a stretch phrase the resume uses is fine",
+  findLetterRuleViolations(GOOD.replace("Building a career", "I troubleshoot ticket scanners. Building a career"), { profile: RESUME + "\nTroubleshoot ticket scanners on game days.", job: JOB })
+    .filter((v) => v.kind === "relabel").length,
+  0)
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
