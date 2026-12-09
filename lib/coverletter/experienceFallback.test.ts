@@ -1,7 +1,7 @@
 // npx tsx lib/coverletter/experienceFallback.test.ts
 // Synthetic resume and letters only: no client data.
 
-import { parseResumeRoles, rolesIn, experienceFallback, keepRoles, stripNames, bulletSentence } from "./experienceFallback"
+import { parseResumeRoles, rolesIn, isExperienceSentence, experienceFallback, keepRoles, stripNames, bulletSentence } from "./experienceFallback"
 
 let pass = 0
 let fail = 0
@@ -67,6 +67,15 @@ eq("a cut that leaves a dangling word is not clean",
     r.letter,
     "I study history.\n\nI support race-day operations at the Rowing Club. At Paws Place, I coordinated appointments across grooming and boarding services using scheduling software.\n\nI want a career in sport.")
 }
+
+eq("experience sentences: a role named, or a start on her background; not a goal sentence",
+  [
+    isExperienceSentence("These roles required clear communication.", roles),
+    isExperienceSentence("Beyond operations, my experience leading the swim team built my confidence.", roles),
+    isExperienceSentence("I booked visits at Paws Place.", roles),
+    isExperienceSentence("Being part of this internship will help me gain valuable industry insights.", roles),
+  ],
+  [true, true, true, false])
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

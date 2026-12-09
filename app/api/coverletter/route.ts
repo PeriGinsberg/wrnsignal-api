@@ -12,8 +12,8 @@ import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
 import { findUnsupportedClaims, findCarryover, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
-import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, isAboutCandidate, RULE } from "@/lib/coverletter/letterRules"
-import { experienceFallback, keepRoles, parseResumeRoles } from "@/lib/coverletter/experienceFallback"
+import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, RULE } from "@/lib/coverletter/letterRules"
+import { experienceFallback, isExperienceSentence, keepRoles, parseResumeRoles } from "@/lib/coverletter/experienceFallback"
 import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, keepGapStrength, educationUnit } from "@/lib/coverletter/baseLetterEdit"
 
 export const runtime = "nodejs"
@@ -27,10 +27,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v11_fallback_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v11b_fallback_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v14_fallback_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v14b_fallback_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -941,7 +941,7 @@ Return JSON only. No markdown. No commentary.
           return undefined
         }
         const fallBack = (sentence: string): string => {
-          if (sentence === firstSentence(letter) || !isAboutCandidate(sentence)) return ""
+          if (sentence === firstSentence(letter) || !isExperienceSentence(sentence, roles)) return ""
           const fb = experienceFallback(sentence, {
             origin: originOf(sentence),
             base: baseLetter?.letter_text,

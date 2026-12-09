@@ -252,10 +252,6 @@ const INFLATED_PHRASES: [RegExp, RegExp][] = [
 const ABOUT_CANDIDATE =
   /\b(?:I|my|me)\b|^(?:This|That|These|Those|Such|Both)\s+(?:[\w-]+\s+)?(?:experiences?|background|training|roles?|work|responsibilit(?:y|ies)|skills?)\b|^[A-Z][a-z]+ing\b/
 
-export function isAboutCandidate(s: string): boolean {
-  return ABOUT_CANDIDATE.test(s)
-}
-
 // Where a sentence starts on what the candidate did: "I <verb>", "my role
 // as", or a sentence-initial "-ing" ("Volunteering at ...", "Having supported").
 function didStart(s: string): number {

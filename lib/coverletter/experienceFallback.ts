@@ -10,7 +10,7 @@
 // draft mentioned never disappears from the letter: keepRoles adds a fallback
 // sentence for it back.
 
-import { splitSentences, isAboutCandidate } from "./letterRules"
+import { splitSentences } from "./letterRules"
 import { removeClaimPhrases } from "@/app/api/_lib/factCheck"
 
 export type ResumeRole = { title: string; org: string; bullets: string[] }
@@ -110,6 +110,18 @@ export function stripNames(text: string, names: string[]): string {
 
 const norm = (t: string) => t.replace(/\s+/g, " ").trim()
 
+// "These roles required...", "This experience taught me...", "My experience
+// leading..." name her background; "Being part of this internship will help
+// me..." is about the job and her goal, so it gets no fallback (dev
+// 2026-12-09: it was swapped for an unrelated resume bullet).
+const ON_BACKGROUND =
+  /^(?:(?:Beyond|Through|In|With|During)\b[^,]*,\s*)?(?:This|That|These|Those|Such|Both|My)\s+(?:[\w-]+\s+){0,2}?(?:experiences?|roles?|background|work|responsibilit(?:y|ies)|training|time)\b/i
+
+/** A sentence about her experience: it names a resume role or starts on her background. */
+export function isExperienceSentence(s: string, roles: ResumeRole[]): boolean {
+  return rolesIn(s, roles).length > 0 || ON_BACKGROUND.test(s)
+}
+
 export function experienceFallback(
   sentence: string,
   opts: {
@@ -124,7 +136,7 @@ export function experienceFallback(
   if (opts.base) {
     const tries = opts.origin
       ? [opts.origin]
-      : splitSentences(opts.base).filter((b) => isAboutCandidate(b) && rolesIn(b, rolesIn(sentence, opts.roles)).length)
+      : splitSentences(opts.base).filter((b) => isExperienceSentence(b, opts.roles) && rolesIn(b, rolesIn(sentence, opts.roles)).length)
     for (const t of tries) {
       const s = stripNames(t, opts.oldNames)
       if (ok(s)) return { text: s, source: "base sentence" }
@@ -156,7 +168,7 @@ export function keepRoles(
     const was = splitSentences(firstDraft).filter((s) => rolesIn(s, [role]).length)
     let fb: Fallback | null = null
     if (opts.base) {
-      for (const b of splitSentences(opts.base).filter((s) => isAboutCandidate(s) && rolesIn(s, [role]).length)) {
+      for (const b of splitSentences(opts.base).filter((s) => isExperienceSentence(s, opts.roles) && rolesIn(s, [role]).length)) {
         const s = stripNames(b, opts.oldNames)
         if (s && !out.includes(s) && !opts.fails(s)) {
           fb = { text: s, source: "base sentence" }
