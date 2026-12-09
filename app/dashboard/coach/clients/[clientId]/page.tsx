@@ -2047,7 +2047,7 @@ export default function CoachClientPage() {
                     </div>
                     <div style={{ fontSize: TYPE.secondary, color: T.MUTED, lineHeight: "18px" }}>
                       Your strengths tell you what to lead with. Your risks tell you what to address.
-                      This is how you stand out — most applicants never do this work.
+                      This is how you stand out.
                     </div>
                   </div>
                 </div>
