@@ -2,6 +2,7 @@
 //
 //   Copy:   node --use-system-ca --env-file=.env.local tests/dev-copy/copy-client-from-prod.mjs copy <prod_profile_id>
 //   Remove: node --use-system-ca --env-file=.env.local tests/dev-copy/copy-client-from-prod.mjs remove
+//   A second copy: add --email <name>@dev.local to either command (default jasyn.test@dev.local).
 //
 // PROD is read with GET only (PROD_SUPABASE_URL / PROD_SUPABASE_SERVICE_ROLE_KEY
 // from the environment). DEV writes refuse to run unless SUPABASE_URL is the
@@ -11,7 +12,9 @@
 // dev-only email and phone blanked, so nothing can reach the real person.
 
 const DEV_REF = "zydrqckpwidipwbhrfgd"
-const TEST_EMAIL = "jasyn.test@dev.local"
+const emailArg = process.argv.indexOf("--email")
+const TEST_EMAIL = emailArg > 0 ? process.argv[emailArg + 1] : "jasyn.test@dev.local"
+if (!/@dev\.local$/.test(TEST_EMAIL ?? "")) throw new Error("--email must end in @dev.local")
 const TEST_TAG = "test-copy"
 const COACH_EMAIL = "peri+democoach@workforcereadynow.com"
 
