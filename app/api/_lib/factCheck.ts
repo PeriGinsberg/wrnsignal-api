@@ -163,6 +163,60 @@ export function findUnsupportedClaims(text: string, src: FactSources): ClaimViol
       if (!isClaimed(s, m.index)) continue
       add({ kind: "tool", claim: m[0], sentence: s })
     }
+    // A result moved to other work.
+    for (const v of findMovedResults(s, profile)) add(v)
+  }
+  return out
+}
+
+// ── results stay with their work ─────────────────────────────────────────────
+//
+// The resume says "Produced 20+ feature stories, developed social media
+// content to increase fan engagement": the engagement came from the social
+// media content. The letter and Positioning both wrote "produced feature
+// stories and game recaps to increase fan engagement" (Warren Wilson, preview
+// 2026-12-09). A result the resume states is flagged when the work in front
+// of it shares nothing with the work the resume puts in front of it.
+
+const RESULT =
+  /\b(?:to\s+)?(?:increas\w*|boost\w*|driv(?:e|es|ing)|drove|grow(?:s|ing)?|grew|improv\w*|expand\w*|enhanc\w*|rais(?:e|es|ed|ing)|strengthen\w*|maximiz\w*|elevat\w*)\s+((?:[\w'’-]+\s+){0,3}?[\w'’-]+?)(?=\s+(?:for|across|through|by|at|in|among|with|while|and|to|on|of)\b|\s*[,.;:)]|\s*$)/gi
+
+function resultStems(t: string): string[] {
+  return (t.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !RELABEL_STOP.has(w)).map(stem)
+}
+
+// The work just before a result: the clause after the last comma or
+// semicolon, or the clause before it when the result opens its own clause
+// ("..., increasing fan engagement").
+function workBefore(text: string, at: number): string {
+  const parts = text.slice(0, at).split(/[,;]/)
+  let w = parts.pop() ?? ""
+  if (!/[a-z]{3,}/i.test(w)) w = parts.pop() ?? ""
+  return w
+}
+
+export function findMovedResults(sentence: string, profile: string): ClaimViolation[] {
+  const lines = String(profile || "").split(/\n|•/)
+  const out: ClaimViolation[] = []
+  for (const m of sentence.matchAll(RESULT)) {
+    const object = resultStems(m[1])
+    if (!object.length) continue
+    // The work the resume ties this same result to, on each line stating it.
+    const anchors: string[][] = []
+    for (const line of lines) {
+      for (const r of line.matchAll(RESULT)) {
+        const ro = resultStems(r[1])
+        if (!object.every((o) => ro.includes(o))) continue
+        // Its work, without the leading verb ("developed social media content").
+        const work = resultStems(workBefore(line, r.index ?? 0)).slice(1)
+        if (work.length) anchors.push(work)
+      }
+    }
+    if (!anchors.length) continue
+    const mine = new Set(resultStems(workBefore(sentence, m.index ?? 0)))
+    if (!anchors.some((a) => a.some((w) => mine.has(w)))) {
+      out.push({ kind: "relabel", claim: m[0].trim(), sentence })
+    }
   }
   return out
 }

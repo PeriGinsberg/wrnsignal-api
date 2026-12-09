@@ -3,7 +3,7 @@
 // 2026-12-07 dev audit, plus the wordings that must stay allowed. Run:
 //   npx tsx app/api/_lib/factCheck.test.ts
 
-import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover } from "./factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults } from "./factCheck"
 import { wordDiff, keptShare } from "../../../lib/text/wordDiff"
 
 const PROFILE = `Northfield Investment Partners, Summer Analyst
@@ -200,6 +200,22 @@ carry("plain words are not names",
   const ok = JSON.stringify([...new Set(got)]) === JSON.stringify(["Florida", "Panthers"])
   ok ? pass++ : fail++
   console.log(`${ok ? "✓" : "✗"} her own job title is not the old company ("Gameday Operation Intern"); the old company's name in a title still is`)
+  if (!ok) console.log("      got", JSON.stringify(got))
+}
+
+{
+  const profile = "ATHLETIC COMMUNICATIONS ASSISTANT\n• Produced 20+ feature stories, developed social media content to increase fan engagement\n• Increased social media coverage through targeted content posting."
+  const got = [
+    "At High Point University, I produced over 20 feature stories and game recaps to boost fan engagement for four programs.",
+    "Produced 20+ feature stories and game recaps to increase fan engagement for multiple varsity programs",
+    "Produced 20+ feature stories, developed social media content to increase fan engagement",
+    "I developed social media content that helped increase fan engagement.",
+    "I wrote game recaps to increase ticket sales.",
+  ].map((s) => findMovedResults(s, profile).map((v) => v.claim))
+  const want = [["to boost fan engagement"], ["to increase fan engagement"], [], [], []]
+  const ok = JSON.stringify(got) === JSON.stringify(want)
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} a result stays with the work the resume ties it to`)
   if (!ok) console.log("      got", JSON.stringify(got))
 }
 
