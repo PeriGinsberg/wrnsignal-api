@@ -583,7 +583,7 @@ export async function POST(req: Request) {
     // House rules for every letter, base letter or not; checked in code too
     // (lib/coverletter/letterRules.ts).
     const letterRules = `LETTER RULES (HARD, every letter; they win over the base letter):
-- For a student or recent graduate, the first sentence gives the full education status: school, degree, any certificate, and future graduate school plans when the resume, intake or base letter states them.
+- For every candidate (student, graduate or experienced), the first sentence gives the full education status: school, degree, any certificate, and future graduate school plans when the resume, intake or base letter states them.
 - Never use "I am excited to apply", "I'm excited", "I am writing to express", "I want to express my interest", "Please accept", "I am interested in", "I would like to apply" or "I am applying for" anywhere in the first sentence, including after an education clause.
 - One "why this job" sentence ties a specific real experience, with its date when the resume gives one, to the job's focus. Example: "I have supported ice hockey events since September 2026, and this opportunity stands out given my interest in hockey and youth development in the sport." The date and the job ("this opportunity", "this internship") are in that one sentence. The experience and its date come from the resume, intake or base letter; the interest may be tailored to the job.
 - A sentence that opens with a phrase about the candidate ("As a senior at...", "Having supported...") goes on with "I". Never "As a senior at..., this internship caught my attention": that makes the job the senior. Simplest: start the sentence with "I".
@@ -873,7 +873,7 @@ Return JSON only. No markdown. No commentary.
     // education in the opener, a dated why-this-job sentence, and the
     // candidate's experience in the resume's words, not the posting's.
     const checkLetter = (text: string) => [
-      ...findLetterRuleViolations(text, { profile: facts.profile, job: jobText, requireEducation: candidateStatus === "student" }),
+      ...findLetterRuleViolations(text, { profile: facts.profile, job: jobText }),
       ...findUnsupportedClaims(text, facts),
       ...(baseLetter
         ? findCarryover(text, {

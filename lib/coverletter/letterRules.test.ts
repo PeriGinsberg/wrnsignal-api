@@ -18,8 +18,8 @@ GAMEDAY OPERATIONS INTERN | University of Florida Ice Hockey Club | Sep 2026 –
 Support collegiate hockey game-day operations to ensure smooth event delivery. Manage merchandise sales.
 Dogtown | May 2025 – Aug 2025. Coordinated appointments using scheduling software.`
 const JOB = `Provide logistical and administrative support, including developing schedules. Event logistics for camps. Registration platforms including JotForm.`
-const claims = (letter: string, student = true) =>
-  findLetterRuleViolations(letter, { profile: RESUME, job: JOB, requireEducation: student }).map((v) => v.claim.replace(/ \(.*$/, ""))
+const claims = (letter: string) =>
+  findLetterRuleViolations(letter, { profile: RESUME, job: JOB }).map((v) => v.claim.replace(/ \(.*$/, ""))
 
 const GOOD = `Dear Hiring Manager,
 
@@ -45,8 +45,12 @@ eq("I'm interested in, in the first sentence, is caught",
   claims(GOOD.replace("I want to bring my game-day experience to", "I’m interested in the internship at")), [RULE.opener])
 eq("missing grad plans in the opener",
   claims(GOOD.replace(" and planning graduate study in sports management", "")), [RULE.education])
-eq("education is not required of a non-student",
-  claims(GOOD.replace(" and planning graduate study in sports management", ""), false), [])
+eq("rules 4 to 6 run for everyone: a graduate is held to the education rule too",
+  findLetterRuleViolations(GOOD.replace(" and planning graduate study in sports management", ""), { profile: RESUME.replace(/Graduating/, "Graduated"), job: JOB }).map((v) => v.claim.replace(/ \(.*$/, "")), [RULE.education])
+eq("rule 5 reads dates written in numbers (08/2025)",
+  [hasDatedWhy("I have covered games since August 2025, and this role stands out given my interest in athletics.", "ATHLETIC COMMUNICATIONS ASSISTANT 08/2025 to Current"),
+   hasDatedWhy("I produced feature stories, and this role stands out given my interest in athletics.", "ATHLETIC COMMUNICATIONS ASSISTANT 08/2025 to Current")],
+  [true, false])
 eq("no dated experience", claims(GOOD.replace(" since September 2026", "")), [RULE.why])
 eq("a month without its year counts when the resume dates that month",
   claims(GOOD.replace(" since September 2026", " since September")), [])
@@ -68,7 +72,7 @@ eq("the candidate's own internship is not the job",
   false)
 {
   const noPlan = GOOD.replace(" and planning graduate study in sports management", "")
-  const vs = findLetterRuleViolations(noPlan, { profile: "Goal of pursuing graduate study in sports management and building a career.\n" + RESUME, job: JOB, requireEducation: true })
+  const vs = findLetterRuleViolations(noPlan, { profile: "Goal of pursuing graduate study in sports management and building a career.\n" + RESUME, job: JOB })
   eq("repair: a missing grad plan is added in the sources' words",
     firstSentence(fixLetterRules(noPlan, vs, "Goal of pursuing graduate study in sports management and building a career.")),
     "As a University of Florida senior pursuing a B.A. in Sociology, with plans for graduate study in sports management, I want to bring my game-day experience to USA Hockey.")
@@ -91,7 +95,7 @@ eq("gap repair does not leave 'these tools' pointing at nothing",
   gapRepair("While I have not used JotForm, my experience at Dogtown has prepared me well to handle these tools."),
   "My experience at Dogtown has prepared me well to handle similar tools.")
 eq("a -ing sentence about the candidate is checked, and inflated work is flagged even when the posting never says it",
-  findLetterRuleViolations(GOOD.replace("Building a career", "Volunteering at the symposium involved logistics coordination. Building a career"), { profile: RESUME, job: "Fan events.", requireEducation: true })
+  findLetterRuleViolations(GOOD.replace("Building a career", "Volunteering at the symposium involved logistics coordination. Building a career"), { profile: RESUME, job: "Fan events." })
     .filter((v) => v.kind === "relabel").map((v) => v.claim),
   ["logistics"])
 eq("a sentence that is only a gap goes", gapRepair("I have not yet worked with registration platforms."), "")
@@ -100,7 +104,7 @@ eq("a sentence that is only a gap goes", gapRepair("I have not yet worked with r
   const bad = GOOD
     .replace("I want to bring my game-day experience to", "I'm excited to apply for the internship at")
     .replace("Building a career", "While I am new to JotForm, I have coordinated appointments using scheduling software. Thank you for considering my application. Building a career")
-  const vs = findLetterRuleViolations(bad, { profile: RESUME, job: JOB, requireEducation: true })
+  const vs = findLetterRuleViolations(bad, { profile: RESUME, job: JOB })
   const fixed = fixLetterRules(bad, vs)
   eq("repair: opener phrase replaced, gap clause dropped, close removed",
     [fixed.includes("I am pursuing the internship at USA Hockey"), fixed.includes("I have coordinated appointments using scheduling software. Building"), !/Thank you|new to/.test(fixed)],

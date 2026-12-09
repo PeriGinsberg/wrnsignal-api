@@ -29,7 +29,7 @@ import { findLetterRuleViolations, RULE } from "../../lib/coverletter/letterRule
 
 // The house rules (lib/coverletter/letterRules.ts), one line each.
 function ruleReport(letter: string, sources: string, job: string): Array<{ rule: string; ok: boolean; detail: string }> {
-  const vs = findLetterRuleViolations(letter, { profile: sources, job, requireEducation: true })
+  const vs = findLetterRuleViolations(letter, { profile: sources, job })
   const of = (pred: (c: string, k: string) => boolean) => vs.filter((v) => pred(v.claim, v.kind))
   const row = (rule: string, hits: typeof vs) => ({ rule, ok: !hits.length, detail: hits.map((v) => (v.kind === "relabel" ? v.claim : v.sentence || v.claim).slice(0, 90)).join(" | ") })
   return [

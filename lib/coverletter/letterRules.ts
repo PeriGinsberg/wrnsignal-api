@@ -264,10 +264,21 @@ const MONTH_YEAR = new RegExp(`\\b(${MONTHS})\\.?\\s+(\\d{4})\\b`, "gi")
 const monthKey = (m: string) => m.toLowerCase().slice(0, 3)
 
 /** Month-year dates in the resume, intake or base letter ("sep 2026"). */
-export function sourceDates(sources: string): Set<string> {
+// "08/2025", "8-2025": a resume that writes its dates in numbers had no dates
+// as far as rule 5 knew, so the rule passed with no why sentence at all
+// (Warren Wilson letter, preview 2026-12-09).
+const NUM_MONTH_YEAR = /\b(0?[1-9]|1[0-2])\s*[/.-]\s*((?:19|20)\d{2})\b/g
+const MONTH_KEYS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+
+function datesIn(text: string): Set<string> {
   const out = new Set<string>()
-  for (const m of String(sources || "").matchAll(MONTH_YEAR)) out.add(`${monthKey(m[1])} ${m[2]}`)
+  for (const m of String(text || "").matchAll(MONTH_YEAR)) out.add(`${monthKey(m[1])} ${m[2]}`)
+  for (const m of String(text || "").matchAll(NUM_MONTH_YEAR)) out.add(`${MONTH_KEYS[Number(m[1]) - 1]} ${m[2]}`)
   return out
+}
+
+export function sourceDates(sources: string): Set<string> {
+  return datesIn(sources)
 }
 
 /** True when the letter dates an experience with a date from the sources, or the sources have none. */
@@ -452,13 +463,14 @@ export function fixDanglingOpener(s: string): string {
 
 export function findLetterRuleViolations(
   letter: string,
-  src: { profile: string; job: string; requireEducation?: boolean },
+  src: { profile: string; job: string },
 ): ClaimViolation[] {
   const out: ClaimViolation[] = []
   const first = firstSentence(letter)
   if (first && openerPhrase(first)) out.push({ kind: "status", claim: RULE.opener, sentence: first })
-  // Students only: an experienced candidate leads with the role (route prompt).
-  const eduGaps = first && src.requireEducation ? educationGaps(first, src.profile) : []
+  // Every candidate, not only students (Peri, 2026-12-09): graduates and
+  // experienced candidates give school and degree in the first sentence too.
+  const eduGaps = first ? educationGaps(first, src.profile) : []
   if (eduGaps.length) out.push({ kind: "status", claim: `${RULE.education} (missing: ${eduGaps.join(", ")})`, sentence: first })
   for (const p of bodyParas(letter)) {
     for (const s of sentences(p)) {
