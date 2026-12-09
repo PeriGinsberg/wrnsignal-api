@@ -211,8 +211,9 @@ carry("plain words are not names",
     "Produced 20+ feature stories, developed social media content to increase fan engagement",
     "I developed social media content that helped increase fan engagement.",
     "I wrote game recaps to increase ticket sales.",
+    "Warren Wilson needs someone to produce feature stories, game recaps, and player profiles that drive fan engagement.",
   ].map((s) => findMovedResults(s, profile).map((v) => v.claim))
-  const want = [["to boost fan engagement"], ["to increase fan engagement"], [], [], []]
+  const want = [["to boost fan engagement"], ["to increase fan engagement"], [], [], [], []]
   const ok = JSON.stringify(got) === JSON.stringify(want)
   ok ? pass++ : fail++
   console.log(`${ok ? "✓" : "✗"} a result stays with the work the resume ties it to`)

@@ -195,7 +195,14 @@ function workBefore(text: string, at: number): string {
   return w
 }
 
+// About the candidate: "I", "my", "you", "your", or a resume bullet that opens
+// on a past-tense verb ("Produced 20+ feature stories..."). A sentence about
+// the job ("Warren Wilson needs someone to produce feature stories that drive
+// fan engagement", a Why connection) is not judged.
+const ABOUT_CANDIDATE_RESULT = /\b(?:I|my|me|you|your)\b|^\s*[A-Z][a-z]+ed\b/
+
 export function findMovedResults(sentence: string, profile: string): ClaimViolation[] {
+  if (!ABOUT_CANDIDATE_RESULT.test(sentence)) return []
   const lines = String(profile || "").split(/\n|•/)
   const out: ClaimViolation[] = []
   for (const m of sentence.matchAll(RESULT)) {
@@ -254,7 +261,7 @@ export function droppedAdvisedContent(before: string, after: string, advice: str
 // 2026-12-09). Flagged: a word, or a pair of adjacent words, that the risk
 // text uses and the resume and intake never do.
 
-const RISK_STOP = new Set(["profile", "detail", "details", "requires", "require", "required", "requirement", "including", "does", "shows", "listed", "lists", "mentions", "mention"])
+const RISK_STOP = new Set(["profile", "detail", "details", "requires", "require", "required", "requirement", "including", "does", "shows", "listed", "lists", "mentions", "mention", "absence", "absent", "missing", "unclear", "lack", "lacks", "limited", "proficiency", "experience", "direct", "directly", "explicitly", "demonstrate", "preferred", "role", "this", "your", "posting"])
 
 function adviceTokens(text: string): string[] {
   return (String(text || "").toLowerCase().match(/[a-z]{3,}/g) ?? []).filter(
@@ -275,11 +282,25 @@ function rawPairs(text: string): Set<string> {
 // coordinating real-time game operations". The rest of a risk (the job's
 // requirement, what the candidate does have) is not a lack.
 const LACK =
-  /\b(?:does not|doesn['’]t|do not|don['’]t|did not|has not|have not|hasn['’]t|haven['’]t)\s+(?:yet\s+)?(?:detail|mention|show|include|list|demonstrate|reference|indicate|cite|name|describe|reflect)\w*\s+([^.;]+)|\b(?:lacks?|lacking|missing|without|no (?:evidence|mention|record|sign) of)\s+([^.;]+)/gi
+  /\b(?:does not|doesn['’]t|do not|don['’]t|did not|has not|have not|hasn['’]t|haven['’]t)\s+(?:yet\s+)?(?:detail|mention|show|include|list|demonstrate|reference|indicate|cite|name|describe|reflect)\w*(?:\s+([^.;]+))?|\b(?:lacks?|lacking|missing|without|no (?:demonstrated\s+)?(?:evidence|mention|record|sign|experience) (?:of|with|in))\s+([^.;]+)/gi
 
-export function riskLackText(risk: { gap?: unknown; adjacent_evidence?: unknown }): string {
-  const text = [risk?.gap, risk?.adjacent_evidence].filter((x) => typeof x === "string").join(". ")
-  return [...text.matchAll(LACK)].map((m) => (m[1] ?? m[2] ?? "").trim()).filter(Boolean).join("\n")
+// "does not show this work explicitly", "which your profile does not yet
+// demonstrate": the missing thing is named before the verb, so the sentence
+// up to the verb counts instead. The keyword always counts: it names the gap.
+const PRONOUN_LACK = /^(?:(?:this|that|it|these|those|them|such)\b.*|\w+ly)?$/i
+
+export function riskLackText(risk: { keyword?: unknown; gap?: unknown; adjacent_evidence?: unknown }): string {
+  const out: string[] = typeof risk?.keyword === "string" ? [risk.keyword] : []
+  for (const field of [risk?.gap, risk?.adjacent_evidence]) {
+    if (typeof field !== "string") continue
+    for (const sentence of field.split(/(?<=[.;])\s+/)) {
+      for (const m of sentence.matchAll(LACK)) {
+        const what = (m[1] ?? m[2] ?? "").trim()
+        out.push(PRONOUN_LACK.test(what) ? sentence.slice(0, m.index) : what)
+      }
+    }
+  }
+  return out.filter(Boolean).join("\n")
 }
 
 /** Advice words or word pairs from what a risk says is missing, that the resume and intake never use. */
