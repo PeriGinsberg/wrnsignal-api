@@ -227,6 +227,11 @@ const INFLATED_PHRASES: [RegExp, RegExp][] = [
   [/\bcoordinat\w* (?:the )?operations\b/i, /\bcoordinat\w* (?:the )?operations\b/i],
 ]
 
+// A sentence about the candidate: "I", "my" or "me" in it, or it starts on her
+// background ("This experience gave me...", "These roles...").
+const ABOUT_CANDIDATE =
+  /\b(?:I|my|me)\b|^(?:This|That|These|Those|Such|Both)\s+(?:[\w-]+\s+)?(?:experiences?|background|training|roles?|work|responsibilit(?:y|ies)|skills?)\b|^[A-Z][a-z]+ing\b/
+
 // Where a sentence starts on what the candidate did: "I <verb>", "my role
 // as", or a sentence-initial "-ing" ("Volunteering at ...", "Having supported").
 function didStart(s: string): number {
@@ -240,15 +245,25 @@ export function findExperienceRelabels(letter: string, src: { profile: string; j
   const out: ClaimViolation[] = []
   const seen = new Set<string>()
   for (const s of sentences(letter)) {
-    if (/\b(?:I|my|me)\b/.test(s)) {
-      const cut = s.search(TURN)
-      const about = cut > 0 ? s.slice(0, cut) : s
+    // The inflated words and phrases: the whole of every sentence about the
+    // candidate, "prepared me to manage ... logistics" included, and
+    // sentences that start "This experience..." (Peri, 2026-12-09). Not the
+    // job's own work: "support your event logistics", "USA Hockey's camp
+    // logistics".
+    if (ABOUT_CANDIDATE.test(s)) {
+      const theJobs = (at: number) => /(?:\b(?:your|their|its)\s+(?:[\w-]+\s+){0,2}|['’]s\s+(?:[\w-]+\s+){0,2})$/i.test(s.slice(0, at))
       for (const [said, source] of INFLATED_PHRASES) {
-        const m = about.match(said)
-        if (!m || source.test(src.profile) || seen.has(m[0].toLowerCase())) continue
+        const m = s.match(said)
+        if (!m || m.index == null || theJobs(m.index) || source.test(src.profile) || seen.has(m[0].toLowerCase())) continue
         seen.add(m[0].toLowerCase())
-        // The word check below does not flag the same word again.
+        // The word checks below do not flag the same word again.
         for (const w of m[0].toLowerCase().split(/\s+/)) seen.add(stem5(w))
+        out.push({ kind: "relabel", claim: m[0], sentence: s })
+      }
+      for (const m of s.matchAll(INFLATED)) {
+        const st = stem5(m[0].toLowerCase())
+        if (m.index == null || theJobs(m.index) || profile.has(st) || seen.has(st)) continue
+        seen.add(st)
         out.push({ kind: "relabel", claim: m[0], sentence: s })
       }
     }
@@ -265,12 +280,6 @@ export function findExperienceRelabels(letter: string, src: { profile: string; j
       if (profile.has(st) || !job.has(st) || seen.has(st)) continue
       seen.add(st)
       out.push({ kind: "relabel", claim: w, sentence: s })
-    }
-    for (const m of plain.matchAll(INFLATED)) {
-      const st = stem5(m[0])
-      if (profile.has(st) || seen.has(st)) continue
-      seen.add(st)
-      out.push({ kind: "relabel", claim: m[0], sentence: s })
     }
   }
   return out

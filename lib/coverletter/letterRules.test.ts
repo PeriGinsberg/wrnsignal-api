@@ -76,8 +76,10 @@ eq("the candidate's own internship is not the job",
 eq("the posting's word on the candidate's experience is flagged",
   claims(GOOD.replace("I coordinated appointments at Dogtown using scheduling software", "I manage merchandise sales and support event logistics")),
   ["logistics"])
-eq("the posting's word about the job (after the turn) is not",
-  claims(GOOD.replace("to manage camp schedules", "to support camp logistics")), [])
+eq("an inflated word after \"preparing me to\" is flagged too (Peri, 2026-12-09)",
+  claims(GOOD.replace("to manage camp schedules", "to support camp logistics")), ["logistics"])
+eq("a posting word after the turn is not",
+  claims(GOOD.replace("to manage camp schedules", "to support camp registration")), [])
 
 eq("gap repair keeps the strength after While",
   gapRepair("While I have not yet worked with JotForm, I have coordinated appointments using scheduling software."),
@@ -123,6 +125,14 @@ eq("stretch phrases are flagged in any sentence about the candidate",
   findLetterRuleViolations(GOOD.replace("Building a career", "I am comfortable troubleshooting in fast-paced environments while maintaining operational oversight. During my time coordinating operations at Dogtown, I used scheduling software. Building a career"), { profile: RESUME, job: JOB })
     .filter((v) => v.kind === "relabel").map((v) => v.claim),
   ["operational oversight", "troubleshooting", "coordinating operations"])
+eq("inflated words count in every sentence about the candidate, not only ones that start on what she did",
+  findLetterRuleViolations(GOOD.replace("Building a career", "This experience gave me practical skills in coordinating logistics. My work at Dogtown prepared me to manage complex scheduling and budgets. Building a career"), { profile: RESUME, job: "Fan events." })
+    .filter((v) => v.kind === "relabel").map((v) => v.claim),
+  ["logistics", "budgets"])
+eq("the job's own work is not the candidate's",
+  findLetterRuleViolations(GOOD.replace("Building a career", "My scheduling experience will help me support your event logistics and USA Hockey's camp logistics. Building a career"), { profile: RESUME, job: "Fan events." })
+    .filter((v) => v.kind === "relabel").length,
+  0)
 eq("a stretch phrase the resume uses is fine",
   findLetterRuleViolations(GOOD.replace("Building a career", "I troubleshoot ticket scanners. Building a career"), { profile: RESUME + "\nTroubleshoot ticket scanners on game days.", job: JOB })
     .filter((v) => v.kind === "relabel").length,
