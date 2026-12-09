@@ -26,10 +26,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v10c_praise_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v10d_recheck_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v13c_praise_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v13d_recheck_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -912,8 +912,12 @@ Return JSON only. No markdown. No commentary.
         // attendee flow", "skills vital, coaches, volunteers", "in roles
         // operational coordination", dev 2026-12-09). The opener and the dated
         // why sentence carry rules, so there only the word is cut.
+        // Checked again on the letter as the fixes above left it: a gap
+        // repair had already rewritten the flagged sentence, so the old
+        // sentence text was not found and "client needs" stayed (dev
+        // 2026-12-09).
         const relabelSentences = new Map<string, string[]>()
-        for (const v of left) if (v.kind === "relabel") relabelSentences.set(v.sentence, [...(relabelSentences.get(v.sentence) ?? []), v.claim])
+        for (const v of checkLetter(letter)) if (v.kind === "relabel") relabelSentences.set(v.sentence, [...(relabelSentences.get(v.sentence) ?? []), v.claim])
         for (const [sentence, words] of relabelSentences) {
           if (!letter.includes(sentence)) continue
           const carriesRule = sentence === firstSentence(letter) || hasDatedWhy(sentence, facts.profile)
