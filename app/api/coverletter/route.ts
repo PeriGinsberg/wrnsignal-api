@@ -11,6 +11,7 @@ import { getCandidateTargeting } from "@/lib/candidateTargeting"
 import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
+import { noEmDashes } from "../../../lib/text/noEmDash"
 import { findUnsupportedClaims, findCarryover, fixDegreeStatus, degreeStatusBlock, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, sourceDates, addNextStep, dropOrphanedReferences, insertAfterOpener, RULE } from "@/lib/coverletter/letterRules"
 import { experienceFallback, isExperienceSentence, keepRoles, parseResumeRoles } from "@/lib/coverletter/experienceFallback"
@@ -92,9 +93,7 @@ function safeJsonParse(raw: string) {
 }
 
 function enforceSignalStyle(text: string) {
-  return String(text || "")
-    .replace(/—/g, ", ")
-    .replace(/–/g, ", ")
+  return noEmDashes(String(text || ""))
     .replace(/[ \t]{2,}/g, " ")   // collapse spaces but NOT newlines
     .replace(/\n{3,}/g, "\n\n")   // normalize paragraph spacing
     .trim()

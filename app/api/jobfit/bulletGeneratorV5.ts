@@ -15,6 +15,7 @@
 import type { EvalOutput } from "./signals"
 import { segmentJobText } from "./extract"
 
+import { noEmDashesDeep } from "../../../lib/text/noEmDash"
 import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findRiskClaims, riskLackText, fixDegreeStatus, degreeStatusBlock, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 
 // ─── Output types ─────────────────────────────────────────────────────────────
@@ -849,14 +850,17 @@ export async function generateBulletsV5(out: EvalOutput): Promise<V5Output> {
   }
   // else: isPass — leave all three as null (the initialized values).
 
+  // No em dashes in anything shown (house style; the model writes them).
+  const shownWhy = noEmDashesDeep(whyBullets)
+  const shownRisk = noEmDashesDeep(riskBullets)
   return {
-    why: whyBullets.map(formatWhyBullet),
-    risk: riskBullets.map(formatRiskBullet),
-    why_structured: whyBullets,
-    risk_structured: riskBullets,
-    cover_letter_strategy: coverLetterStrategy,
-    positioning_strategy: positioningStrategy,
-    networking_strategy: networkingStrategy,
+    why: shownWhy.map(formatWhyBullet),
+    risk: shownRisk.map(formatRiskBullet),
+    why_structured: shownWhy,
+    risk_structured: shownRisk,
+    cover_letter_strategy: noEmDashesDeep(coverLetterStrategy),
+    positioning_strategy: noEmDashesDeep(positioningStrategy),
+    networking_strategy: noEmDashesDeep(networkingStrategy),
     renderer_debug: {
       renderer_stamp: RENDERER_V5_STAMP,
       model: MODEL,

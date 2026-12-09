@@ -90,6 +90,7 @@ import { errorStatus } from "../_lib/routeError"
 import { createdBy } from "@/lib/collab/scope"
 import { corsOptionsResponse, withCorsJson } from "../_lib/cors"
 import { computeKeywordCoverage } from "../_lib/keywordCoverage"
+import { noEmDashesDeep } from "../../../lib/text/noEmDash"
 import { findUnsupportedClaims, findImportedJobTerms, removeClaimPhrases, describeViolations, droppedAdvisedContent, fixDegreeStatus, degreeStatusBlock, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 import { addedQualifiers } from "@/lib/coverletter/letterRules"
 
@@ -1046,14 +1047,15 @@ Return JSON only. No markdown. No extra text.
       missing_high_priority: missingHighPriorityKeywords,
     }
 
-    const finalResult = {
+    // No em dashes in anything shown. "before" is the resume's own line.
+    const finalResult = noEmDashesDeep({
       student_intro,
       role_angle,
       arrange_resume,
       summary_statement,
       resume_bullet_edits,
       keyword_analysis,
-    }
+    }, new Set(["before"]))
 
     const { error: insertErr } = await supabaseAdmin.from("positioning_runs").insert({
       client_profile_id: profileId,
