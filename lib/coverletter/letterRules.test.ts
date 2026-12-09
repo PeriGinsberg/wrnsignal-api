@@ -184,5 +184,9 @@ eq("addNextStep adds a last paragraph when missing, and leaves a good close alon
   [addNextStep("I study.\n\nBuilding a career is my goal.", "USA Hockey", "").endsWith("my goal.\n\nI look forward to discussing how I can contribute to USA Hockey."), addNextStep(GOOD, "USA Hockey", "") === GOOD],
   [true, true])
 
+eq("the next step survives a sign-off the base letter carried",
+  frameLetter(addNextStep("I study.\n\nBuilding a career is my goal.\n\nSincerely,\nPat Lee", "USA Hockey", ""), "Pat Lee"),
+  "Dear Hiring Manager,\n\nI study.\n\nBuilding a career is my goal.\n\nI look forward to discussing how I can contribute to USA Hockey.\n\nSincerely,\nPat Lee")
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

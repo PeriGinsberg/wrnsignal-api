@@ -172,7 +172,9 @@ export function nextStepSentence(company: string, title: string): string {
  */
 export function addNextStep(letter: string, company: string, title: string): string {
   if (hasNextStep(letter)) return letter
-  let out = String(letter || "").trim()
+  // Added after the body, not after a sign-off the base letter carried
+  // (frameLetter cuts from the sign-off down, and took the sentence with it).
+  let out = letterBody(letter)
   for (const s of sentences(out)) if (NEXT_STEP.test(s) && !isNextStepSentence(s)) out = out.replace(s, "")
   out = out.split(/\n{2,}/).map((p) => p.replace(/[ \t]{2,}/g, " ").trim()).filter(Boolean).join("\n\n")
   return `${out}\n\n${nextStepSentence(company, title)}`
@@ -488,6 +490,11 @@ const SIGNOFF_LINE = /^\s*(?:sincerely|best|best regards|kind regards|warm regar
  * sign-off the model or the base letter carried is replaced.
  */
 export function frameLetter(letter: string, name: string): string {
+  return `Dear Hiring Manager,\n\n${letterBody(letter)}\n\nSincerely,${name.trim() ? `\n${name.trim()}` : ""}`
+}
+
+/** The letter without its greeting line and sign-off. */
+export function letterBody(letter: string): string {
   const lines = String(letter || "").trim().split("\n")
   while (lines.length && (!lines[0].trim() || GREETING_LINE.test(lines[0]))) lines.shift()
   for (let i = lines.length - 1; i >= Math.max(0, lines.length - 6); i--) {
@@ -496,6 +503,5 @@ export function frameLetter(letter: string, name: string): string {
       break
     }
   }
-  const body = lines.join("\n").trim()
-  return `Dear Hiring Manager,\n\n${body}\n\nSincerely,${name.trim() ? `\n${name.trim()}` : ""}`
+  return lines.join("\n").trim()
 }
