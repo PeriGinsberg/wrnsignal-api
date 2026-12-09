@@ -2,7 +2,7 @@
 // Tests for the cover letter house rules. Run:
 //   npx tsx lib/coverletter/letterRules.test.ts
 
-import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, isGapSentence, unsupportedQualifiers, dropOrphanedReferences, addedQualifiers, RULE } from "./letterRules"
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, isGapSentence, unsupportedQualifiers, dropOrphanedReferences, addedQualifiers, insertAfterOpener, RULE } from "./letterRules"
 
 let pass = 0
 let fail = 0
@@ -212,6 +212,9 @@ eq("vague filler about the job is flagged",
     ],
     [true, true, false])
   const before = "I used StatCrew daily to compile statistics. This technical familiarity prepares me for reporting.\n\nI designed posters in Photoshop. These design skills give me a foundation.\n\nThis experience shaped me."
+  eq("the added why sentence goes after the opener, past a salutation",
+    [insertAfterOpener("Dear Hiring Manager,\n\nOpener.\n\nBody.\n\nSincerely,\nPat", "Why."), insertAfterOpener("Opener.\n\nBody.", "Why.")],
+    ["Dear Hiring Manager,\n\nOpener.\n\nWhy.\n\nBody.\n\nSincerely,\nPat", "Opener.\n\nWhy.\n\nBody."])
   eq("a bullet rewrite may not add a qualifier the bullet never had",
     [
       addedQualifiers("Served as on-site athletic communications contact for NCAA Division 1 events", "Managed on-site media materials and acted as the primary communications contact during NCAA Division 1 events"),

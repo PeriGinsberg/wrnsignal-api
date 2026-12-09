@@ -12,7 +12,7 @@ import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
 import { findUnsupportedClaims, findCarryover, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
-import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, sourceDates, addNextStep, dropOrphanedReferences, RULE } from "@/lib/coverletter/letterRules"
+import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, sourceDates, addNextStep, dropOrphanedReferences, insertAfterOpener, RULE } from "@/lib/coverletter/letterRules"
 import { experienceFallback, isExperienceSentence, keepRoles, parseResumeRoles } from "@/lib/coverletter/experienceFallback"
 import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, keepGapStrength, educationUnit } from "@/lib/coverletter/baseLetterEdit"
 
@@ -1030,6 +1030,9 @@ Return JSON only. No markdown. No commentary.
     // names this job, and passes every sentence rule and the fact check.
     if (!hasDatedWhy(letter, facts.profile)) {
       const dates = [...sourceDates(facts.profile)].join(", ")
+      // Two tries; the second is told why the first was turned down.
+      let rejected = ""
+      for (let attempt = 1; attempt <= 2; attempt++) {
       const resp = await client.responses.create({
         model: "gpt-4.1-mini",
         input: [
@@ -1043,19 +1046,21 @@ Return JSON only. No markdown. No commentary.
           },
           {
             role: "user",
-            content: `JOB: ${jobRole || "this role"} at ${jobCompany || "the employer"}\n\nRESUME DATES: ${dates}\n\nRESUME AND INTAKE:\n${facts.profile}\n\nLETTER SO FAR:\n${letter}`,
+            content:
+              `JOB: ${jobRole || "this role"} at ${jobCompany || "the employer"}\n\nRESUME DATES: ${dates}\n\nRESUME AND INTAKE:\n${facts.profile}\n\nLETTER SO FAR:\n${letter}` +
+              (rejected ? `\n\nREJECTED, write it again without these:\n${rejected}` : ""),
           },
         ],
       })
       const sentence = String(extractOutputText(resp) || "").trim().replace(/^["“]|["”]$/g, "").replace(/\s+/g, " ")
-      const ok = sentence && sentence.split(/(?<=[.!?])\s+/).length === 1 && hasDatedWhy(sentence, facts.profile) && !sentenceFails(sentence)
-      if (ok) {
-        const paras = letter.split(/\n{2,}/)
-        paras.splice(Math.min(1, paras.length), 0, sentence)
-        letter = paras.join("\n\n")
-        console.warn("[coverletter] dated why sentence added", { sentence })
-      } else {
-        console.warn("[coverletter] dated why sentence still missing", { sentence })
+      const fails = sentence ? checkLetter(sentence).filter((v) => v.kind !== "status" || sentenceRule(v.claim)) : []
+      if (sentence && sentence.split(/(?<=[.!?])\s+/).length === 1 && hasDatedWhy(sentence, facts.profile) && !fails.length) {
+        letter = insertAfterOpener(letter, sentence)
+        console.warn("[coverletter] dated why sentence added", { sentence, attempt })
+        break
+      }
+      rejected = fails.length ? describeViolations(fails) : "- it must be one sentence that gives a resume month and year and names this job"
+      console.warn("[coverletter] dated why sentence turned down", { sentence, attempt, rejected })
       }
     }
 

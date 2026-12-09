@@ -294,6 +294,20 @@ export function isNextStepSentence(s: string): boolean {
   return NEXT_STEP.test(s) && !HEDGE.test(s) && !GENERIC_CLOSE.test(s)
 }
 
+/**
+ * A new paragraph after the first body paragraph: after the opener, never
+ * before it or after a "Dear ..." line or sign-off the letter may still carry
+ * (Panthers base letter, dev 2026-12-09: the dated why sentence went in
+ * ahead of the opener).
+ */
+export function insertAfterOpener(letter: string, paragraph: string): string {
+  const paras = String(letter || "").split(/\n\s*\n/)
+  const opener = bodyParas(letter)[0]
+  const at = opener ? paras.findIndex((p) => p.trim() === opener) : -1
+  paras.splice(at >= 0 ? at + 1 : paras.length, 0, paragraph)
+  return paras.join("\n\n")
+}
+
 /** Whether the letter's last body paragraph has the next-step sentence. */
 export function hasNextStep(letter: string): boolean {
   const paras = bodyParas(letter)
