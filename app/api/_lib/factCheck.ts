@@ -532,6 +532,11 @@ function contentStems(text: string): Set<string> {
  */
 export function findImportedJobTerms(text: string, src: { profile: string; job: string }): ClaimViolation[] {
   const profile = contentStems(src.profile)
+  // A degree the resume dates as finished was completed, earned and
+  // graduated from: those are the resume's facts, not the posting's words
+  // ("Having recently completed my Master of Arts" lost its verb to a relabel
+  // cut, preview 2026-12-09).
+  if (resumeDegrees(src.profile).some((d) => d.completed)) for (const w of COMPLETION_WORDS) profile.add(stem(w))
   const job = contentStems(src.job)
   const out: ClaimViolation[] = []
   const seen = new Set<string>()
@@ -697,9 +702,30 @@ function cleanSentence(sentence: string, claims: string[]): string {
  * Text with only the phrases that carry `claims` removed. Empty when nothing
  * is left. The caller re-checks the result.
  */
+const COMPLETION_WORDS = ["completed", "complete", "completion", "earned", "graduated", "graduate", "finished", "conferred"]
+
+// A cut that took the verb: "Having recently my Master of Arts" (preview
+// 2026-12-09), "I the role". An adverb, "having" or "I" straight before a
+// determiner has lost the word between them.
+const BROKEN_CUT = /\b(?:recently|just|having|I)\s+(?:my|a|an|the|our|their|his|her)\b/i
+
+/** True when cutting words left a sentence with a hole where the verb was. */
+export function brokenCut(before: string, after: string): boolean {
+  return BROKEN_CUT.test(after) && !BROKEN_CUT.test(before)
+}
+
+/**
+ * Drops the clauses or words that carry rejected claims. A sentence the cut
+ * would leave ungrammatical is returned as it was, so the caller's re-check
+ * still sees the claim and falls back, rather than shipping a broken sentence.
+ */
 export function removeClaimPhrases(text: string, claims: string[]): string {
   return sentences(String(text || ""))
-    .map((s) => (hasClaim(s, claims) ? cleanSentence(s, claims) : s))
+    .map((s) => {
+      if (!hasClaim(s, claims)) return s
+      const cut = cleanSentence(s, claims)
+      return brokenCut(s, cut) ? s : cut
+    })
     .filter((s) => words(s) >= 3)
     .join(" ")
     .trim()

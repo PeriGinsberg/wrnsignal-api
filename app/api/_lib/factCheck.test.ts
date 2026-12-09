@@ -3,7 +3,7 @@
 // 2026-12-07 dev audit, plus the wordings that must stay allowed. Run:
 //   npx tsx app/api/_lib/factCheck.test.ts
 
-import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults, droppedAdvisedContent, findRiskClaims, riskLackText, findDegreeStatusClaims, fixDegreeStatus, resumeDegrees } from "./factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults, droppedAdvisedContent, findRiskClaims, riskLackText, findDegreeStatusClaims, fixDegreeStatus, resumeDegrees, brokenCut } from "./factCheck"
 import { wordDiff, keptShare } from "../../../lib/text/wordDiff"
 
 const PROFILE = `Northfield Investment Partners, Summer Analyst
@@ -279,6 +279,28 @@ carry("plain words are not names",
     console.log(`${ok ? "PASS" : "FAIL"}  degree: ${label}`)
     if (!ok) console.log("      got", JSON.stringify(got), after)
     ok ? pass++ : fail++
+  }
+  // Preview 2026-12-09: the relabel cut took "completed" and shipped
+  // "Having recently my Master of Arts...". The verb is the resume's fact,
+  // and no cut may leave the sentence without it.
+  {
+    const opener = "Having recently completed my Master of Arts in Business Leadership & Communications and Bachelor of Arts in Sports Media at High Point University, I am eager to bring my NCAA Division I athletic communications experience to the Assistant Director of Athletics / Director of Athletic Communications role at Warren Wilson College."
+    const job = "Bachelor's degree required. Completed reports on website clicks, live stream views, and social media followers."
+    const relabels = findImportedJobTerms(opener, { profile: DONE, job }).map((v) => v.claim)
+    const ok1 = !relabels.includes("completed")
+    console.log(`${ok1 ? "PASS" : "FAIL"}  degree: "completed" on a finished degree is not a relabel`)
+    if (!ok1) console.log("      got", JSON.stringify(relabels))
+    ok1 ? pass++ : fail++
+    const cut = removeClaimPhrases(opener, ["completed"])
+    const ok2 = cut === opener && !/recently my/.test(cut)
+    console.log(`${ok2 ? "PASS" : "FAIL"}  degree: a cut never leaves "Having recently my Master of Arts"`)
+    if (!ok2) console.log("      got", cut)
+    ok2 ? pass++ : fail++
+    const fixed = fixDegreeStatus("Having recently been pursuing my Master of Arts, I bring NCAA experience.", DONE, TODAY)
+    const ok3 = !brokenCut("x", fixed)
+    console.log(`${ok3 ? "PASS" : "FAIL"}  degree: the degree repair leaves a grammatical sentence`)
+    if (!ok3) console.log("      got", fixed)
+    ok3 ? pass++ : fail++
   }
   const ds = resumeDegrees("Bachelor of Science, Biology\nMay 2024", TODAY)
   const ok = ds.length === 1 && ds[0].completed
