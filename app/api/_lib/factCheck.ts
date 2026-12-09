@@ -741,7 +741,28 @@ export function findCarryover(
     initials.add(caps.map((w) => w[0]).join(""))
     initials.add(m[0].split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).map((w) => w[0].toUpperCase()).join(""))
   }
-  const inAllowed = (w: string) => initials.has(w) || new RegExp(`\\b${esc(w.toLowerCase())}\\b`).test(allowed)
+  // Her own job titles are not the old company: "Gameday Operation Intern"
+  // in the base letter (the resume says "Operations") was flagged and cut
+  // (browser test, 2026-12-09). A word in the resume in singular or plural
+  // form counts as the resume's, and so does every word of a job title the
+  // base letter gives her ("... Intern", "... Assistant"), except the old
+  // company's own name.
+  const oldCompany = new Set(String(src.writtenFor || "").toLowerCase().split(/\s+/).filter(Boolean))
+  const titleWords = new Set<string>()
+  for (const m of String(src.base || "").matchAll(
+    /((?:[A-Z][\w&'’-]*\s+){1,4})(?:Intern|Assistant|Associate|Coordinator|Manager|Captain|Volunteer|Counselor|Coach|Analyst|Specialist|Representative|Ambassador|Lifeguard|Technician)\b/g,
+  )) {
+    for (const w of m[1].split(/\s+/)) {
+      const bare = w.replace(/[^\w&]/g, "")
+      if (bare && !oldCompany.has(bare.toLowerCase())) titleWords.add(bare)
+    }
+  }
+  const forms = (w: string) => {
+    const l = w.toLowerCase()
+    return [l, l.endsWith("s") ? l.slice(0, -1) : `${l}s`]
+  }
+  const inAllowed = (w: string) =>
+    initials.has(w) || titleWords.has(w) || forms(w).some((f) => new RegExp(`\\b${esc(f)}\\b`).test(allowed))
   const cands = new Set<string>()
   for (const n of baseNames(src.base)) {
     // "Goldman Sachs Asset Management": any word the new context never uses.

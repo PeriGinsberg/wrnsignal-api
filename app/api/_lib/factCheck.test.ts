@@ -193,5 +193,15 @@ carry("plain words are not names",
   if (!ok) console.log("      got", JSON.stringify({ added, removed, rebuilt, kept: keptShare(parts) }))
 }
 
+{
+  const base = "I am a Gameday Operation Intern for the Ice Hockey Club. I worked as a Florida Panthers Intern last spring. I would love to join the Panthers."
+  const allowed = "Gameday Operations Intern, Ice Hockey Club. Front desk."
+  const got = findCarryover(base, { base, writtenFor: "Florida Panthers", allowed }).map((v) => v.claim)
+  const ok = JSON.stringify([...new Set(got)]) === JSON.stringify(["Florida", "Panthers"])
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} her own job title is not the old company ("Gameday Operation Intern"); the old company's name in a title still is`)
+  if (!ok) console.log("      got", JSON.stringify(got))
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
