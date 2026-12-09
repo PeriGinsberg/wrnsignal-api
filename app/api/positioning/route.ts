@@ -90,7 +90,7 @@ import { errorStatus } from "../_lib/routeError"
 import { createdBy } from "@/lib/collab/scope"
 import { corsOptionsResponse, withCorsJson } from "../_lib/cors"
 import { computeKeywordCoverage } from "../_lib/keywordCoverage"
-import { findUnsupportedClaims, findImportedJobTerms, removeClaimPhrases, describeViolations, droppedAdvisedContent, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, removeClaimPhrases, describeViolations, droppedAdvisedContent, fixDegreeStatus, degreeStatusBlock, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 import { addedQualifiers } from "@/lib/coverletter/letterRules"
 
 export const runtime = "nodejs"
@@ -99,7 +99,7 @@ export const dynamic = "force-dynamic"
 const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 
 const MISSING = "__MISSING__"
-const POSITIONING_PROMPT_VERSION = "positioning_v3j_2026_12_09_keep_why_content"
+const POSITIONING_PROMPT_VERSION = "positioning_v3k_2026_12_09_degree_status"
 const MODEL_ID = "current"
 
 // Supabase
@@ -734,6 +734,8 @@ Return VALID JSON ONLY with this exact shape:
       : `SUMMARY DETECTION (deterministic):
   summary_present: NO
   (the resume does not contain a Summary section, or the section is empty)`
+    // Degree dates for the prompt (a past end date means completed).
+    const degreeText = `${profileText}\n${resumeText}`
 
     const user = `
 CANDIDATE INTAKE (verbatim — target roles, locations, timeline, etc.):
@@ -741,6 +743,8 @@ ${profileText}
 
 RESUME (verbatim):
 ${resumeText}
+
+${degreeStatusBlock(degreeText)}
 
 JOB DESCRIPTION (verbatim):
 ${jobText}
@@ -1001,7 +1005,8 @@ Return JSON only. No markdown. No extra text.
     // one built from the resume's degree line.
     const cleanSummary = (draft: unknown): string => {
       if (!isNonEmptyString(draft)) return ""
-      let s = String(draft).trim()
+      // A completed degree is never underway: fixed, not dropped.
+      let s = fixDegreeStatus(String(draft).trim(), factProfile.profile)
       if (calledStudent(s, candidateStatus)) s = s.replace(/\bstudent\b/gi, "graduate")
       const issues = summaryClaims(s)
       if (!issues.length) return s
@@ -1030,7 +1035,7 @@ Return JSON only. No markdown. No extra text.
     const resume_bullet_edits = normalizeBulletEdits(parsed?.resume_bullet_edits, resumeText, {
       profileId: profileId || "",
       fingerprintCode: fingerprint_code,
-    }).filter((e) => {
+    }).map((e) => ({ ...e, after: fixDegreeStatus(e.after, factProfile.profile) })).filter((e) => {
       const vs = [...rewriteClaims(e.after), ...droppedWhyContent(e.before, e.after)]
       if (vs.length) console.warn("[positioning] dropped bullet edit with unsupported claims", { claims: vs, after: e.after })
       return vs.length === 0

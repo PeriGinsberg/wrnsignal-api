@@ -11,7 +11,7 @@ import { getCandidateTargeting } from "@/lib/candidateTargeting"
 import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
-import { findUnsupportedClaims, findCarryover, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findUnsupportedClaims, findCarryover, fixDegreeStatus, degreeStatusBlock, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, sourceDates, addNextStep, dropOrphanedReferences, insertAfterOpener, RULE } from "@/lib/coverletter/letterRules"
 import { experienceFallback, isExperienceSentence, keepRoles, parseResumeRoles } from "@/lib/coverletter/experienceFallback"
 import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, keepGapStrength, educationUnit } from "@/lib/coverletter/baseLetterEdit"
@@ -27,10 +27,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v14_rerun_fixes_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v15_degree_status_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v17_rerun_fixes_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v18_degree_status_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -429,6 +429,8 @@ export async function POST(req: Request) {
       resumeText,
       activePersonaId,
     } = subject.profile
+    // Where degree dates come from (degreeStatusBlock, fixDegreeStatus).
+    const degreeSourceText = `${profileText}\n${resumeText}`
 
     // Wrong-status fix (2026-05-29): compute student-vs-graduated verdict
     // from gradDate (extractor → Haiku) + candidate_targeting.career_stage
@@ -701,6 +703,8 @@ ${profileText}
 
 ${buildCandidateStatusBlock(candidateStatus)}
 
+${degreeStatusBlock(degreeSourceText)}
+
 RESUME (verbatim):
 ${resumeText}
 
@@ -792,6 +796,8 @@ CANDIDATE INTAKE (verbatim):
 ${profileText}
 
 ${buildCandidateStatusBlock(candidateStatus)}
+
+${degreeStatusBlock(degreeSourceText)}
 
 RESUME (verbatim):
 ${resumeText}
@@ -895,7 +901,10 @@ Return JSON only. No markdown. No commentary.
     const sentenceRule = (c: string) => SENTENCE_RULES.includes(c) || c.startsWith(RULE.vague) || c.startsWith(RULE.qualifier)
     const sentenceFails = (s: string) => checkLetter(s).some((v) => v.kind !== "status" || sentenceRule(v.claim))
     const fallbacks: Array<{ from: string; to: string; source: string }> = []
-    let letter = await writeLetter(promptUser)
+    // A completed degree is never underway (resume dates decide), fixed in
+    // code on every draft before the checks, so the opener is rewritten, not cut.
+    const degreeSource = degreeSourceText
+    let letter = fixDegreeStatus(await writeLetter(promptUser), degreeSource)
     const firstLetter = letter
     const firstViolations = checkLetter(letter)
     // What code cannot repair: the dated why sentence, and school and degree
@@ -906,13 +915,13 @@ Return JSON only. No markdown. No commentary.
       console.warn("[coverletter] unsupported claims, retrying once", { claims: firstViolations })
       const factVs = firstViolations.filter((v) => !isRule(v))
       const ruleVs = firstViolations.filter(isRule)
-      letter = await writeLetter(
+      letter = fixDegreeStatus(await writeLetter(
         `${promptUser}\n\nREJECTED: ${baseLetter ? "Return the edits JSON again, rewriting or dropping only the sentences named below." : "Rewrite the letter, fixing only what is named below."}` +
           (factVs.length
             ? `\nThese claims are not supported by the resume and intake${baseLetter ? " (or the base letter, about the candidate), or are names kept from the old company" : ""}. Remove them and do not invent replacements. A "relabel" word is the job's term put on the candidate's experience: describe that experience in the resume's own words.\n${describeViolations(factVs)}`
             : "") +
           (ruleVs.length ? `\nThese break the LETTER RULES. Fix each one as those rules say:\n${describeViolations(ruleVs)}` : ""),
-      )
+      ), degreeSource)
       let left = checkLetter(letter)
       // The retry can lose what the first draft had: the letter without a
       // base fixed its opener and dropped its dated why sentence (dev
@@ -1064,6 +1073,7 @@ Return JSON only. No markdown. No commentary.
       }
     }
 
+    letter = fixDegreeStatus(letter, degreeSource)
     const withNextStep = addNextStep(letter, jobCompany, jobRole)
     if (withNextStep !== letter) console.warn("[coverletter] next-step close added in code")
     letter = withNextStep

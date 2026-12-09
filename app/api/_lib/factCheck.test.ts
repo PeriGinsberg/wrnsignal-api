@@ -3,7 +3,7 @@
 // 2026-12-07 dev audit, plus the wordings that must stay allowed. Run:
 //   npx tsx app/api/_lib/factCheck.test.ts
 
-import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults, droppedAdvisedContent, findRiskClaims, riskLackText } from "./factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults, droppedAdvisedContent, findRiskClaims, riskLackText, findDegreeStatusClaims, fixDegreeStatus, resumeDegrees } from "./factCheck"
 import { wordDiff, keptShare } from "../../../lib/text/wordDiff"
 
 const PROFILE = `Northfield Investment Partners, Summer Analyst
@@ -252,6 +252,38 @@ carry("plain words are not names",
   ok ? pass++ : fail++
   console.log(`${ok ? "✓" : "✗"} Why advice never claims what a Risk says is missing`)
   if (!ok) console.log("      got", JSON.stringify(got), JSON.stringify(risks))
+}
+
+// ── degree status follows the resume's dates ─────────────────────────────────
+// Warren Wilson letter, dev 2026-12-09: "a Master's ... underway" for a
+// master's the resume dates 05/2026. Fixed "today" so the test does not age.
+{
+  const TODAY = new Date("2026-12-09T12:00:00Z")
+  const DONE = "EDUCATION\nMaster of Arts, Business Leadership & Communications, 05/2026\nBachelor of Arts, Sports Media, 05/2025"
+  const LATER = "EDUCATION\nUniversity of Florida, B.A. in Sociology, Graduation May 2027"
+  const cases: Array<[string, string, string, string[], string?]> = [
+    ["underway after the degree", DONE, "I hold a Bachelor of Arts and a Master's in Business Leadership underway.", ["Master's underway"], "I hold a Bachelor of Arts and a Master's in Business Leadership."],
+    ["currently pursuing", DONE, "I am currently pursuing a Master of Arts in Business Leadership.", ["currently pursuing Master"], "I earned a Master of Arts in Business Leadership."],
+    ["will complete", DONE, "I will complete my MA in May 2026.", ["will complete MA"], "I completed my MA in May 2026."],
+    ["is ongoing", DONE, "Your MA in Business Leadership is ongoing.", ["MA ongoing"], "Your MA in Business Leadership is complete."],
+    ["pursuing a role is fine", DONE, "I am pursuing the coordinator role, and my Master's prepared me well.", []],
+    ["candidate for a role is fine", DONE, "My Master of Arts makes me a strong candidate for this role.", []],
+    ["earned is fine", DONE, "I earned a Master of Arts in May 2026.", []],
+    ["future degree may be in progress", LATER, "As a senior pursuing a B.A. in Sociology, I support game-day operations.", []],
+    ["master of ceremonies is not a degree", DONE, "I am currently pursuing work as master of ceremonies.", []],
+  ]
+  for (const [label, profile, text, want, fixed] of cases) {
+    const got = findDegreeStatusClaims(text, profile, TODAY).map((v) => v.claim)
+    const after = fixDegreeStatus(text, profile, TODAY)
+    const ok = JSON.stringify(got) === JSON.stringify(want) && after === (fixed ?? text)
+    console.log(`${ok ? "PASS" : "FAIL"}  degree: ${label}`)
+    if (!ok) console.log("      got", JSON.stringify(got), after)
+    ok ? pass++ : fail++
+  }
+  const ds = resumeDegrees("Bachelor of Science, Biology\nMay 2024", TODAY)
+  const ok = ds.length === 1 && ds[0].completed
+  console.log(`${ok ? "PASS" : "FAIL"}  degree: date on the next line`)
+  ok ? pass++ : fail++
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

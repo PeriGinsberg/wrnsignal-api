@@ -15,7 +15,7 @@
 import type { EvalOutput } from "./signals"
 import { segmentJobText } from "./extract"
 
-import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findRiskClaims, riskLackText, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findRiskClaims, riskLackText, fixDegreeStatus, degreeStatusBlock, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 
 // ─── Output types ─────────────────────────────────────────────────────────────
 
@@ -246,6 +246,8 @@ function buildPrompt(out: EvalOutput): string {
 
 ## STUDENT PROFILE
 ${profileText}
+
+${degreeStatusBlock(profileText)}
 
 ## JOB DESCRIPTION
 ${jobText}
@@ -757,7 +759,9 @@ export async function generateBulletsV5(out: EvalOutput): Promise<V5Output> {
     }
   }
   const parsedRisks: RiskBullet[] = Array.isArray(parsed.risk_bullets) ? parsed.risk_bullets : []
-  const groundedWhyBullets = validWhyBullets.filter((b) => {
+  // A completed degree called underway is reworded, not dropped.
+  const fixDegree = (t: string) => fixDegreeStatus(t, facts.profileOnly.profile)
+  const groundedWhyBullets = validWhyBullets.map((b) => ({ ...b, lead: fixDegree(b.lead), action: fixDegree(b.action), connection: fixDegree(b.connection) })).filter((b) => {
     const vs = whyBulletViolations(b, facts, parsedRisks)
     if (vs.length) console.warn("[V5] dropped why bullet with unsupported claims", { claims: vs, bullet: b })
     return vs.length === 0

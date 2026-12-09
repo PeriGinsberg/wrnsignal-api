@@ -21,7 +21,7 @@
 //     asks for it ("not yet licensed", "obtain my Series 7", "requires CFA").
 //     The posting is never a source for these: it always names them.
 
-export type ClaimKind = "number" | "license" | "tool" | "status" | "relabel" | "carryover"
+export type ClaimKind = "number" | "license" | "tool" | "status" | "relabel" | "carryover" | "degree"
 
 export interface ClaimViolation {
   kind: ClaimKind
@@ -165,6 +165,148 @@ export function findUnsupportedClaims(text: string, src: FactSources): ClaimViol
     }
     // A result moved to other work.
     for (const v of findMovedResults(s, profile)) add(v)
+  }
+  // A completed degree called underway or in progress.
+  for (const v of findDegreeStatusClaims(body, profile)) add(v)
+  return out
+}
+
+// ── degree status follows the resume's dates ─────────────────────────────────
+//
+// "a Master of Arts in Business Leadership & Communications underway" for a
+// master's the resume dates 05/2026, with today in December 2026 (Warren
+// Wilson letter, dev 2026-12-09). A degree whose end date is past is
+// completed: never underway, in progress or being pursued.
+
+// Words match in any case; abbreviations only as written ("BA", not "ba").
+const DEGREE_WORDS: Array<{ type: string; words: RegExp; abbr: RegExp }> = [
+  { type: "bachelor's", words: /\bbachelor(?:['’]?s)?\b|\bundergraduate degree\b/gi, abbr: /\b(?:B\.\s?[AS]\.|B\.Sc\.|BBA|BSBA|BSc|BA|BS)(?=[\s,.;)]|$)/g },
+  { type: "master's", words: /\bmaster(?:['’]?s)?\b(?! of ceremonies)|\bgraduate degree\b/gi, abbr: /\b(?:M\.\s?[AS]\.|MBA|M\.Ed\.|MSc|MPA|MPH|MA|MS)(?=[\s,.;)]|$)/g },
+  { type: "doctorate", words: /\bdoctora(?:te|l)\b/gi, abbr: /\b(?:Ph\.?\s?D\.?|J\.D\.|Ed\.D\.)/g },
+]
+function degreeTypesIn(text: string): Array<{ type: string; index: number; text: string }> {
+  const out: Array<{ type: string; index: number; text: string }> = []
+  for (const { type, words, abbr } of DEGREE_WORDS) {
+    for (const r of [words, abbr]) for (const m of text.matchAll(r)) out.push({ type, index: m.index ?? 0, text: m[0] })
+  }
+  return out
+}
+
+const MONTHS_DS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+/** Month index (year*12+month) of every date on a line: "May 2026", "05/2026", "2026". */
+function lineDates(line: string): number[] {
+  const out: number[] = []
+  for (const m of line.matchAll(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+((?:19|20)\d{2})\b/gi)) out.push(Number(m[2]) * 12 + MONTHS_DS.indexOf(m[1].toLowerCase().slice(0, 3)))
+  for (const m of line.matchAll(/\b(0?[1-9]|1[0-2])\s*[/.-]\s*((?:19|20)\d{2})\b/g)) out.push(Number(m[2]) * 12 + Number(m[1]) - 1)
+  if (!out.length) for (const m of line.matchAll(/\b((?:19|20)\d{2})\b/g)) out.push(Number(m[1]) * 12 + 4)
+  return out
+}
+
+export interface ResumeDegree { type: string; line: string; endMonth: number; completed: boolean }
+
+/** Degrees the resume dates, completed when the latest date on the line is before this month. */
+export function resumeDegrees(profile: string, today = new Date()): ResumeDegree[] {
+  const now = today.getFullYear() * 12 + today.getMonth()
+  const out: ResumeDegree[] = []
+  const lines = String(profile || "").split(/\r?\n/)
+  lines.forEach((line, i) => {
+    const types = [...new Set(degreeTypesIn(line).map((d) => d.type))]
+    if (!types.length) return
+    // The date may sit on the next line ("Master of Arts, ...\n05/2026").
+    let dates = lineDates(line)
+    if (!dates.length && lines[i + 1] && !degreeTypesIn(lines[i + 1]).length) dates = lineDates(lines[i + 1])
+    if (!dates.length) return
+    const endMonth = Math.max(...dates)
+    for (const type of types) out.push({ type, line: line.trim(), endMonth, completed: endMonth < now })
+  })
+  return out
+}
+
+/** "Master's (completed 05/2026)" lines for a prompt; empty when the resume dates no degree. */
+export function degreeStatusBlock(profile: string, today = new Date()): string {
+  const ds = resumeDegrees(profile, today)
+  if (!ds.length) return ""
+  const when = (m: number) => `${String((m % 12) + 1).padStart(2, "0")}/${Math.floor(m / 12)}`
+  return (
+    "DEGREES (from the resume's dates; a degree whose end date is past is completed):\n" +
+    [...new Map(ds.map((d) => [`${d.line}|${d.type}`, d])).values()].filter((d, i, a) => a.findIndex((x) => x.line === d.line) === i).map((d) => `- ${d.line.slice(0, 120)}: ${d.completed ? `completed ${when(d.endMonth)}` : `in progress, ends ${when(d.endMonth)}`}`).join("\n") +
+    "\nNever call a completed degree underway, in progress, ongoing, being pursued, expected, or something the candidate is working toward or will finish."
+  )
+}
+
+// Before the degree: "pursuing a Master of Arts", "will complete my MBA".
+const IN_PROGRESS_BEFORE =
+  /\b(?:currently\s+|now\s+|still\s+)?(?:pursuing|completing|finishing|earning|working toward(?:s)?|studying for|will (?:graduate|complete|finish|earn)|on track to (?:graduate|complete|finish|earn)|expected to (?:graduate|complete|finish|earn))\b/gi
+// After it: "a Master's ... underway", "MBA candidate", "MBA expected May 2026".
+const IN_PROGRESS_AFTER =
+  /\b(?:underway|under way|in progress|ongoing|candidate|(?:expected|anticipated)\s+(?:in\s+)?(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?(?:19|20)\d{2})\b/gi
+const NOT_A_DEGREE_GAP = /[.;:!?]|\b(?:role|position|job|internship|opportunity|career|work)\b/i
+
+interface DegreeHit { sentence: string; phrase: string; at: number; claim: string }
+
+function degreeStatusHits(text: string, profile: string, today: Date): DegreeHit[] {
+  const degrees = resumeDegrees(profile, today)
+  if (!degrees.length) return []
+  // A type counts as completed only when every dated degree of that type is.
+  const completed = (type: string) => {
+    const of = degrees.filter((d) => d.type === type)
+    return of.length > 0 && of.every((d) => d.completed)
+  }
+  const out: DegreeHit[] = []
+  for (const s of sentences(String(text || ""))) {
+    const mentions = degreeTypesIn(s)
+    if (!mentions.length) continue
+    for (const p of s.matchAll(IN_PROGRESS_BEFORE)) {
+      const end = (p.index ?? 0) + p[0].length
+      const d = mentions.filter((m) => m.index >= end && m.index - end <= 45 && !NOT_A_DEGREE_GAP.test(s.slice(end, m.index))).sort((a, b) => a.index - b.index)[0]
+      if (d && completed(d.type)) out.push({ sentence: s, phrase: p[0], at: p.index ?? 0, claim: `${p[0].trim()} ${d.text}` })
+    }
+    for (const p of s.matchAll(IN_PROGRESS_AFTER)) {
+      const at = p.index ?? 0
+      const max = /^candidate/i.test(p[0]) ? 3 : 70
+      const d = mentions
+        .filter((m) => m.index + m.text.length <= at && at - (m.index + m.text.length) <= max && !/[.;!?]/.test(s.slice(m.index + m.text.length, at)))
+        .sort((a, b) => b.index - a.index)[0]
+      if (d && completed(d.type)) out.push({ sentence: s, phrase: p[0], at, claim: `${d.text} ${p[0].trim()}` })
+    }
+  }
+  return out
+}
+
+/** In-progress wording put on a degree the resume shows completed. */
+export function findDegreeStatusClaims(text: string, profile: string, today = new Date()): ClaimViolation[] {
+  return degreeStatusHits(text, profile, today).map((h) => ({ kind: "degree", claim: h.claim, sentence: h.sentence }))
+}
+
+const PAST: Record<string, string> = { graduate: "graduated", complete: "completed", finish: "finished", earn: "earned" }
+
+/** Rewrites only the flagged wording: "underway" goes, "I am pursuing" -> "I earned", "pursuing" -> "having earned". */
+export function fixDegreeStatus(text: string, profile: string, today = new Date()): string {
+  let out = String(text || "")
+  const bySentence = new Map<string, DegreeHit[]>()
+  for (const h of degreeStatusHits(out, profile, today)) bySentence.set(h.sentence, [...(bySentence.get(h.sentence) ?? []), h])
+  for (const [sentence, hits] of bySentence) {
+    let s = sentence
+    // Right to left, so earlier positions stay valid.
+    for (const h of hits.sort((a, b) => b.at - a.at)) {
+      const w = h.phrase
+      let rep: string
+      let from = h.at
+      if (/^(?:underway|under way|in progress|ongoing)$/i.test(w) && /\b(?:is|was|remains|are)\s+$/i.test(s.slice(0, from))) rep = "complete"
+      else if (/^(?:underway|under way|in progress|ongoing)$/i.test(w)) {
+        rep = ""
+        // Take the space or comma in front with it.
+        while (from > 0 && /[\s,]/.test(s[from - 1])) from--
+      } else if (/^candidate$/i.test(w)) rep = "graduate"
+      else if (/^(?:expected|anticipated)/i.test(w)) rep = w.replace(/^(?:expected|anticipated)\s+(?:in\s+)?/i, "completed ")
+      else if (/will|on track to|expected to/i.test(w)) rep = w.replace(/^.*?\b(graduate|complete|finish|earn)$/i, (_, v: string) => PAST[v.toLowerCase()])
+      else {
+        const iAm = s.slice(0, from).match(/\b(?:I am|I['’]m)\s+$/)
+        if (iAm) { from -= iAm[0].length; rep = "I earned" } else rep = "having earned"
+      }
+      s = s.slice(0, from) + rep + s.slice(h.at + w.length)
+    }
+    out = out.replace(sentence, s.replace(/\s{2,}/g, " "))
   }
   return out
 }
