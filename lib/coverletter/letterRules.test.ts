@@ -2,7 +2,7 @@
 // Tests for the cover letter house rules. Run:
 //   npx tsx lib/coverletter/letterRules.test.ts
 
-import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, isGapSentence, RULE } from "./letterRules"
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, isGapSentence, unsupportedQualifiers, RULE } from "./letterRules"
 
 let pass = 0
 let fail = 0
@@ -192,6 +192,22 @@ eq("vague filler about the job is flagged",
       gapRepair("I am eager to build my operational and supervisory abilities alongside the Director of Athletics.", job),
     ],
     ["I led a team of interns during the Combine.", "I led a team of interns during the Combine.", ""])
+}
+{
+  const resume = "Primary athletic communications contact for multiple varsity programs\n• Served as on-site athletic communications contact for 50+ events\n• Assist in daily tasks while being a primary contact for 4 NCAA Division 1 programs"
+  eq("a qualifier must stay on the resume line it belongs to",
+    [
+      unsupportedQualifiers("I served as the primary on-site athletics communications contact for NCAA Division I events.", resume),
+      unsupportedQualifiers("I was the primary athletic communications contact for multiple varsity programs.", resume),
+      unsupportedQualifiers("I served as the lead writer for the Lantern.", resume),
+      unsupportedQualifiers("As a current University of Florida senior pursuing a B.A., I support game days.", resume),
+    ],
+    [["primary"], [], ["lead"], []])
+  const letter = "I study at High Point University.\n\nIn addition, I served as the primary on-site athletics communications contact for NCAA Division I events."
+  const vs = findLetterRuleViolations(letter, { profile: resume, job: "Events." }).filter((v) => v.claim.startsWith(RULE.qualifier))
+  eq("the repair drops only the qualifier",
+    fixLetterRules(letter, vs).split("\n\n")[1],
+    "In addition, I served as the on-site athletics communications contact for NCAA Division I events.")
 }
 eq("a letter that ends on its goal, with no next step, is flagged",
   claims(GOOD.replace(" I look forward to discussing how I can contribute to USA Hockey.", "")), [RULE.nextStep])

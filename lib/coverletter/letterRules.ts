@@ -24,6 +24,7 @@ export const RULE = {
   subject: "opens on the candidate, then makes something else the subject",
   nextStep: "no closing sentence stating interest in the role and a conversation as the next step",
   vague: "vague filler about the job; name the posting's actual need or leave it out",
+  qualifier: "a qualifier the resume does not attach to that work",
 } as const
 
 export function splitSentences(text: string): string[] {
@@ -131,6 +132,44 @@ function dropPraise(s: string): string {
     const a = art.trim()
     const fixed = /^[aeiou]/.test(rest) ? "an" : /^[a-z]/.test(rest) ? "a" : a.toLowerCase()
     return `${a[0] === "A" ? fixed[0].toUpperCase() + fixed.slice(1) : fixed} ${rest}`
+  })
+}
+
+// ── qualifiers ───────────────────────────────────────────────────────────────
+//
+// "the primary on-site athletics communications contact for NCAA Division I
+// events" (Warren Wilson letter, preview 2026-12-09): the resume says
+// "Primary athletic communications contact for multiple varsity programs" and,
+// on another line, "on-site athletic communications contact". The qualifier
+// moved to a role it is not attached to. A qualifier passes only when one
+// source line has it together with every content word it describes.
+const QUALIFIERS = "primary|lead|sole|senior|chief|head|principal|main"
+const QUALIFIER = new RegExp(`\\b(?:a|an|the|as|my|our)\\s+(${QUALIFIERS})\\s+((?:[\\w-]+\\s+){0,5}?)(?=(?:for|at|of|with|in|on|during|to|across|who|that|and|while|from)\\s|[,.;:]|$)`, "gi")
+const QUAL_STOP = new Set(["the", "and", "for", "with", "team", "role", "member", "position"])
+const qualStem = (w: string) => w.toLowerCase().replace(/s$/, "").slice(0, 5)
+
+/** Qualifiers ("primary", "lead", "sole", "senior") the sources do not attach to that thing. */
+export function unsupportedQualifiers(s: string, sources: string): string[] {
+  if (!/\b(?:I|my|me)\b/.test(s)) return []
+  const lines = String(sources || "").split(/\n|•|(?<=[.!?])\s+/).map((l) => l.toLowerCase())
+  const out: string[] = []
+  for (const m of s.matchAll(QUALIFIER)) {
+    const q = m[1].toLowerCase()
+    const heads = (m[2].toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !QUAL_STOP.has(w)).map(qualStem)
+    if (!heads.length) continue
+    const backed = lines.some((l) => new RegExp(`\\b${q}\\b`).test(l) && heads.every((h) => (l.match(/[a-z]{3,}/g) ?? []).some((w) => qualStem(w) === h)))
+    if (!backed) out.push(m[1])
+  }
+  return out
+}
+
+function dropQualifier(s: string, word: string): string {
+  return s.replace(new RegExp(`(\\b(?:a|an)\\s+)?\\b${word}\\s+`, "i"), (m: string, art: string | undefined) => {
+    if (!art) return ""
+    const rest = s.slice(s.indexOf(m) + m.length)
+    const a = art.trim()
+    const fixed = /^[aeiou]/i.test(rest) ? "an" : "a"
+    return `${a[0] === "A" ? fixed[0].toUpperCase() + fixed.slice(1) : fixed} `
   })
 }
 
@@ -478,6 +517,7 @@ export function findLetterRuleViolations(
       if (isGapSentence(s, src.job)) out.push({ kind: "status", claim: RULE.gap, sentence: s })
       else if (isCompanySentence(s)) out.push({ kind: "status", claim: RULE.company, sentence: s })
       else if (isGenericClose(s)) out.push({ kind: "status", claim: RULE.close, sentence: s })
+      for (const q of unsupportedQualifiers(s, src.profile)) out.push({ kind: "status", claim: `${RULE.qualifier}: "${q}"`, sentence: s })
       const vague = vagueJobPhrase(s)
       if (vague) out.push({ kind: "status", claim: `${RULE.vague}: "${vague}"`, sentence: s })
     }
@@ -507,6 +547,11 @@ export function fixLetterRules(letter: string, vs: ClaimViolation[], sources = "
     // Praise alone: only the adjective goes.
     else if (v.claim === RULE.company && !ALIGN.test(v.sentence) && !ABOUT_ORG.test(v.sentence)) out = out.replace(v.sentence, dropPraise(v.sentence))
     else if (v.claim === RULE.company || v.claim === RULE.close) out = out.replace(v.sentence, "")
+    // Only the qualifier goes: "the primary on-site contact" -> "the on-site contact".
+    else if (v.claim.startsWith(RULE.qualifier)) {
+      const word = v.claim.match(/"([^"]+)"$/)?.[1]
+      if (word) out = out.replace(v.sentence, dropQualifier(v.sentence, word))
+    }
   }
   // Last, on the first sentence as the fixes above left it.
   if (vs.some((v) => v.claim.startsWith(RULE.education) && v.claim.includes("graduate school plans"))) {

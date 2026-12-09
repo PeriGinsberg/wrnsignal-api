@@ -590,6 +590,7 @@ export async function POST(req: Request) {
 - Never name what the candidate lacks, has not done, is new to or still has to build, in any wording ("While I have not yet...", "While I am new to...", "Although I lack...", "X and Y are newer areas for me", "I have limited experience with...", "I am eager to build my supervisory abilities"). State the relevant experience as a plain strength tied to what the job needs.
 - No sentence that describes the company (its mission, history, programs, culture or focus), and never say the candidate "aligns with" the company or its needs. No praise of it either ("an iconic franchise", "a storied organization", "a renowned brand").
 - No vague filler about the job ("this internship's operational tools", "the needs of the role"): name the actual need from the job posting, or leave it out.
+- Never add a qualifier the resume does not attach to that same work ("primary", "lead", "sole", "senior", "chief", "head"). If the resume says "primary contact for 4 programs", do not write "primary on-site contact for events".
 - Describe what the candidate did in the resume's own words. Never attach the job's words to the candidate's experience (reconciling portfolio records is not "daily cashiering").
 - No generic close: no "Thank you for considering...", "Thank you for your time", "available at your convenience", "I look forward to hearing from you". The last paragraph ends, right before the sign-off, with 1 to 2 confident sentences stating interest in this role and the next step, a conversation. Example: "I look forward to discussing how I can contribute to the Islanders' community relations team." No hedging ("I hope", "if given the chance", "would be happy to").
 - Shorter is fine.`
@@ -891,7 +892,7 @@ Return JSON only. No markdown. No commentary.
       ? [...new Set(findCarryover(baseLetter.letter_text, { base: baseLetter.letter_text, writtenFor: baseLetter.written_for, allowed: `${profileText}\n${resumeText}\n${jobText}` }).map((v) => v.claim))]
       : []
     const SENTENCE_RULES: string[] = [RULE.gap, RULE.company, RULE.close, RULE.subject]
-    const sentenceRule = (c: string) => SENTENCE_RULES.includes(c) || c.startsWith(RULE.vague)
+    const sentenceRule = (c: string) => SENTENCE_RULES.includes(c) || c.startsWith(RULE.vague) || c.startsWith(RULE.qualifier)
     const sentenceFails = (s: string) => checkLetter(s).some((v) => v.kind !== "status" || sentenceRule(v.claim))
     const fallbacks: Array<{ from: string; to: string; source: string }> = []
     let letter = await writeLetter(promptUser)
