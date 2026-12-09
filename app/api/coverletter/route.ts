@@ -12,7 +12,7 @@ import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
 import { findUnsupportedClaims, findCarryover, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
-import { findLetterRuleViolations, fixLetterRules, frameLetter, RULE } from "@/lib/coverletter/letterRules"
+import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, RULE } from "@/lib/coverletter/letterRules"
 import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, keepGapStrength, educationUnit } from "@/lib/coverletter/baseLetterEdit"
 
 export const runtime = "nodejs"
@@ -26,10 +26,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v9e_order_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v9f_dropsentence_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v12f_order_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v12g_dropsentence_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -907,30 +907,17 @@ Return JSON only. No markdown. No commentary.
         // 2026-12-09.)
         letter = removeSentences(letter, left.filter((v) => v.kind !== "relabel" && v.kind !== "status"))
         letter = fixLetterRules(letter, left.filter(isRule), facts.profile)
-        // A posting word on the candidate's experience: the phrase goes, or
-        // the whole sentence when cutting it would leave a stub ("... I
-        // gained exposure.", dev 2026-12-08) or an orphan ("managing event
-        // setup, attendee flow" lost "setup" and read "managing event,
-        // attendee flow", dev 2026-12-09).
+        // A posting word on the candidate's experience: the sentence goes.
+        // Cutting just the word kept breaking the grammar ("managing event,
+        // attendee flow", "skills vital, coaches, volunteers", "in roles
+        // operational coordination", dev 2026-12-09). The opener and the dated
+        // why sentence carry rules, so there only the word is cut.
         const relabelSentences = new Map<string, string[]>()
         for (const v of left) if (v.kind === "relabel") relabelSentences.set(v.sentence, [...(relabelSentences.get(v.sentence) ?? []), v.claim])
-        const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length
-        const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-        // Also a clause cut to its verb: "... providing direct fan engagement
-        // and contributing." (from "contributing to an exceptional spectator
-        // experience", dev 2026-12-09).
-        const STUB_END = /\b(?:and|or|to|the|an?|of|with|for|[a-z]+ing)[.!?]?$/i
-        const orphaned = (sentence: string, cleaned: string, words: string[]) =>
-          (STUB_END.test(cleaned) && !STUB_END.test(sentence)) ||
-          words.some((w) => {
-            const before = sentence.match(new RegExp(`\\b([a-z]+) ${esc(w)}(?=[,.;])`, "i"))?.[1]
-            return !!before && new RegExp(`\\b${esc(before)} ?[,.;]`, "i").test(cleaned) && !new RegExp(`\\b${esc(before)}[,.;]`, "i").test(sentence)
-          })
         for (const [sentence, words] of relabelSentences) {
           if (!letter.includes(sentence)) continue
-          const cleaned = removeClaimPhrases(sentence, words)
-          const keep = wordCount(cleaned) >= 0.7 * wordCount(sentence) && !orphaned(sentence, cleaned, words)
-          letter = letter.replace(sentence, keep ? cleaned : "")
+          const carriesRule = sentence === firstSentence(letter) || hasDatedWhy(sentence, facts.profile)
+          letter = letter.replace(sentence, carriesRule ? removeClaimPhrases(sentence, words) : "")
         }
         letter = letter
           .split(/\n{2,}/)
