@@ -41,6 +41,7 @@ function ruleReport(letter: string, sources: string, job: string): Array<{ rule:
     row("6 experience in the resume's words", of((_, k) => k === "relabel")),
     row("7 no 'excited to apply' in the first sentence", of((c) => c === RULE.opener)),
     row("8 sentences about the candidate go on with 'I'", of((c) => c === RULE.subject)),
+    row("10 closes on interest in the role + a conversation", of((c) => c === RULE.nextStep)),
     {
       rule: "9 'Dear Hiring Manager,' ... 'Sincerely,' + name",
       ok: letter.startsWith("Dear Hiring Manager,\n\n") && /\n\nSincerely,\n\S[^\n]*$/.test(letter),

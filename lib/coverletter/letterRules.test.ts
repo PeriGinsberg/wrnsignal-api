@@ -2,7 +2,7 @@
 // Tests for the cover letter house rules. Run:
 //   npx tsx lib/coverletter/letterRules.test.ts
 
-import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, RULE } from "./letterRules"
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, RULE } from "./letterRules"
 
 let pass = 0
 let fail = 0
@@ -27,7 +27,7 @@ As a University of Florida senior pursuing a B.A. in Sociology and planning grad
 
 I coordinated appointments at Dogtown using scheduling software, preparing me to manage camp schedules.
 
-Building a career in hockey development is my goal.
+Building a career in hockey development is my goal. I look forward to discussing how I can contribute to USA Hockey.
 
 Sincerely,
 Pat Lee`
@@ -156,6 +156,21 @@ eq("a base letter's own greeting and sign-off are replaced",
 eq("a closing sentence that starts with thank you is body, not a sign-off",
   frameLetter("I support game-day operations.\nThank you for the chance to grow.", "Pat Lee").includes("Thank you for the chance to grow.\n\nSincerely,"),
   true)
+
+eq("a letter that ends on its goal, with no next step, is flagged",
+  claims(GOOD.replace(" I look forward to discussing how I can contribute to USA Hockey.", "")), [RULE.nextStep])
+eq("a hedged next step does not count",
+  claims(GOOD.replace("I look forward to discussing how I can contribute to USA Hockey.", "I hope to discuss how I could contribute, if given the chance.")), [RULE.nextStep])
+eq("the code-written next step names company and role",
+  [nextStepSentence("New York Islanders", "Intern, Community Relations"), nextStepSentence("USA Hockey", "Intern, Hockey Development Operations (summer)"), nextStepSentence("", "")],
+  [
+    "I look forward to discussing how I can contribute to the New York Islanders in the Community Relations internship.",
+    "I look forward to discussing how I can contribute to USA Hockey in the Hockey Development Operations internship.",
+    "I look forward to discussing how I can contribute to your team.",
+  ])
+eq("addNextStep adds a last paragraph when missing, and leaves a good close alone",
+  [addNextStep("I study.\n\nBuilding a career is my goal.", "USA Hockey", "").endsWith("my goal.\n\nI look forward to discussing how I can contribute to USA Hockey."), addNextStep(GOOD, "USA Hockey", "") === GOOD],
+  [true, true])
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

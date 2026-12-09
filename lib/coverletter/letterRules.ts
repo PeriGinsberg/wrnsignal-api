@@ -22,6 +22,7 @@ export const RULE = {
   education: "opener without full education status",
   why: "no dated why-this-job sentence",
   subject: "opens on the candidate, then makes something else the subject",
+  nextStep: "no closing sentence stating interest in the role and a conversation as the next step",
 } as const
 
 export function splitSentences(text: string): string[] {
@@ -109,6 +110,60 @@ const GENERIC_CLOSE =
 
 export function isGenericClose(s: string): boolean {
   return GENERIC_CLOSE.test(s)
+}
+
+// The last paragraph states interest in the role and the next step, a
+// conversation, without hedging (Peri, 2026-12-09): "I look forward to
+// discussing how I can contribute to the Islanders' community relations team."
+const NEXT_STEP =
+  /\b(?:look forward to|welcome (?:the|a) (?:chance|opportunity) to|would welcome|eager to|excited to)\b[^.!?]*\b(?:discuss\w*|conversation|talk\w*|speak\w*|meet\w*|interview\w*)\b/i
+const HEDGE = /\b(?:I hope|hopefully|perhaps|maybe|might|if (?:given|you|I am|selected)|would be happy|feel free|whenever|should you)\b/i
+
+export function isNextStepSentence(s: string): boolean {
+  return NEXT_STEP.test(s) && !HEDGE.test(s) && !GENERIC_CLOSE.test(s)
+}
+
+/** Whether the letter's last body paragraph has the next-step sentence. */
+export function hasNextStep(letter: string): boolean {
+  const paras = bodyParas(letter)
+  return sentences(paras[paras.length - 1] ?? "").some(isNextStepSentence)
+}
+
+// "Intern, Community Relations" -> "Community Relations internship";
+// "Florida Panthers 2027 Summer Internship Program" (company Florida
+// Panthers) -> "2027 Summer Internship Program".
+function rolePhrase(title: string, company: string): string {
+  let t = String(title || "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim()
+  if (company) t = t.replace(new RegExp(`^${company.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s+`, "i"), "")
+  const intern = t.match(/^Intern(?:ship)?\s*[,:-]\s*(.+)$/i)
+  if (intern) t = `${intern[1].trim()} internship`
+  return t
+}
+
+/**
+ * The next-step sentence code adds when the retry still left it out:
+ * "I look forward to discussing how I can contribute to the New York
+ * Islanders as part of the Community Relations internship."
+ */
+export function nextStepSentence(company: string, title: string): string {
+  const c = String(company || "").trim()
+  if (!c) return "I look forward to discussing how I can contribute to your team."
+  // "the New York Islanders", "USA Hockey"
+  const org = /\s/.test(c) && /s$/.test(c) && !/^the /i.test(c) ? `the ${c}` : c
+  const role = rolePhrase(title, c)
+  return `I look forward to discussing how I can contribute to ${org}${role ? ` in the ${role}` : ""}.`
+}
+
+/**
+ * The letter with the next-step sentence as its last paragraph: a hedged
+ * one ("I hope to discuss...") is replaced, a missing one added.
+ */
+export function addNextStep(letter: string, company: string, title: string): string {
+  if (hasNextStep(letter)) return letter
+  let out = String(letter || "").trim()
+  for (const s of sentences(out)) if (NEXT_STEP.test(s) && !isNextStepSentence(s)) out = out.replace(s, "")
+  out = out.split(/\n{2,}/).map((p) => p.replace(/[ \t]{2,}/g, " ").trim()).filter(Boolean).join("\n\n")
+  return `${out}\n\n${nextStepSentence(company, title)}`
 }
 
 // ── 7. the first sentence ────────────────────────────────────────────────────
@@ -358,6 +413,7 @@ export function findLetterRuleViolations(
       else if (isGenericClose(s)) out.push({ kind: "status", claim: RULE.close, sentence: s })
     }
   }
+  if (!hasNextStep(letter)) out.push({ kind: "status", claim: RULE.nextStep, sentence: "" })
   if (!hasDatedWhy(letter, src.profile)) {
     out.push({ kind: "status", claim: `${RULE.why} (dates in the resume: ${[...sourceDates(src.profile)].join(", ")})`, sentence: "" })
   }

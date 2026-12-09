@@ -12,7 +12,7 @@ import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
 import { findUnsupportedClaims, findCarryover, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
-import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, RULE } from "@/lib/coverletter/letterRules"
+import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, addNextStep, RULE } from "@/lib/coverletter/letterRules"
 import { experienceFallback, isExperienceSentence, keepRoles, parseResumeRoles } from "@/lib/coverletter/experienceFallback"
 import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, keepGapStrength, educationUnit } from "@/lib/coverletter/baseLetterEdit"
 
@@ -27,10 +27,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v11b_fallback_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v12_nextstep_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v14b_fallback_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v15_nextstep_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -590,7 +590,7 @@ export async function POST(req: Request) {
 - Never name what the candidate lacks, has not done or is new to ("While I have not yet...", "While I am new to...", "Although I lack..."). State the relevant experience as a plain strength tied to what the job needs.
 - No sentence that describes the company (its mission, history, programs, culture or focus), and never say the candidate "aligns with" the company or its needs. No praise of it either ("an iconic franchise", "a storied organization", "a renowned brand").
 - Describe what the candidate did in the resume's own words. Never attach the job's words to the candidate's experience (reconciling portfolio records is not "daily cashiering").
-- No generic close: no "Thank you for considering...", "Thank you for your time", "available at your convenience", "I look forward to hearing from you". End on the candidate's goal or a confident line.
+- No generic close: no "Thank you for considering...", "Thank you for your time", "available at your convenience", "I look forward to hearing from you". The last paragraph ends, right before the sign-off, with 1 to 2 confident sentences stating interest in this role and the next step, a conversation. Example: "I look forward to discussing how I can contribute to the Islanders' community relations team." No hedging ("I hope", "if given the chance", "would be happy to").
 - Shorter is fine.`
 
     const statusRules = `CANDIDATE STATUS BRANCHING (HARD — applies to the WHOLE letter, not just the opener):
@@ -686,7 +686,7 @@ SIGNAL RULE:
 STRUCTURE:
 1) Opener (2-3 sentences): Position who you are in the context of this role, then state why this specific company/role resonates. The reader should know within the first paragraph: who is writing, what role this is for, and why it's a fit.
 2) Fit proof: 2-3 short paragraphs, each centered on one concrete capability tied to resume evidence.
-3) Close: end on the candidate's goal or a confident line. No thank-you, availability or "look forward to hearing" line.
+3) Close: the candidate's goal, then 1 to 2 confident sentences stating interest in this role and the next step, a conversation (see LETTER RULES). No thank-you, availability or "look forward to hearing" line.
 
 OUTPUT:
 Return VALID JSON ONLY:
@@ -735,7 +735,7 @@ You are adapting the candidate's own BASE COVER LETTER to a new job. The base le
 - "rewrite": only when the sentence (a) names or describes the old company, (b) says why the candidate wants the old role or company, (c) carries a proof point the new job makes clearly less relevant, or (d) breaks a STYLE, LETTER RULE or CANDIDATE STATUS rule below (a gap sentence is rewritten as a plain strength). Write the replacement in the candidate's own voice, about the same length, saying the same kind of thing. Change only what has to change: a greeting changes only the name in it.
 - "drop": only when the sentence is about the old company and has no equivalent for the new one.
 
-Keep the close: its sentences are "keep" unless they name the old company or break a LETTER RULE (a generic thank-you or availability line is dropped).
+Keep the close: its sentences are "keep" unless they name the old company or break a LETTER RULE (a generic thank-you or availability line is dropped). If the close has no sentence stating interest in this role and the next step (see LETTER RULES), add one as an insert after the last sentence.
 ${eduId ? `Sentence [${eduId}] carries the candidate's school, degree, certificate and graduate school plans. Never drop it. Copy every education fact in it word for word; you may change only the part about the old company or role.\n` : ""}
 You may add at most 2 new sentences (inserts), each placed after a numbered sentence in an existing paragraph, for example the "why this job" sentence the LETTER RULES ask for. Never add a paragraph.
 
@@ -990,6 +990,26 @@ Return JSON only. No markdown. No commentary.
       for (const a of kept.added) fallbacks.push({ from: `(role gone: ${a.role})`, to: a.text, source: a.source })
       if (fallbacks.length) console.warn("[coverletter] fallback sentences", { fallbacks })
     }
+
+    // Every letter closes on interest in the role and the next step, a
+    // conversation; code adds that sentence when the retry left it out.
+    // Company and role: the tracked application, else JobFit's reading of
+    // the posting.
+    let jobCompany = String(jobfitResult?.job_signals?.companyName || "").trim()
+    let jobRole = String(jobfitResult?.job_signals?.jobTitle || "").trim()
+    if (typeof body?.application_id === "string" && body.application_id.trim()) {
+      const { data: app } = await supabaseAdmin
+        .from("signal_applications")
+        .select("company_name, job_title")
+        .eq("id", body.application_id.trim())
+        .eq("profile_id", profileId)
+        .maybeSingle()
+      if (app?.company_name) jobCompany = String(app.company_name).trim()
+      if (app?.job_title) jobRole = String(app.job_title).trim()
+    }
+    const withNextStep = addNextStep(letter, jobCompany, jobRole)
+    if (withNextStep !== letter) console.warn("[coverletter] next-step close added in code")
+    letter = withNextStep
 
     // Every letter: "Dear Hiring Manager," and "Sincerely," with the name.
     const sanitizedLetter = frameLetter(enforceSignalStyle(letter), contact.full_name)
