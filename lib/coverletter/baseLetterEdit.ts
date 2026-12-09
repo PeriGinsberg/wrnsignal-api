@@ -8,6 +8,8 @@
 // away (the prompt alone did not hold this on gpt-4.1-mini: dev test,
 // 2026-12-08, 32 to 38% of the base wording survived).
 
+import { isGapSentence, gapRepair } from "./letterRules"
+
 export type BaseUnit = { id: string; para: number; text: string; sep: string }
 
 export type BaseEdit =
@@ -272,5 +274,24 @@ export function protectEducation(units: BaseUnit[], parsed: any, writtenFor = ""
   }
   if (at >= 0) edits[at] = fixed
   else edits.push(fixed)
+  return { ...(parsed ?? {}), edits }
+}
+
+/**
+ * A base gap sentence the model dropped keeps its strength clause (house rule
+ * 1: rewrite it as a strength). Dropping "While I have not yet worked with CRM
+ * platforms like those used by the Panthers, I have used scheduling and
+ * customer management software..." left the next kept sentence pointing at
+ * nothing ("My ability to quickly learn these systems...", dev 2026-12-09).
+ */
+export function keepGapStrength(units: BaseUnit[], parsed: any): any {
+  const edits: any[] = Array.isArray(parsed?.edits) ? [...parsed.edits] : []
+  for (const [i, e] of edits.entries()) {
+    if (e?.action !== "drop" || typeof e?.id !== "string") continue
+    const u = units.find((x) => x.id === e.id.replace(/^\[|\]$/g, ""))
+    if (!u || !isGapSentence(u.text)) continue
+    const strength = gapRepair(u.text)
+    if (strength) edits[i] = { id: u.id, action: "rewrite", text: strength }
+  }
   return { ...(parsed ?? {}), edits }
 }

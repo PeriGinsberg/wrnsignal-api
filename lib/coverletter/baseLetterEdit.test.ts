@@ -2,7 +2,7 @@
 // Tests for the sentence-by-sentence base letter edit. Run:
 //   npx tsx lib/coverletter/baseLetterEdit.test.ts
 
-import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, repeatedSentences, fixRepeats, stripLetterHeader, educationClause, protectEducation } from "./baseLetterEdit"
+import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, repeatedSentences, fixRepeats, stripLetterHeader, educationClause, protectEducation, keepGapStrength } from "./baseLetterEdit"
 
 let pass = 0
 let fail = 0
@@ -120,6 +120,13 @@ eq("a letter with no header is unchanged", stripLetterHeader("Dear Team,\n\nHell
     protectEducation(plain, { edits: [{ id: "P2.1", action: "drop" }] }).edits, [{ id: "P2.1", action: "keep" }])
 }
 eq("different sentences are not repeats", repeatedSentences("I captained my varsity soccer team for two years. I coached youth soccer for two summers at camp."), [])
+
+{
+  const units = splitBaseLetter("Dear Team,\n\nWhile I have not yet worked with CRM platforms like those used by the Panthers, I have used scheduling software at Dogtown. My ability to quickly learn these systems will help me.\n\nSincerely,\nPat Lee")
+  const gap = units.find((u) => u.text.startsWith("While"))!
+  const out = keepGapStrength(units, { edits: [{ id: gap.id, action: "drop" }] })
+  eq("a dropped base gap sentence keeps its strength clause", out.edits[0], { id: gap.id, action: "rewrite", text: "I have used scheduling software at Dogtown." })
+}
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

@@ -13,7 +13,7 @@ import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus
 import { centsForUsage } from "@/lib/ai/costPolicy"
 import { findUnsupportedClaims, findCarryover, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 import { findLetterRuleViolations, fixLetterRules, frameLetter, RULE } from "@/lib/coverletter/letterRules"
-import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, educationUnit } from "@/lib/coverletter/baseLetterEdit"
+import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, keepGapStrength, educationUnit } from "@/lib/coverletter/baseLetterEdit"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -26,10 +26,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v9b_why_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v9c_draft_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v12b_why_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v12d_draft_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -831,8 +831,9 @@ Return JSON only. No markdown. No commentary.
         // A rewrite that borrows a kept sentence's opening loses that
         // opening (fixRepeats); a retry did not stop it in the dev test.
         // The education sentence always survives, its education clause word
-        // for word (protectEducation), whatever the model chose.
-        return fixRepeats(applyBaseEdits(baseUnits, protectEducation(baseUnits, parsed, writtenFor)), baseLetter.letter_text)
+        // for word (protectEducation), whatever the model chose. A dropped
+        // gap sentence keeps its strength clause (keepGapStrength).
+        return fixRepeats(applyBaseEdits(baseUnits, protectEducation(baseUnits, keepGapStrength(baseUnits, parsed), writtenFor)), baseLetter.letter_text)
       }
       return parsed && typeof parsed === "object" && isNonEmptyString((parsed as any).letter)
         ? String((parsed as any).letter).trim()
@@ -867,7 +868,12 @@ Return JSON only. No markdown. No commentary.
     ]
     const isRule = (v: ClaimViolation) => v.kind === "status" && Object.values(RULE).some((c) => v.claim.startsWith(c))
     let letter = await writeLetter(promptUser)
+    const firstLetter = letter
     const firstViolations = checkLetter(letter)
+    // What code cannot repair: the dated why sentence, and school and degree
+    // in the opener.
+    const unfixable = (vs: ClaimViolation[]) =>
+      vs.filter((v) => v.claim.startsWith(RULE.why) || (v.claim.startsWith(RULE.education) && v.claim.includes("school and degree"))).length
     if (firstViolations.length) {
       console.warn("[coverletter] unsupported claims, retrying once", { claims: firstViolations })
       const factVs = firstViolations.filter((v) => !isRule(v))
@@ -879,7 +885,15 @@ Return JSON only. No markdown. No commentary.
             : "") +
           (ruleVs.length ? `\nThese break the LETTER RULES. Fix each one as those rules say:\n${describeViolations(ruleVs)}` : ""),
       )
-      const left = checkLetter(letter)
+      let left = checkLetter(letter)
+      // The retry can lose what the first draft had: the letter without a
+      // base fixed its opener and dropped its dated why sentence (dev
+      // 2026-12-09). Then the first draft is the one code repairs.
+      if (unfixable(left) > unfixable(firstViolations)) {
+        console.warn("[coverletter] retry lost what code cannot repair; repairing the first draft")
+        letter = firstLetter
+        left = firstViolations
+      }
       if (left.length) {
         console.warn("[coverletter] repairing after retry", { claims: left })
         // House rules first: a gap sentence keeps its strength clause, a
