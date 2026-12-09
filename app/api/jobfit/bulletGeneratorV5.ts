@@ -15,7 +15,7 @@
 import type { EvalOutput } from "./signals"
 import { segmentJobText } from "./extract"
 
-import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findRiskClaims, riskLackText, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 
 // ─── Output types ─────────────────────────────────────────────────────────────
 
@@ -283,6 +283,7 @@ ${degreeStatus}
 ### On facts
 ${FACT_RULE}
 - This applies to every field: lead, connection, action, and all three strategy objects.
+- A why bullet never tells the candidate to emphasize, add or claim something one of your risk bullets says the profile lacks. If a risk says the profile does not show game operations or running a press box, no why bullet may suggest "emphasize game operations support" or "press kit preparation".
 - Use the job description's words only where they name the same activity the profile already describes. Never relabel an activity as a different one (reconciling portfolio records is not "daily cashiering"; processing investment subscriptions is not "client onboarding"). Never tell the candidate to name a company, stock, sector, client, or figure the profile does not already name, or to add a quantifier the profile does not show.
 
 ### On transferable skills
@@ -599,12 +600,16 @@ function adviceRelabels(text: string, f: V5Facts): ClaimViolation[] {
   return findImportedJobTerms(quotedPhrases(text), f.withJob)
 }
 
-function whyBulletViolations(b: WhyBullet, f: V5Facts): ClaimViolation[] {
+// A Why bullet never tells the client to claim what a risk bullet says they
+// lack ("emphasize ... game operations support" next to a risk saying the
+// profile does not show game operations; Warren Wilson, preview 2026-12-09).
+function whyBulletViolations(b: WhyBullet, f: V5Facts, risks: RiskBullet[] = []): ClaimViolation[] {
   return [
     ...findUnsupportedClaims(b.lead, f.profileOnly),
     ...findUnsupportedClaims(b.action, f.profileOnly),
     ...findUnsupportedClaims(b.connection, f.withJob),
     ...adviceRelabels(b.action, f),
+    ...findRiskClaims(`${b.lead} ${b.action}`, risks.map(riskLackText), f.profileOnly.profile),
   ]
 }
 
@@ -632,7 +637,8 @@ function reframeRelabels(text: string, f: V5Facts): ClaimViolation[] {
 
 function v5Violations(p: V5Parsed, f: V5Facts): ClaimViolation[] {
   const vs: ClaimViolation[] = []
-  for (const b of p?.why_bullets ?? []) if (isValidWhyBullet(b)) vs.push(...whyBulletViolations(b, f))
+  const risks: RiskBullet[] = Array.isArray(p?.risk_bullets) ? p.risk_bullets : []
+  for (const b of p?.why_bullets ?? []) if (isValidWhyBullet(b)) vs.push(...whyBulletViolations(b, f, risks))
   const cls = p?.cover_letter_strategy
   if (cls && typeof cls === "object") {
     vs.push(...findUnsupportedClaims(String(cls.open_with ?? ""), f.profileOnly))
@@ -750,8 +756,9 @@ export async function generateBulletsV5(out: EvalOutput): Promise<V5Output> {
       })
     }
   }
+  const parsedRisks: RiskBullet[] = Array.isArray(parsed.risk_bullets) ? parsed.risk_bullets : []
   const groundedWhyBullets = validWhyBullets.filter((b) => {
-    const vs = whyBulletViolations(b, facts)
+    const vs = whyBulletViolations(b, facts, parsedRisks)
     if (vs.length) console.warn("[V5] dropped why bullet with unsupported claims", { claims: vs, bullet: b })
     return vs.length === 0
   })

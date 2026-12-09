@@ -246,6 +246,74 @@ export function droppedAdvisedContent(before: string, after: string, advice: str
   return dropped.length >= 2 ? dropped : []
 }
 
+// ── advice never claims what a Risk says is missing ──────────────────────────
+//
+// Why #5 told the client to "emphasize media accommodations, press kit
+// preparation, and game operations support" while Risk #2 said the profile
+// lacks game operations and press accommodations (Warren Wilson, preview
+// 2026-12-09). Flagged: a word, or a pair of adjacent words, that the risk
+// text uses and the resume and intake never do.
+
+const RISK_STOP = new Set(["profile", "detail", "details", "requires", "require", "required", "requirement", "including", "does", "shows", "listed", "lists", "mentions", "mention"])
+
+function adviceTokens(text: string): string[] {
+  return (String(text || "").toLowerCase().match(/[a-z]{3,}/g) ?? []).filter(
+    (w) => !RELABEL_STOP.has(w) && !ADVICE_STOP.has(w) && !RISK_STOP.has(w),
+  )
+}
+function rawPairs(text: string): Set<string> {
+  const toks = String(text || "").toLowerCase().match(/[a-z]{3,}/g) ?? []
+  const out = new Set<string>()
+  for (let i = 0; i + 1 < toks.length; i++) out.add(`${stem(toks[i])} ${stem(toks[i + 1])}`)
+  return out
+}
+
+// What a risk says is missing: the words after "does not detail", "lacks",
+// "does not mention"... in its gap or evidence text. "Your profile does not
+// detail directing staff, running the press box, or coordinating real-time
+// game operations" gives "directing staff, running the press box, or
+// coordinating real-time game operations". The rest of a risk (the job's
+// requirement, what the candidate does have) is not a lack.
+const LACK =
+  /\b(?:does not|doesn['’]t|do not|don['’]t|did not|has not|have not|hasn['’]t|haven['’]t)\s+(?:yet\s+)?(?:detail|mention|show|include|list|demonstrate|reference|indicate|cite|name|describe|reflect)\w*\s+([^.;]+)|\b(?:lacks?|lacking|missing|without|no (?:evidence|mention|record|sign) of)\s+([^.;]+)/gi
+
+export function riskLackText(risk: { gap?: unknown; adjacent_evidence?: unknown }): string {
+  const text = [risk?.gap, risk?.adjacent_evidence].filter((x) => typeof x === "string").join(". ")
+  return [...text.matchAll(LACK)].map((m) => (m[1] ?? m[2] ?? "").trim()).filter(Boolean).join("\n")
+}
+
+/** Advice words or word pairs from what a risk says is missing, that the resume and intake never use. */
+export function findRiskClaims(text: string, risks: string[], profile: string): ClaimViolation[] {
+  const riskText = risks.join("\n")
+  if (!String(text || "").trim() || !riskText.trim()) return []
+  const riskStems = new Set(adviceTokens(riskText).map(stem))
+  const profileStems = new Set((String(profile || "").toLowerCase().match(/[a-z]{3,}/g) ?? []).map(stem))
+  const riskPairs = rawPairs(riskText)
+  const profilePairs = rawPairs(profile)
+  const out: ClaimViolation[] = []
+  const seen = new Set<string>()
+  const toks = String(text).match(/[A-Za-z]{3,}/g) ?? []
+  const keep = (w: string) => !RELABEL_STOP.has(w.toLowerCase()) && !ADVICE_STOP.has(w.toLowerCase()) && !RISK_STOP.has(w.toLowerCase())
+  for (let i = 0; i < toks.length; i++) {
+    const w = toks[i]
+    if (!keep(w)) continue
+    const s = stem(w)
+    if (w.length >= 5 && riskStems.has(s) && !profileStems.has(s) && !seen.has(s)) {
+      seen.add(s)
+      out.push({ kind: "relabel", claim: w, sentence: text })
+    }
+    const n = toks[i + 1]
+    if (n && n.length >= 4 && w.length >= 4 && keep(n)) {
+      const pair = `${s} ${stem(n)}`
+      if (riskPairs.has(pair) && !profilePairs.has(pair) && !seen.has(pair)) {
+        seen.add(pair)
+        out.push({ kind: "relabel", claim: `${w} ${n}`, sentence: text })
+      }
+    }
+  }
+  return out
+}
+
 // ── relabels ─────────────────────────────────────────────────────────────────
 //
 // A resume rewrite that takes the posting's words for an activity the resume

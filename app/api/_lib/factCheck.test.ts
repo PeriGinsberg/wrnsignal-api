@@ -3,7 +3,7 @@
 // 2026-12-07 dev audit, plus the wordings that must stay allowed. Run:
 //   npx tsx app/api/_lib/factCheck.test.ts
 
-import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults, droppedAdvisedContent } from "./factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults, droppedAdvisedContent, findRiskClaims, riskLackText } from "./factCheck"
 import { wordDiff, keptShare } from "../../../lib/text/wordDiff"
 
 const PROFILE = `Northfield Investment Partners, Summer Analyst
@@ -234,6 +234,23 @@ carry("plain words are not names",
   ok ? pass++ : fail++
   console.log(`${ok ? "✓" : "✗"} a rewrite may not drop what the Why advice says to add or keep`)
   if (!ok) console.log("      got", JSON.stringify(got))
+}
+
+{
+  const profile = "Served as on-site athletic communications contact for 50+ events. Led intern team while assisting with media interviews and Combine operations. Game recaps."
+  const risks = [
+    { gap: "This role requires game-day operations execution and managing press accommodations.", adjacent_evidence: "You served as on-site contact, but your profile does not detail directing staff, running the press box, or coordinating real-time game operations." },
+    { gap: "The job requires proficiency with Canva; your profile lists Photoshop but does not mention Canva.", adjacent_evidence: "Canva is simpler than Photoshop for rapid social media graphics." },
+  ].map(riskLackText)
+  const got = [
+    findRiskClaims("Reword your bullet to emphasize media accommodations, press kit preparation, and game operations support you provided.", risks, profile).map((v) => v.claim),
+    findRiskClaims("Embed examples of Photoshop work such as promotional graphics in your portfolio.", risks, profile).map((v) => v.claim),
+    findRiskClaims("Retitle your High Point bullets to lead with feature stories and game recaps.", risks, profile).map((v) => v.claim),
+  ]
+  const ok = JSON.stringify(got) === JSON.stringify([["press", "game operations"], [], []])
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} Why advice never claims what a Risk says is missing`)
+  if (!ok) console.log("      got", JSON.stringify(got), JSON.stringify(risks))
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)
