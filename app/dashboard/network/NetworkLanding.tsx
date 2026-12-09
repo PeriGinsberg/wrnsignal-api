@@ -30,7 +30,7 @@ import { safeReturn, safeReturnLabel } from "../../../lib/network-tracker/safeRe
 import { STAGE_LABELS, VIEW_LABELS } from "./vocab"
 import { dueOf, type Contact } from "./contacts/ContactRow"
 import { ContactCard } from "./contacts/ContactCard"
-import { sortForAttention, attentionRank, BAND_LABELS, type AttentionRank } from "./contacts/contactOrder"
+import { sortForAttention, attentionRank, BAND_LABELS, sortBySegment, compareSegments, NO_SEGMENT_LABEL, type AttentionRank } from "./contacts/contactOrder"
 import { matchesQuery } from "./contacts/search"
 import { inActivityWindow, ACTIVITY_LABELS, type ActivityWindow } from "./contacts/activityWindow"
 import { EmptyCompanyStrip, type EmptyCompany } from "./EmptyCompanyStrip"
@@ -137,6 +137,8 @@ function ContactsInner() {
   const fActivity = (sp.get("activity") ?? "") as ActivityWindow
   // Company is two params behind one control: an explicit id, or the standalone flag.
   const fCompany = sp.get("standalone") ? STANDALONE : (sp.get("company_id") ?? "")
+  // Sort is not a filter: "Clear filters" leaves it alone. Empty = attention.
+  const fSort = sp.get("sort") === "segment" ? "segment" : ""
 
   // `replace`, not `push`, so tweaking a filter does not stack history entries
   // the back button has to chew through.
@@ -151,6 +153,8 @@ function ContactsInner() {
   const setFStage = useCallback((v: string) => setParam("stage", v), [setParam])
   const setFActivity = useCallback((v: string) => setParam("activity", v), [setParam])
   const setFQuery = useCallback((v: string) => setParam("q", v), [setParam])
+  const setFSegment = useCallback((v: string) => setParam("segment", v), [setParam])
+  const setFSort = useCallback((v: string) => setParam("sort", v), [setParam])
   const setFCompany = useCallback((v: string) => {
     const next = new URLSearchParams(sp.toString())
     next.delete("standalone"); next.delete("company_id")
@@ -241,6 +245,16 @@ function ContactsInner() {
     return Array.from(m, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
   }, [contacts])
 
+  // This board's own segments, A to Z. Free text, so every distinct value is
+  // its own option; a value in the URL that no contact has is kept, so the
+  // dropdown never shows something other than what is filtering.
+  const segments = useMemo(() => {
+    const set = new Set<string>()
+    for (const c of contacts) if (c.segment?.trim()) set.add(c.segment.trim())
+    if (fSegment) set.add(fSegment)
+    return [...set].sort(compareSegments)
+  }, [contacts, fSegment])
+
   const filtered = useMemo(() => {
     return contacts.filter((c) => {
       // Search composes with the dropdowns rather than overriding them: it is
@@ -254,7 +268,7 @@ function ContactsInner() {
       // means "all", so "none" needs its own sentinel to be expressible at all.
       if (fRelationship === NO_RELATIONSHIP) { if (c.relationship) return false }
       else if (fRelationship && c.relationship !== fRelationship) return false
-      if (fSegment && c.segment !== fSegment) return false
+      if (fSegment && (c.segment ?? "").trim() !== fSegment) return false
       if (fPriority && c.priority !== fPriority) return false
       if (fCompany === STANDALONE && c.company_id) return false
       if (fCompany && fCompany !== STANDALONE && c.company_id !== fCompany) return false
@@ -272,12 +286,17 @@ function ContactsInner() {
   }, [contacts, fQuery, fStage, fActivity, fPhase, fRelationship, fSegment, fPriority, fCompany, fStatus])
 
   const ordered = useMemo(() => {
-    if (!orderIds) return filtered
-    const rank = new Map(orderIds.map((id, i) => [id, i]))
-    return [...filtered].sort(
-      (a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
-    )
-  }, [filtered, orderIds])
+    let rows = filtered
+    if (orderIds) {
+      const rank = new Map(orderIds.map((id, i) => [id, i]))
+      rows = [...filtered].sort(
+        (a, b) => (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+      )
+    }
+    // Segment sort on top of the attention order: stable, so inside a segment
+    // the most urgent person is still first.
+    return fSort === "segment" ? sortBySegment(rows) : rows
+  }, [filtered, orderIds, fSort])
 
   /**
    * The ordered list with a heading inserted wherever the band changes.
@@ -294,10 +313,32 @@ function ContactsInner() {
    */
   type Banded =
     | { kind: "heading"; rank: AttentionRank; count: number }
+    | { kind: "segment"; label: string; index: number; count: number }
     | { kind: "card"; contact: Contact }
 
   const banded = useMemo(() => {
     const out: Banded[] = []
+    // Sorted by segment, the headings are the segments ("No segment" last).
+    if (fSort === "segment") {
+      let current: string | null = null
+      let index = 0
+      for (const c of ordered) {
+        const label = c.segment?.trim() || NO_SEGMENT_LABEL
+        if (label !== current) {
+          current = label
+          out.push({ kind: "segment", label, index: index++, count: 0 })
+        }
+        out.push({ kind: "card", contact: c })
+      }
+      for (let i = 0; i < out.length; i++) {
+        const h = out[i]
+        if (h.kind !== "segment") continue
+        let n = 0
+        for (let j = i + 1; j < out.length && out[j].kind === "card"; j++) n++
+        h.count = n
+      }
+      return out
+    }
     if (!frozenRanks) return ordered.map((c) => ({ kind: "card", contact: c }) as Banded)
     let current: AttentionRank | null = null
     for (const c of ordered) {
@@ -321,9 +362,9 @@ function ContactsInner() {
       h.count = n
     }
     return out
-  }, [ordered, frozenRanks])
+  }, [ordered, frozenRanks, fSort])
 
-  // The five filters that have no control on this screen. Each is still live via
+  // The four filters that have no control on this screen. Each is still live via
   // the URL, so a dashboard deep-link works; each announces itself here so a
   // narrowed list never reads as an empty roster.
   const hiddenFilters = useMemo(() => {
@@ -338,7 +379,6 @@ function ContactsInner() {
         params: ["relationship"],
       })
     }
-    if (fSegment) out.push({ key: "segment", label: `Segment: ${fSegment}`, params: ["segment"] })
     if (fPriority) out.push({ key: "priority", label: `Priority ${fPriority}`, params: ["priority"] })
     if (fStatus) {
       const words: Record<string, string> = {
@@ -350,7 +390,7 @@ function ContactsInner() {
       out.push({ key: "status", label: words[fStatus] ?? fStatus, params: ["status"] })
     }
     return out
-  }, [fPhase, fRelationship, fSegment, fPriority, fStatus])
+  }, [fPhase, fRelationship, fPriority, fStatus])
 
   const anyFilter = Boolean(
     fQuery || fStage || fActivity || fPhase || fRelationship || fSegment || fPriority || fCompany || fStatus,
@@ -543,6 +583,26 @@ function ContactsInner() {
             <option value="">Any time</option>
             {Object.entries(ACTIVITY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
+          <select
+            value={fSegment}
+            onChange={(e) => setFSegment(e.target.value)}
+            aria-label="Filter by segment"
+            data-testid="contacts-segment-filter"
+            style={selectStyle}
+          >
+            <option value="">All segments</option>
+            {segments.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+          <select
+            value={fSort}
+            onChange={(e) => setFSort(e.target.value)}
+            aria-label="Sort contacts"
+            data-testid="contacts-sort"
+            style={selectStyle}
+          >
+            <option value="">Sort: most urgent first</option>
+            <option value="segment">Sort: segment A to Z</option>
+          </select>
           {/* Select exists only to feed bulk delete, so it goes with it. */}
           {!viewingClientBoard && (
             <button
@@ -636,7 +696,18 @@ function ContactsInner() {
       {filtered.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 18 }}>
           {banded.map((item) =>
-            item.kind === "heading" ? (
+            item.kind === "segment" ? (
+              <h2
+                key={`segment-${item.index}`}
+                data-testid={`segment-band-${item.index}`}
+                style={{
+                  margin: "10px 0 -2px", fontSize: 12, fontWeight: 800,
+                  letterSpacing: 1.4, textTransform: "uppercase", color: S.text.muted,
+                }}
+              >
+                {item.label} · {item.count}
+              </h2>
+            ) : item.kind === "heading" ? (
               <h2
                 key={`band-${item.rank}`}
                 data-testid={`band-${item.rank}`}

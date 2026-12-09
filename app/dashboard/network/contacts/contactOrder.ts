@@ -134,3 +134,26 @@ export function sortForAttention(rows: Contact[], now: Date = new Date()): Conta
     })
     .map((x) => x.c)
 }
+
+/** Heading for contacts with no segment when the list is sorted by segment. */
+export const NO_SEGMENT_LABEL = "No segment"
+
+/** Case-insensitive A to Z; the exact text breaks ties so "Vandy alum" and "Vandy Alum" stay in separate, adjacent runs. */
+export function compareSegments(a: string, b: string): number {
+  return a.localeCompare(b, undefined, { sensitivity: "base" }) || (a < b ? -1 : a > b ? 1 : 0)
+}
+
+/**
+ * Segment A to Z, blank segments last. Segment is free text, so this is a
+ * plain text order. STABLE: within one segment the incoming order (attention)
+ * is kept, so the most urgent person in a segment is still at its top.
+ */
+export function sortBySegment(rows: Contact[]): Contact[] {
+  return rows
+    .map((c, i) => ({ c, i, k: (c.segment ?? "").trim() }))
+    .sort((a, b) => {
+      if (!a.k !== !b.k) return a.k ? -1 : 1
+      return compareSegments(a.k, b.k) || a.i - b.i
+    })
+    .map((x) => x.c)
+}
