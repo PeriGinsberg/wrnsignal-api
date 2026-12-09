@@ -26,10 +26,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v10b_inflated_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v10c_praise_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v13b_inflated_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v13c_praise_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -587,7 +587,7 @@ export async function POST(req: Request) {
 - One "why this job" sentence ties a specific real experience, with its date when the resume gives one, to the job's focus. Example: "I have supported ice hockey events since September 2026, and this opportunity stands out given my interest in hockey and youth development in the sport." The date and the job ("this opportunity", "this internship") are in that one sentence. The experience and its date come from the resume, intake or base letter; the interest may be tailored to the job.
 - A sentence that opens with a phrase about the candidate ("As a senior at...", "Having supported...") goes on with "I". Never "As a senior at..., this internship caught my attention": that makes the job the senior. Simplest: start the sentence with "I".
 - Never name what the candidate lacks, has not done or is new to ("While I have not yet...", "While I am new to...", "Although I lack..."). State the relevant experience as a plain strength tied to what the job needs.
-- No sentence that describes the company (its mission, history, programs, culture or focus), and never say the candidate "aligns with" the company or its needs.
+- No sentence that describes the company (its mission, history, programs, culture or focus), and never say the candidate "aligns with" the company or its needs. No praise of it either ("an iconic franchise", "a storied organization", "a renowned brand").
 - Describe what the candidate did in the resume's own words. Never attach the job's words to the candidate's experience (reconciling portfolio records is not "daily cashiering").
 - No generic close: no "Thank you for considering...", "Thank you for your time", "available at your convenience", "I look forward to hearing from you". End on the candidate's goal or a confident line.
 - Shorter is fine.`

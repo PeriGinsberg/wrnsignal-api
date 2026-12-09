@@ -107,6 +107,15 @@ eq("a sentence that is only a gap goes", gapRepair("I have not yet worked with r
     [true, true, true])
 }
 
+{
+  const bad = GOOD.replace("Building a career", "This internship lets me support community programs for an iconic NHL franchise. Joining a storied organization would mean a lot. Building a career")
+  const vs = findLetterRuleViolations(bad, { profile: RESUME, job: JOB })
+  eq("short praise of the company is flagged", vs.filter((v) => v.claim === RULE.company).length, 2)
+  const fixed = fixLetterRules(bad, vs)
+  eq("repair: only the praise word goes",
+    [fixed.includes("for an NHL franchise."), fixed.includes("Joining an organization would mean a lot.")],
+    [true, true])
+}
 eq("an opener that makes the job the senior is flagged",
   findLetterRuleViolations(GOOD.replace(/As a University of Florida senior[^\n]*?USA Hockey\./, "As a senior at the University of Florida pursuing a B.A. in Sociology, this internship at USA Hockey caught my attention."), { profile: RESUME, job: JOB })
     .some((v) => v.claim === RULE.subject),

@@ -78,9 +78,25 @@ const ABOUT_ORG = new RegExp(
   `|^(?:Your|The)\\s+(?:organization|company|team|club|franchise|department|program|programs|mission|work)\\b`,
 )
 
+// Short praise: "an iconic NHL franchise" (Islanders letter, 2026-12-09).
+const PRAISE =
+  /\b(iconic|storied|renowned|legendary|prestigious|esteemed|celebrated|world-class|historic)\s+(?:[\w-]+\s+){0,2}?(?:franchise|organization|organisation|brand|club|team|institution|company|program)s?\b/i
+
 export function isCompanySentence(s: string): boolean {
   if (ALIGN.test(s)) return true
-  return ABOUT_ORG.test(s)
+  return ABOUT_ORG.test(s) || PRAISE.test(s)
+}
+
+/** "an iconic NHL franchise" -> "an NHL franchise"; the rest of the sentence stays. */
+function dropPraise(s: string): string {
+  return s.replace(new RegExp(`(\\b(?:a|an)\\s+)?${PRAISE.source}`, "gi"), (m: string, art: string | undefined, adj: string) => {
+    const rest = m.slice((art ?? "").length).replace(new RegExp(`^${adj}\\s+`, "i"), "")
+    if (!art) return rest
+    // "an iconic franchise" -> "a franchise"; "an iconic NHL franchise" keeps "an".
+    const a = art.trim()
+    const fixed = /^[aeiou]/.test(rest) ? "an" : /^[a-z]/.test(rest) ? "a" : a.toLowerCase()
+    return `${a[0] === "A" ? fixed[0].toUpperCase() + fixed.slice(1) : fixed} ${rest}`
+  })
 }
 
 // ── 3. the close ─────────────────────────────────────────────────────────────
@@ -359,6 +375,8 @@ export function fixLetterRules(letter: string, vs: ClaimViolation[], sources = "
     if (v.claim === RULE.opener) out = out.replace(v.sentence, fixOpener(v.sentence))
     else if (v.claim === RULE.subject) out = out.replace(v.sentence, fixDanglingOpener(v.sentence))
     else if (v.claim === RULE.gap) out = out.replace(v.sentence, gapRepair(v.sentence))
+    // Praise alone: only the adjective goes.
+    else if (v.claim === RULE.company && !ALIGN.test(v.sentence) && !ABOUT_ORG.test(v.sentence)) out = out.replace(v.sentence, dropPraise(v.sentence))
     else if (v.claim === RULE.company || v.claim === RULE.close) out = out.replace(v.sentence, "")
   }
   // Last, on the first sentence as the fixes above left it.
