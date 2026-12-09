@@ -733,7 +733,15 @@ export function findCarryover(
   src: { base: string; writtenFor?: string | null; allowed: string },
 ): ClaimViolation[] {
   const allowed = String(src.allowed || "").toLowerCase()
-  const inAllowed = (w: string) => new RegExp(`\\b${esc(w.toLowerCase())}\\b`).test(allowed)
+  // Initials of a name the new context uses are that name: "UF" for
+  // "University of Florida" (Islanders letter, dev 2026-12-09).
+  const initials = new Set<string>()
+  for (const m of String(src.allowed || "").matchAll(/\b[A-Z][a-z]+(?:\s+(?:of|the|and|&|for)?\s*[A-Z][a-z]+)+/g)) {
+    const caps = m[0].split(/\s+/).filter((w) => /^[A-Z]/.test(w))
+    initials.add(caps.map((w) => w[0]).join(""))
+    initials.add(m[0].split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).map((w) => w[0].toUpperCase()).join(""))
+  }
+  const inAllowed = (w: string) => initials.has(w) || new RegExp(`\\b${esc(w.toLowerCase())}\\b`).test(allowed)
   const cands = new Set<string>()
   for (const n of baseNames(src.base)) {
     // "Goldman Sachs Asset Management": any word the new context never uses.

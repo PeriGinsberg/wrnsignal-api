@@ -171,6 +171,15 @@ carry("plain words are not names",
   console.log(`${ok ? "✓" : "✗"} a sentence-initial verb before a name is not carryover ("Attending the Business of...")`)
   if (!ok) console.log("      got", JSON.stringify(got))
 }
+{
+  const base = "I am a Gameday Intern for the UF Ice Hockey Club. I would love to join the Panthers."
+  const allowed = "University of Florida, B.A. in Sociology. Gameday Operations Intern, Ice Hockey Club."
+  const got = findCarryover("I am a Gameday Intern for the UF Ice Hockey Club. I would love to join the Panthers.", { base, writtenFor: "Florida Panthers", allowed }).map((v) => v.claim)
+  const ok = JSON.stringify(got) === JSON.stringify(["Panthers"])
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} initials of a name in the resume are not carryover ("UF" for University of Florida)`)
+  if (!ok) console.log("      got", JSON.stringify(got))
+}
 
 // What changed vs the base letter.
 {

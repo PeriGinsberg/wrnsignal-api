@@ -26,10 +26,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v9d_orphan_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v9e_order_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v12e_orphan_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v12f_order_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -901,6 +901,11 @@ Return JSON only. No markdown. No commentary.
         // first-sentence phrase is replaced, a missing grad plan is added in
         // the sources' words. School and degree, and the dated why sentence,
         // cannot be written in code; they stay as the retry left them.
+        // Unsupported facts and carryover first, while every flagged sentence
+        // still reads as it was checked: the sentence goes. (Run last, it
+        // missed a carryover sentence a relabel cut had already changed, dev
+        // 2026-12-09.)
+        letter = removeSentences(letter, left.filter((v) => v.kind !== "relabel" && v.kind !== "status"))
         letter = fixLetterRules(letter, left.filter(isRule), facts.profile)
         // A posting word on the candidate's experience: the phrase goes, or
         // the whole sentence when cutting it would leave a stub ("... I
@@ -911,7 +916,12 @@ Return JSON only. No markdown. No commentary.
         for (const v of left) if (v.kind === "relabel") relabelSentences.set(v.sentence, [...(relabelSentences.get(v.sentence) ?? []), v.claim])
         const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length
         const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        // Also a clause cut to its verb: "... providing direct fan engagement
+        // and contributing." (from "contributing to an exceptional spectator
+        // experience", dev 2026-12-09).
+        const STUB_END = /\b(?:and|or|to|the|an?|of|with|for|[a-z]+ing)[.!?]?$/i
         const orphaned = (sentence: string, cleaned: string, words: string[]) =>
+          (STUB_END.test(cleaned) && !STUB_END.test(sentence)) ||
           words.some((w) => {
             const before = sentence.match(new RegExp(`\\b([a-z]+) ${esc(w)}(?=[,.;])`, "i"))?.[1]
             return !!before && new RegExp(`\\b${esc(before)} ?[,.;]`, "i").test(cleaned) && !new RegExp(`\\b${esc(before)}[,.;]`, "i").test(sentence)
@@ -927,8 +937,6 @@ Return JSON only. No markdown. No commentary.
           .map((p) => p.replace(/[ \t]{2,}/g, " ").trim())
           .filter(Boolean)
           .join("\n\n")
-        // Unsupported facts and carryover: the sentence goes.
-        letter = removeSentences(letter, left.filter((v) => v.kind !== "relabel" && v.kind !== "status"))
       }
     }
 
