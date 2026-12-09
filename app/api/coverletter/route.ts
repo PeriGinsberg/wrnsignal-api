@@ -26,10 +26,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v7e_rules_2026_12_08"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v8_subject_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v10e_rules_2026_12_08"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v11_subject_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -584,7 +584,8 @@ export async function POST(req: Request) {
     const letterRules = `LETTER RULES (HARD, every letter; they win over the base letter):
 - For a student or recent graduate, the first sentence gives the full education status: school, degree, any certificate, and future graduate school plans when the resume, intake or base letter states them.
 - Never use "I am excited to apply", "I'm excited", "I am writing to express", "I want to express my interest", "Please accept", "I am interested in", "I would like to apply" or "I am applying for" anywhere in the first sentence, including after an education clause.
-- One "why this job" sentence ties a specific real experience, with its date when the resume gives one, to the job's focus. Example: "Having supported ice hockey events since September 2026, this opportunity stands out given my interest in hockey and youth development in the sport." The experience and its date come from the resume, intake or base letter; the interest may be tailored to the job.
+- One "why this job" sentence ties a specific real experience, with its date when the resume gives one, to the job's focus. Example: "I have supported ice hockey events since September 2026, and this opportunity stands out given my interest in hockey and youth development in the sport." The experience and its date come from the resume, intake or base letter; the interest may be tailored to the job.
+- A sentence that opens with a phrase about the candidate ("As a senior at...", "Having supported...") goes on with "I". Never "As a senior at..., this internship caught my attention": that makes the job the senior. Simplest: start the sentence with "I".
 - Never name what the candidate lacks, has not done or is new to ("While I have not yet...", "While I am new to...", "Although I lack..."). State the relevant experience as a plain strength tied to what the job needs.
 - No sentence that describes the company (its mission, history, programs, culture or focus), and never say the candidate "aligns with" the company or its needs.
 - Describe what the candidate did in the resume's own words. Never attach the job's words to the candidate's experience (reconciling portfolio records is not "daily cashiering").

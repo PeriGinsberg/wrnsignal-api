@@ -10,6 +10,7 @@
 //   5. one "why this job" sentence tying a dated real experience to the job
 //   6. the candidate's experience in the resume's words, not the posting's
 //   7. no "I'm excited to apply" (and the like) anywhere in the first sentence
+//   8. a sentence that opens on the candidate goes on with "I" (2026-12-09)
 
 import type { ClaimViolation } from "@/app/api/_lib/factCheck"
 
@@ -20,6 +21,7 @@ export const RULE = {
   opener: "forbidden phrase in the first sentence",
   education: "opener without full education status",
   why: "no dated why-this-job sentence",
+  subject: "opens on the candidate, then makes something else the subject",
 } as const
 
 function sentences(text: string): string[] {
@@ -225,6 +227,39 @@ export function findExperienceRelabels(letter: string, src: { profile: string; j
   return out
 }
 
+// ── 8. the subject ───────────────────────────────────────────────────────────
+//
+// "As a senior at the University of Florida..., this internship caught my
+// attention" makes the internship the senior (USA Hockey letter, 2026-12-08),
+// and so does "Having supported hockey events since 2026, this opportunity
+// stands out". A sentence that opens with "As a/an ..." or "Having ..." goes
+// on with "I".
+const SUBJECT_LEAD = /^(?:As (?:a|an)\b(?! result\b| reminder\b)|Having\b|Being\b)/
+// Where the main clause starts when it is not "I": ", this internship ...".
+const OTHER_SUBJECT = /,\s+(?=(?:this|that|these|the|it|such|my|your)\b)/
+
+export function isDanglingOpener(s: string): boolean {
+  return SUBJECT_LEAD.test(s) && !/,\s+I\b/.test(s)
+}
+
+/**
+ * "As a senior at X, this internship caught my attention" -> "I am a senior
+ * at X, and this internship caught my attention"; "Having supported Y since
+ * 2026, this opportunity stands out" -> "I have supported Y since 2026, and
+ * this opportunity stands out". Left as is when the main clause is not found.
+ */
+export function fixDanglingOpener(s: string): string {
+  const m = s.match(OTHER_SUBJECT)
+  if (m?.index == null) return s
+  const lead = s.slice(0, m.index)
+  const rest = s.slice(m.index + m[0].length)
+  let i: string
+  if (/^As (?:a|an)\b/.test(lead)) i = lead.replace(/^As /, "I am ")
+  else if (/^Having\b/.test(lead)) i = lead.replace(/^Having /, "I have ")
+  else i = lead.replace(/^Being /, "I am ")
+  return `${i}, and ${rest}`
+}
+
 // ── all of it ────────────────────────────────────────────────────────────────
 
 export function findLetterRuleViolations(
@@ -239,6 +274,7 @@ export function findLetterRuleViolations(
   if (eduGaps.length) out.push({ kind: "status", claim: `${RULE.education} (missing: ${eduGaps.join(", ")})`, sentence: first })
   for (const p of bodyParas(letter)) {
     for (const s of sentences(p)) {
+      if (isDanglingOpener(s)) out.push({ kind: "status", claim: RULE.subject, sentence: s })
       if (isGapSentence(s)) out.push({ kind: "status", claim: RULE.gap, sentence: s })
       else if (isCompanySentence(s)) out.push({ kind: "status", claim: RULE.company, sentence: s })
       else if (isGenericClose(s)) out.push({ kind: "status", claim: RULE.close, sentence: s })
@@ -262,6 +298,7 @@ export function fixLetterRules(letter: string, vs: ClaimViolation[]): string {
   for (const v of vs) {
     if (!v.sentence || !out.includes(v.sentence)) continue
     if (v.claim === RULE.opener) out = out.replace(v.sentence, fixOpener(v.sentence))
+    else if (v.claim === RULE.subject) out = out.replace(v.sentence, fixDanglingOpener(v.sentence))
     else if (v.claim === RULE.gap) out = out.replace(v.sentence, gapRepair(v.sentence))
     else if (v.claim === RULE.company || v.claim === RULE.close) out = out.replace(v.sentence, "")
   }

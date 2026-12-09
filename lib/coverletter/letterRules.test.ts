@@ -2,7 +2,7 @@
 // Tests for the cover letter house rules. Run:
 //   npx tsx lib/coverletter/letterRules.test.ts
 
-import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, RULE } from "./letterRules"
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, RULE } from "./letterRules"
 
 let pass = 0
 let fail = 0
@@ -23,7 +23,7 @@ const claims = (letter: string, student = true) =>
 
 const GOOD = `Dear Hiring Manager,
 
-As a University of Florida senior pursuing a B.A. in Sociology and planning graduate study in sports management, I want to bring my game-day experience to USA Hockey. Having supported ice hockey events since September 2026, this opportunity stands out given my interest in hockey development.
+As a University of Florida senior pursuing a B.A. in Sociology and planning graduate study in sports management, I want to bring my game-day experience to USA Hockey. I have supported ice hockey events since September 2026, and this opportunity stands out given my interest in hockey development.
 
 I coordinated appointments at Dogtown using scheduling software, preparing me to manage camp schedules.
 
@@ -81,6 +81,20 @@ eq("a sentence that is only a gap goes", gapRepair("I have not yet worked with r
     [fixed.includes("I am pursuing the internship at USA Hockey"), fixed.includes("I have coordinated appointments using scheduling software. Building"), !/Thank you|new to/.test(fixed)],
     [true, true, true])
 }
+
+eq("an opener that makes the job the senior is flagged",
+  findLetterRuleViolations(GOOD.replace(/As a University of Florida senior[^\n]*?USA Hockey\./, "As a senior at the University of Florida pursuing a B.A. in Sociology, this internship at USA Hockey caught my attention."), { profile: RESUME, job: JOB })
+    .some((v) => v.claim === RULE.subject),
+  true)
+eq("\"As a senior ..., I ...\" is fine",
+  isDanglingOpener("As a senior at the University of Florida, I support game-day operations."), false)
+eq("\"As a result\" is not about the candidate", isDanglingOpener("As a result, the events ran on time."), false)
+eq("repair: \"Having supported\" goes on with I",
+  fixDanglingOpener("Having supported ice hockey events since September 2026, this opportunity stands out given my interest in hockey."),
+  "I have supported ice hockey events since September 2026, and this opportunity stands out given my interest in hockey.")
+eq("repair: \"As a senior\" goes on with I",
+  fixDanglingOpener("As a senior at the University of Florida pursuing a B.A. in Sociology, a Sports Management certificate, and graduate study, this internship caught my attention."),
+  "I am a senior at the University of Florida pursuing a B.A. in Sociology, a Sports Management certificate, and graduate study, and this internship caught my attention.")
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
