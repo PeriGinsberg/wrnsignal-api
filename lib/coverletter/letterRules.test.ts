@@ -2,7 +2,7 @@
 // Tests for the cover letter house rules. Run:
 //   npx tsx lib/coverletter/letterRules.test.ts
 
-import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, isGapSentence, unsupportedQualifiers, dropOrphanedReferences, addedQualifiers, insertAfterOpener, RULE } from "./letterRules"
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, isGapSentence, unsupportedQualifiers, dropOrphanedReferences, addedQualifiers, insertAfterOpener, dropAlignClause, RULE } from "./letterRules"
 
 let pass = 0
 let fail = 0
@@ -212,6 +212,12 @@ eq("vague filler about the job is flagged",
     ],
     [true, true, false])
   const before = "I used StatCrew daily to compile statistics. This technical familiarity prepares me for reporting.\n\nI designed posters in Photoshop. These design skills give me a foundation.\n\nThis experience shaped me."
+  eq("an 'aligns with' clause goes, not the sentence it ends",
+    [
+      dropAlignClause("As a senior at the University of Florida pursuing a B.A. in Sociology, I manage merchandise sales and coordinate arena lighting and music, developing skills that align well with the Florida Panthers Internship Program."),
+      dropAlignClause("My work aligns with your mission."),
+    ],
+    ["As a senior at the University of Florida pursuing a B.A. in Sociology, I manage merchandise sales and coordinate arena lighting and music.", ""])
   eq("the added why sentence goes after the opener, past a salutation",
     [insertAfterOpener("Dear Hiring Manager,\n\nOpener.\n\nBody.\n\nSincerely,\nPat", "Why."), insertAfterOpener("Opener.\n\nBody.", "Why.")],
     ["Dear Hiring Manager,\n\nOpener.\n\nWhy.\n\nBody.\n\nSincerely,\nPat", "Opener.\n\nWhy.\n\nBody."])

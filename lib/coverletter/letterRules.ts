@@ -194,6 +194,24 @@ const ABOUT_ORG = new RegExp(
 const PRAISE =
   /\b(iconic|storied|renowned|legendary|prestigious|esteemed|celebrated|world-class|historic)\s+(?:[\w-]+\s+){0,2}?(?:franchise|organization|organisation|brand|club|team|institution|company|program)s?\b/i
 
+/**
+ * "..., I manage merchandise sales and coordinate arena lighting and music,
+ * developing skills that align well with the Florida Panthers Internship
+ * Program." -> "..., I manage merchandise sales and coordinate arena lighting
+ * and music." The whole sentence went, and it was the education opener
+ * (Panthers base letter, dev 2026-12-09). Only when what is left stands on
+ * its own; otherwise the sentence goes.
+ */
+export function dropAlignClause(s: string): string {
+  const m = s.match(ALIGN)
+  if (m?.index == null) return ""
+  const cut = s.slice(0, m.index).lastIndexOf(",")
+  if (cut < 0) return ""
+  const head = s.slice(0, cut).trim()
+  if (head.split(/\s+/).length < 8 || isCompanySentence(head) || !/\b(?:I|my)\b/.test(head)) return ""
+  return `${head}.`
+}
+
 export function isCompanySentence(s: string): boolean {
   if (ALIGN.test(s)) return true
   return ABOUT_ORG.test(s) || PRAISE.test(s)
@@ -651,7 +669,8 @@ export function fixLetterRules(letter: string, vs: ClaimViolation[], sources = "
     else if (v.claim === RULE.gap) out = out.replace(v.sentence, gapRepair(v.sentence, job))
     // Praise alone: only the adjective goes.
     else if (v.claim === RULE.company && !ALIGN.test(v.sentence) && !ABOUT_ORG.test(v.sentence)) out = out.replace(v.sentence, dropPraise(v.sentence))
-    else if (v.claim === RULE.company || v.claim === RULE.close) out = out.replace(v.sentence, "")
+    else if (v.claim === RULE.company) out = out.replace(v.sentence, dropAlignClause(v.sentence))
+    else if (v.claim === RULE.close) out = out.replace(v.sentence, "")
     // Only the qualifier goes: "the primary on-site contact" -> "the on-site contact".
     else if (v.claim.startsWith(RULE.qualifier)) {
       const word = v.claim.match(/"([^"]+)"$/)?.[1]
