@@ -2,7 +2,7 @@
 // Tests for the cover letter house rules. Run:
 //   npx tsx lib/coverletter/letterRules.test.ts
 
-import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, RULE } from "./letterRules"
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, isGapSentence, RULE } from "./letterRules"
 
 let pass = 0
 let fail = 0
@@ -169,6 +169,26 @@ eq("rule 5: the date in the next paragraph does not",
 eq("vague filler about the job is flagged",
   [vagueJobPhrase("My ability to learn new systems will help me adapt efficiently to this internship's operational tools."), vagueJobPhrase("I can meet the needs of the role."), vagueJobPhrase("I can manage camp registrations in JotForm.")],
   ["this internship's operational tools", "the needs of the role", ""])
+{
+  const job = "Hire and supervise game-day staff. Oversee game operations. One year of supervisory experience."
+  eq("gap: any wording that says the skill is new, thin or still to be built",
+    [
+      isGapSentence("While hands-on game-day operations and supervising staff are newer areas for me, I led a team of interns.", job),
+      isGapSentence("I am eager to build my operational and supervisory abilities alongside the Director of Athletics.", job),
+      isGapSentence("I have limited hands-on experience with press boxes.", job),
+      isGapSentence("This internship would help me further develop my skills.", job),
+      isGapSentence("I am eager to develop my writing skills.", job),
+      isGapSentence("I led a team of interns during the Combine.", job),
+    ],
+    [true, true, true, false, false, false])
+  eq("gap repair keeps the strength: after While, and before ', and I am eager to build'",
+    [
+      gapRepair("While hands-on game-day operations and supervising staff are newer areas for me, I led a team of interns during the Combine.", job),
+      gapRepair("I led a team of interns during the Combine, and I am eager to build my supervisory abilities.", job),
+      gapRepair("I am eager to build my operational and supervisory abilities alongside the Director of Athletics.", job),
+    ],
+    ["I led a team of interns during the Combine.", "I led a team of interns during the Combine.", ""])
+}
 eq("a letter that ends on its goal, with no next step, is flagged",
   claims(GOOD.replace(" I look forward to discussing how I can contribute to USA Hockey.", "")), [RULE.nextStep])
 eq("a hedged next step does not count",

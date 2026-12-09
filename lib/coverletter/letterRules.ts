@@ -55,21 +55,50 @@ export function firstSentence(letter: string): string {
 const GAP =
   /\b(?:have not yet|haven['’]t yet|have not (?:worked|used|had|managed)|not yet (?:worked|used|had)|have yet to|am new to|I['’]m new to|new to (?:crm|registration|these|this|the)|(?:I|I['’]m|I am) (?:still )?lacking|I lack|lack (?:direct|formal|prior|hands-on)|do not (?:yet )?have|don['’]t (?:yet )?have|no (?:direct|prior|formal|hands-on) experience|limited (?:direct |prior |formal |hands-on )?experience)\b/i
 
-export function isGapSentence(s: string): boolean {
-  return GAP.test(s) && /\b(?:I|my|me)\b/.test(s)
+// Any wording that says the skill is new, thin or missing, not only the fixed
+// phrases above: "While hands-on game-day operations and supervising staff
+// are newer areas for me" (Warren Wilson letter, preview 2026-12-09).
+const GAP_NEW =
+  /\b(?:is|are|remains?|feels?) (?:a |an )?(?:newer|new|less familiar|unfamiliar|developing|growing|emerging)(?: [\w-]+){0,2} (?:for|to) me\b|\bnewer (?:areas?|territory|ground|skills?|to me)\b|\b(?:less|limited|little|minimal) (?:direct |hands-on |formal |prior |professional )?(?:experience|exposure|background|familiarity)\b|\bnot (?:yet )?(?:had|gained|built|developed) (?:the |much |any )?(?:chance|opportunity|experience|exposure)\b|\bstill (?:learning|developing|building|growing into)\b|\boutside (?:of )?my (?:experience|background|comfort zone)\b|\b(?:am|I['’]m) (?:still )?(?:new|unfamiliar|less familiar) (?:to|with)\b|\bwithout (?:direct|formal|prior|hands-on|much) (?:experience|exposure)\b/i
+
+// Saying a skill the job asks for still has to be built: "I am eager to build
+// my operational and supervisory abilities" (same letter). Counts only when
+// what is to be built names something in the posting, so a plain goal ("to
+// further develop my skills") is not a gap.
+const GAP_BUILD =
+  /\b(?:eager|excited|looking|hoping|hope|want|wish|aim|plan|ready|keen|motivated|working|committed)\s+to\s+(?:further\s+|continue\s+to\s+)?(?:build|develop|gain|grow|strengthen|expand|acquire|learn|improve|deepen|sharpen|hone)\s+(?:on\s+)?(?:up\s+)?(?:my\s+|more\s+|new\s+|stronger\s+|the\s+)?([\w\s,'’-]*?)\b(?:abilities|ability|skills?|skillset|experience|knowledge|expertise|proficiency|familiarity|capabilit(?:y|ies)|competenc(?:e|ies)|background)\b/i
+const GAP_BUILD_STOP = new Set(["professional", "overall", "existing", "current", "personal", "career", "these", "those", "such", "both", "further", "relevant", "practical", "real-world", "hands-on", "own", "and"])
+
+function buildsRequiredSkill(s: string, job: string): boolean {
+  const m = s.match(GAP_BUILD)
+  if (!m || !job) return false
+  const jobStems = new Set((job.toLowerCase().match(/[a-z]{4,}/g) ?? []).map((w) => w.replace(/s$/, "").slice(0, 5)))
+  return (m[1].toLowerCase().match(/[a-z][a-z-]{3,}/g) ?? [])
+    .filter((w) => !GAP_BUILD_STOP.has(w))
+    .some((w) => jobStems.has(w.replace(/s$/, "").slice(0, 5)))
+}
+
+/** A sentence saying the candidate lacks, is new to, or still has to build a skill. */
+export function isGapSentence(s: string, job = ""): boolean {
+  if (!/\b(?:I|my|me)\b/.test(s)) return false
+  return GAP.test(s) || GAP_NEW.test(s) || buildsRequiredSkill(s, job)
 }
 
 /** The strength left once the gap goes: the clause after the gap, else nothing. */
-export function gapRepair(s: string): string {
+export function gapRepair(s: string, job = ""): string {
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
   // "While I have not yet worked with X, I have used Y..." -> "I have used Y..."
   const lead = s.match(/^(?:While|Although|Though|Even though|Despite)\b[^,]*,\s*([\s\S]+)$/i)
   // "...prepared me to handle these tools": the tools were named in the gap.
   const unrefer = (t: string) => t.replace(/\bthese (tools|systems|platforms|programs|technologies)\b/gi, "similar $1")
-  if (lead && !isGapSentence(lead[1])) return cap(unrefer(lead[1].trim()))
+  if (lead && !isGapSentence(lead[1], job)) return cap(unrefer(lead[1].trim()))
   // "I have not yet worked with X, but I have used Y..." -> "I have used Y..."
   const but = s.match(/^[\s\S]*?(?:,\s*but|;\s*however,?|,\s*however,?)\s+([\s\S]+)$/i)
-  if (but && !isGapSentence(but[1])) return cap(unrefer(but[1].trim()))
+  if (but && !isGapSentence(but[1], job)) return cap(unrefer(but[1].trim()))
+  // "I led a team of interns, and I am eager to build my supervisory
+  // abilities." -> "I led a team of interns."
+  const tail = s.match(/^([\s\S]+?)(?:,\s*and|;)\s+([\s\S]+)$/)
+  if (tail && !isGapSentence(tail[1], job) && isGapSentence(tail[2], job)) return `${tail[1].trim().replace(/[,;]$/, "")}.`
   return ""
 }
 
@@ -434,7 +463,7 @@ export function findLetterRuleViolations(
   for (const p of bodyParas(letter)) {
     for (const s of sentences(p)) {
       if (isDanglingOpener(s)) out.push({ kind: "status", claim: RULE.subject, sentence: s })
-      if (isGapSentence(s)) out.push({ kind: "status", claim: RULE.gap, sentence: s })
+      if (isGapSentence(s, src.job)) out.push({ kind: "status", claim: RULE.gap, sentence: s })
       else if (isCompanySentence(s)) out.push({ kind: "status", claim: RULE.company, sentence: s })
       else if (isGenericClose(s)) out.push({ kind: "status", claim: RULE.close, sentence: s })
       const vague = vagueJobPhrase(s)
@@ -456,13 +485,13 @@ export function findLetterRuleViolations(
  * (addGradPlan). School and degree, and the dated why sentence, cannot be made
  * up in code: they stay as the retry left them (logged by the route).
  */
-export function fixLetterRules(letter: string, vs: ClaimViolation[], sources = ""): string {
+export function fixLetterRules(letter: string, vs: ClaimViolation[], sources = "", job = ""): string {
   let out = String(letter || "")
   for (const v of vs) {
     if (!v.sentence || !out.includes(v.sentence)) continue
     if (v.claim === RULE.opener) out = out.replace(v.sentence, fixOpener(v.sentence))
     else if (v.claim === RULE.subject) out = out.replace(v.sentence, fixDanglingOpener(v.sentence))
-    else if (v.claim === RULE.gap) out = out.replace(v.sentence, gapRepair(v.sentence))
+    else if (v.claim === RULE.gap) out = out.replace(v.sentence, gapRepair(v.sentence, job))
     // Praise alone: only the adjective goes.
     else if (v.claim === RULE.company && !ALIGN.test(v.sentence) && !ABOUT_ORG.test(v.sentence)) out = out.replace(v.sentence, dropPraise(v.sentence))
     else if (v.claim === RULE.company || v.claim === RULE.close) out = out.replace(v.sentence, "")
