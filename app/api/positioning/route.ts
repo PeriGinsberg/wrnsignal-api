@@ -974,7 +974,7 @@ Return JSON only. No markdown. No extra text.
       { message: string; need: "YES" | "NO"; keepRecommended: boolean }
     > = {
       "true|aligned": {
-        message: "Your existing summary is strong — keep as-is.",
+        message: "Your existing summary is strong. Keep as-is.",
         need: "NO",
         keepRecommended: false,
       },
@@ -986,7 +986,7 @@ Return JSON only. No markdown. No extra text.
       },
       "false|missing": {
         message:
-          "Add a summary at the top of the resume — recruiters scan this in 7 seconds.",
+          "Add a summary at the top of the resume. Recruiters scan this in 7 seconds.",
         need: "YES",
         keepRecommended: true,
       },

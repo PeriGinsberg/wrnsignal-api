@@ -257,7 +257,7 @@ export function CampaignBriefModal({
         {open.length > 0 && (
           <div style={{ marginTop: 18, background: TINT, borderRadius: 10, padding: "14px 16px" }}>
             <div style={{ fontSize: 10, letterSpacing: "0.09em", textTransform: "uppercase", color: ACCENT, fontWeight: 800, marginBottom: 8 }}>
-              From the profile — check before accepting
+              From the profile. Check before accepting
             </div>
             {open.map((s) => (
               <div key={s.field} style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "7px 0" }}>

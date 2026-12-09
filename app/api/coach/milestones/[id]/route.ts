@@ -344,8 +344,8 @@ export async function DELETE(
       const others = Math.max(0, names.length - 1)
       const msg =
         others > 0
-          ? `Can't delete — used in '${first}' and ${others} other package${others > 1 ? "s" : ""}.`
-          : `Can't delete — used in '${first}'.`
+          ? `Can't delete: used in '${first}' and ${others} other package${others > 1 ? "s" : ""}.`
+          : `Can't delete: used in '${first}'.`
       return withCorsJson(req, { ok: false, error: msg, packages: names }, 409)
     }
 

@@ -19,7 +19,7 @@ export default function ServicesSettingsPage() {
           Services
         </h2>
         <p style={{ fontSize: 13, color: T.MUTED, marginTop: 6 }}>
-          Your deliverables and packages — the catalog you assign to prospects and clients.
+          Your deliverables and packages: the catalog you assign to prospects and clients.
         </p>
       </div>
 

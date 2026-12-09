@@ -142,7 +142,7 @@ export function PackagesTab() {
       setItems(pkgJson.packages || [])
       if (delRes.ok && delJson?.ok) setCatalog(delJson.milestones || [])
     } catch {
-      setLoadError("Network error — try again")
+      setLoadError("Network error. Try again")
     } finally {
       setLoading(false)
     }
@@ -187,7 +187,7 @@ export function PackagesTab() {
       setItems((prev) => [...prev, j.package as Package])
       setCName(""); setCDesc(""); setCDiscount(""); setCSelected([])
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setCreating(false)
@@ -273,7 +273,7 @@ export function PackagesTab() {
       }
       cancelEdit()
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setSavingEdit(false)
@@ -299,7 +299,7 @@ export function PackagesTab() {
       }
       setItems((prev) => prev.map((x) => (x.id === p.id ? (j.package as Package) : x)))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setTogglingId(null)
@@ -320,7 +320,7 @@ export function PackagesTab() {
       }
       setItems((prev) => prev.filter((p) => p.id !== id))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setDeletingId(null)
@@ -353,7 +353,7 @@ export function PackagesTab() {
 
       {items.length === 0 ? (
         <p style={{ fontSize: 13, color: T.DIM, margin: "0 0 16px" }}>
-          No packages yet — create your first one below.
+          No packages yet. Create your first one below.
         </p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
@@ -549,7 +549,7 @@ function PackageForm({
         <label style={fieldLabel}>Deliverables in this package</label>
         {catalog.length === 0 ? (
           <div style={{ fontSize: 12, color: T.DIM, marginTop: 6 }}>
-            No deliverables yet — add some in the Deliverables tab first.
+            No deliverables yet. Add some in the Deliverables tab first.
           </div>
         ) : (
           <div style={{ marginTop: 6, maxHeight: 184, overflowY: "auto", border: `1px solid ${T.BORDER_SOFT}`, borderRadius: 10 }}>
@@ -601,12 +601,12 @@ function PackageForm({
         <PriceRow label="Total" value={fmtMoney(total)} />
         {unpricedCount > 0 && (
           <div style={{ fontSize: 11, color: T.DIM, marginTop: 2 }}>
-            {unpricedCount} deliverable{unpricedCount === 1 ? "" : "s"} not yet priced — not included in the total.
+            {unpricedCount} deliverable{unpricedCount === 1 ? "" : "s"} not yet priced. Not included in the total.
           </div>
         )}
         {discountCapped && (
           <div style={{ fontSize: 11, color: T.DIM, marginTop: 2 }}>
-            Discount exceeds the subtotal — total capped at $0.
+            Discount exceeds the subtotal. Total capped at $0.
           </div>
         )}
       </div>

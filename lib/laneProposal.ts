@@ -626,9 +626,9 @@ export async function scoreKeywords(
 
     let disqualifiedBecause: string | null = null
     if (keyword !== null) {
-      if (retention > NO_OP_RETENTION) disqualifiedBecause = `no-op — keeps ${(retention * 100).toFixed(0)}% of baseline`
+      if (retention > NO_OP_RETENTION) disqualifiedBecause = `no-op: keeps ${(retention * 100).toFixed(0)}% of baseline`
       else if (retention < MIN_RETENTION)
-        disqualifiedBecause = `over-narrows — keeps only ${(retention * 100).toFixed(0)}% of baseline`
+        disqualifiedBecause = `over-narrows: keeps only ${(retention * 100).toFixed(0)}% of baseline`
       else if (totalFetched < MIN_SURVIVING_FETCHED) disqualifiedBecause = `leaves only ${totalFetched} posting(s)`
       else if (live.length && zeroed.length / live.length > MAX_ZERO_FRACTION)
         disqualifiedBecause = `zeroes ${zeroed.length} of ${live.length} live titles`
@@ -785,7 +785,7 @@ export async function proposeLane(
 
   const proposal: ProposedLane = {
     client_profile_id: src.clientProfileId,
-    name: `${titles.length ? titleCase(titles[0]) : "Untitled"} — ${scope}`,
+    name: `${titles.length ? titleCase(titles[0]) : "Untitled"}: ${scope}`,
     active: true,
     titles,
     keyword: resumeKeyword,
@@ -819,18 +819,18 @@ export async function proposeLane(
       `${loc.unsupported.join(", ")} ${loc.unsupported.length === 1 ? "is a market" : "are markets"} with no location preset. ` +
         (loc.chosen.length
           ? `This lane searches ${loc.chosen.join(", ")}.`
-          : `This lane searches nationwide, which is WIDER than asked for — expect results in states nobody named.`)
+          : `This lane searches nationwide, which is WIDER than asked for. Expect results in states nobody named.`)
     )
   }
   if (!titles.length) flags.push("No usable titles came out of the client's target roles.")
   if (commitments.length) {
     flags.push(
       `Commitment inherited from the profile's job type (${src.jobType}): ${commitments.join(", ")}. ` +
-        `Postings of other kinds — internships, seasonal work — will not reach the queue.`
+        `Postings of other kinds (internships, seasonal work) will not reach the queue.`
     )
   } else if (src.jobType) {
     flags.push(
-      `Job type "${src.jobType}" set no commitment filter, so every kind of posting reaches the queue — ` +
+      `Job type "${src.jobType}" set no commitment filter, so every kind of posting reaches the queue, ` +
         `internships and seasonal work included.`
     )
   }
@@ -850,7 +850,7 @@ export async function proposeLane(
     const top = sectors[0]
     flags.push(
       top
-        ? `No keyword proposed: the strongest sector in this profile is "${top.keyword}" at ${top.score}, below the ${MIN_SECTOR_EVIDENCE} needed to call it the client's field. The lane searches titles alone — wider, and honest about it.`
+        ? `No keyword proposed: the strongest sector in this profile is "${top.keyword}" at ${top.score}, below the ${MIN_SECTOR_EVIDENCE} needed to call it the client's field. The lane searches titles alone. Wider, and honest about it.`
         : `No keyword proposed: nothing in this profile names a sector. The lane searches titles alone.`
     )
   }
@@ -870,7 +870,7 @@ export async function proposeLane(
     const kept = cells.filter((c) => c.available > 0).map((c) => c.title)
     const droppedZero = cells.filter((c) => c.available === 0).map((c) => c.title)
     proposal.titles = kept
-    proposal.name = `${kept.length ? titleCase(kept[0]) : "Untitled"} — ${scope}`
+    proposal.name = `${kept.length ? titleCase(kept[0]) : "Untitled"}: ${scope}`
 
     probe = {
       chosenKeyword: scoring.chosen.keyword,
@@ -889,7 +889,7 @@ export async function proposeLane(
     if (droppedZero.length) {
       flags.push(
         `Dropped ${droppedZero.length} title(s) that returned nothing: ${droppedZero.join(", ")}. ` +
-          `Zero means the phrase is not how the board titles that work — not that the client cannot do it.`
+          `Zero means the phrase is not how the board titles that work, not that the client cannot do it.`
       )
     }
     const capped = cells.filter((c) => c.capped)

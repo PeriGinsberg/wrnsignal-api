@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
     }
     const rows = dataRows(grid, Number.isFinite(headerRow) ? headerRow : 0)
     if (rows.length > MAX_ROWS)
-      return withCorsJson(req, { ok: false, error: `That file has ${rows.length} rows — the import handles up to ${MAX_ROWS}.` }, 400)
+      return withCorsJson(req, { ok: false, error: `That file has ${rows.length} rows. The import handles up to ${MAX_ROWS}.` }, 400)
 
     const board = await loadBoardState(supabase, scope.subjectId)
     const resolved = resolveImport({
@@ -243,7 +243,7 @@ export async function POST(req: NextRequest) {
     if (status === 401) return withCorsJson(req, { ok: false, error: "Please sign in again." }, 401)
     if (status === 403) return withCorsJson(req, { ok: false, error: "You do not have full access to that client's board." }, 403)
     if (status === 404) return withCorsJson(req, { ok: false, error: "We couldn't find your profile." }, 404)
-    return withCorsJson(req, { ok: false, error: "The import didn't finish. Some rows may have been created — re-run the same file to finish; existing contacts are never duplicated." }, 500)
+    return withCorsJson(req, { ok: false, error: "The import didn't finish. Some rows may have been created. Re-run the same file to finish; existing contacts are never duplicated." }, 500)
   }
 }
 

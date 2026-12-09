@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
       }
     } catch (e: any) {
       console.error("[import/preview] parse failed:", e?.stack || e?.message, "file:", name)
-      return withCorsJson(req, { ok: false, error: "We couldn't read this file. It may be an unusual spreadsheet format — try re-saving it as CSV or a standard .xlsx and upload again." }, 422)
+      return withCorsJson(req, { ok: false, error: "We couldn't read this file. It may be an unusual spreadsheet format. Try re-saving it as CSV or a standard .xlsx and upload again." }, 422)
     }
     if (grid.length === 0) return withCorsJson(req, { ok: false, error: "That file has no rows." }, 400)
 
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
     const headerRow = Number.isInteger(hrNum) && hrNum >= 0 && hrNum < grid.length ? hrNum : detectHeaderRow(grid)
     const rows = dataRows(grid, headerRow)
     if (rows.length > MAX_ROWS)
-      return withCorsJson(req, { ok: false, error: `That file has ${rows.length} rows — the import handles up to ${MAX_ROWS}. Split it and import in batches.` }, 400)
+      return withCorsJson(req, { ok: false, error: `That file has ${rows.length} rows. The import handles up to ${MAX_ROWS}. Split it and import in batches.` }, 400)
 
     const headers = (grid[headerRow] ?? []).map((h) => (h ?? "").toString())
     const sampleRows = rows.slice(0, 10)

@@ -47,7 +47,7 @@ export function evaluateGates(job: StructuredJobSignals, profile: StructuredProf
       return {
         type: "force_pass",
         gateCode: "GATE_FIELD_MISMATCH",
-        detail: `This is a ${job.jobFamily.replace("_", "/")} role that requires specialized technical training. Your profile targets ${profileFamilies.join(", ")} — this is a fundamental field mismatch.`,
+        detail: `This is a ${job.jobFamily.replace("_", "/")} role that requires specialized technical training. Your profile targets ${profileFamilies.join(", ")}. This is a fundamental field mismatch.`,
       }
     }
   }
@@ -166,7 +166,7 @@ if (job.credentialRequired) {
         type: "force_pass",
         gateCode: "GATE_CREDENTIAL_REQUIRED",
         detail: isPursuing
-          ? `This role requires ${job.credentialDetail || "a professional credential"} that you are working toward but do not yet hold. Most firms require this license before starting — confirm the firm's policy before applying.`
+          ? `This role requires ${job.credentialDetail || "a professional credential"} that you are working toward but do not yet hold. Most firms require this license before starting. Confirm the firm's policy before applying.`
           : `This role requires ${job.credentialDetail || "a professional credential or enrollment"} that is not present in your background. Applying without this qualification will not result in an interview.`,
       }
     }

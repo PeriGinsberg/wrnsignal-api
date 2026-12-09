@@ -172,7 +172,7 @@ export const STATUS_LABELS: Record<string, string> = {
 // `status` is nullable too. Blank renders as an em dash — NOT defaulted to
 // "Researching", because the board must not assert something the user never said.
 export function statusLabel(status: string | null | undefined): string {
-  return status ? (STATUS_LABELS[status] ?? status) : "—"
+  return status ? (STATUS_LABELS[status] ?? status) : "-"
 }
 
 // ─── Phase 8c — the join: which template does this contact need next? ────────

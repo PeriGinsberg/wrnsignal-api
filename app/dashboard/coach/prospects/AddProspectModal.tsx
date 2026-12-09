@@ -187,9 +187,9 @@ export default function AddProspectModal({ onClose, onSuccess }: Props) {
         mapServerErrorToField(j.error)
         return
       }
-      setGeneralError(j?.error || "Couldn't add prospect — try again")
+      setGeneralError(j?.error || "Couldn't add prospect. Try again")
     } catch {
-      setGeneralError("Network error — try again")
+      setGeneralError("Network error. Try again")
     } finally {
       setSubmitting(false)
     }

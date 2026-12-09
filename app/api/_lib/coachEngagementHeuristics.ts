@@ -211,7 +211,7 @@ export async function runHeuristics(
         kind: "rec_pending_review",
         client_profile_id: rec.client_profile_id as string,
         client_name: c.name || c.email || "(unknown)",
-        message: `${(c.name || c.email || "Client").split(" ")[0]} — coach rec pending review for ${days} days`,
+        message: `${(c.name || c.email || "Client").split(" ")[0]}: coach rec pending review for ${days} days`,
         days_elapsed: days,
       })
     }
@@ -292,9 +292,9 @@ export async function runHeuristics(
       const first = (c.name || c.email || "Client").split(" ")[0]
       const co = h.company_name || "an application"
       const messages: Record<string, string> = {
-        interviewing: `${first} moved ${co} to Interviewing ${days} days ago — no follow-up`,
-        rejected: `${first} was rejected from ${co} ${days} days ago — no acknowledgment`,
-        offer: `${first} has an offer from ${co} (${days}d) — needs follow-up`,
+        interviewing: `${first} moved ${co} to Interviewing ${days} days ago, no follow-up`,
+        rejected: `${first} was rejected from ${co} ${days} days ago, no acknowledgment`,
+        offer: `${first} has an offer from ${co} (${days}d), needs follow-up`,
       }
       push({
         id: `${ruleByStatus[h.to_status]}:${h.application_id}`,
@@ -343,7 +343,7 @@ export async function runHeuristics(
         kind: "poor_fit_no_rec",
         client_profile_id: cpid,
         client_name: c.name || c.email || "(unknown)",
-        message: `${first} added ${co || "a low-fit app"} (score ${a.signal_score}) ${days}d ago — no coach rec yet`,
+        message: `${first} added ${co || "a low-fit app"} (score ${a.signal_score}) ${days}d ago, no coach rec yet`,
         days_elapsed: days,
       })
     }

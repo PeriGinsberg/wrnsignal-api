@@ -107,7 +107,7 @@ export function MyPipelineSection() {
       setStages(next)
       setSavedStages(next.map((s) => ({ ...s })))
     } catch {
-      setLoadError("Network error — try again")
+      setLoadError("Network error. Try again")
     } finally {
       setLoading(false)
     }
@@ -214,7 +214,7 @@ export function MyPipelineSection() {
         setInfoMsg(`“${s.label}” was kept as inactive because a prospect already reached it.`)
       }
     } catch {
-      setSaveError("Network error — try again")
+      setSaveError("Network error. Try again")
     } finally {
       setDeletingKey(null)
     }
@@ -253,7 +253,7 @@ export function MyPipelineSection() {
       setSavedStages(next.map((s) => ({ ...s })))
       setSavedOk(true)
     } catch {
-      setSaveError("Network error — try again")
+      setSaveError("Network error. Try again")
     } finally {
       setSaving(false)
     }
@@ -417,7 +417,7 @@ function StageRow({
             />
             {!stage.is_custom && (
               <span style={{ fontSize: 10, color: T.DIM, display: "block", marginTop: 4 }}>
-                Cosmetic only — reporting still uses the original stage.
+                Cosmetic only. Reporting still uses the original stage.
               </span>
             )}
           </div>

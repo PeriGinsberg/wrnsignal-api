@@ -561,7 +561,7 @@ export function JobDetailPanel({ open, onClose, onDeleted, clientProfileId, appl
         canDelete: j.can_delete === true,
       })
     } catch {
-      setError("Network error — try again")
+      setError("Network error. Try again")
     } finally {
       setLoading(false)
     }
@@ -602,7 +602,7 @@ export function JobDetailPanel({ open, onClose, onDeleted, clientProfileId, appl
         }
         await load()
       } catch {
-        setRunError({ kind, message: "Network error — try again" })
+        setRunError({ kind, message: "Network error. Try again" })
       } finally {
         setRunning(null)
       }
@@ -624,7 +624,7 @@ export function JobDetailPanel({ open, onClose, onDeleted, clientProfileId, appl
         await loadNotes()
         return { ok: true }
       } catch {
-        return { ok: false, error: "Network error — try again" }
+        return { ok: false, error: "Network error. Try again" }
       }
     },
     [clientProfileId, applicationId, loadNotes],

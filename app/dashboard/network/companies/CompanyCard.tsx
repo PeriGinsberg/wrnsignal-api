@@ -225,7 +225,7 @@ export function CompanyCard({
               {co.name}
             </span>
             <span style={{ display: "block", color: S.text.muted, fontSize: 13.5, marginTop: 2 }}>
-              {[co.domain, statusLabel(co.status) !== "—" ? statusLabel(co.status) : null]
+              {[co.domain, statusLabel(co.status) !== "-" ? statusLabel(co.status) : null]
                 .filter(Boolean)
                 .join(" · ") || "No domain yet"}
             </span>
@@ -291,7 +291,7 @@ export function CompanyCard({
                 aria-label="Status"
                 style={{ ...control, width: "auto" }}
               >
-                <option value="">—</option>
+                <option value="">-</option>
                 {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
             </label>

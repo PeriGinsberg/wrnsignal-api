@@ -591,7 +591,7 @@ export default function CoachClientPage() {
   async function parseLinkedInPaste() {
     if (!linkedInPasteText.trim()) return
     if (linkedInPasteText.trim().length < 50) {
-      setRunError("Please paste more content — select the full job page, not just the title.")
+      setRunError("Please paste more content. Select the full job page, not just the title.")
       return
     }
     setFetchingUrl(true)
@@ -721,10 +721,10 @@ export default function CoachClientPage() {
         setNeedsConfirm(null)
         setRunResult(j.jobfit || j)
         const decision = j.jobfit?.decision || j.decision || ''
-        if (decision === 'Priority Apply') { setAnnPriority('urgent'); setAnnAction('apply'); setAnnNote('Strong fit — apply immediately. This aligns well with your background.') }
+        if (decision === 'Priority Apply') { setAnnPriority('urgent'); setAnnAction('apply'); setAnnNote('Strong fit. Apply immediately. This aligns well with your background.') }
         else if (decision === 'Apply') { setAnnPriority('this_week'); setAnnAction('apply'); setAnnNote('Good opportunity worth pursuing this week.') }
-        else if (decision === 'Review') { setAnnPriority('when_ready'); setAnnAction('research_first'); setAnnNote('Proceed carefully — review the requirements against your background before applying.') }
-        else { setAnnPriority('not_recommended'); setAnnAction('skip'); setAnnNote('Low fit based on your current profile — flagging for your awareness.') }
+        else if (decision === 'Review') { setAnnPriority('when_ready'); setAnnAction('research_first'); setAnnNote('Proceed carefully. Review the requirements against your background before applying.') }
+        else { setAnnPriority('not_recommended'); setAnnAction('skip'); setAnnNote('Low fit based on your current profile. Flagging for your awareness.') }
       } else {
         setRunError(j.error || "Analysis failed.")
       }
@@ -1122,10 +1122,10 @@ export default function CoachClientPage() {
       if (res.ok && j?.ok) {
         setInvitedAt(j.invited_at ?? new Date().toISOString())
       } else {
-        setInviteError(j?.error || "Couldn't send invite — try again")
+        setInviteError(j?.error || "Couldn't send invite. Try again")
       }
     } catch {
-      setInviteError("Network error — try again")
+      setInviteError("Network error. Try again")
     } finally {
       setSendingInvite(false)
     }
@@ -1327,7 +1327,7 @@ export default function CoachClientPage() {
               style={{ display: "flex", alignItems: "center", justifyContent: "space-between", cursor: "pointer", marginBottom: recsExpanded ? 12 : 0 }}
             >
               <div style={{ ...eyebrow, color: T.INK_EMPHASIS }}>
-                FROM YOU — COACH RECOMMENDATIONS {visibleRecs.length > 0 && <span style={{ color: T.DIM, fontWeight: 700 }}>({visibleRecs.length})</span>}
+                FROM YOU: COACH RECOMMENDATIONS {visibleRecs.length > 0 && <span style={{ color: T.DIM, fontWeight: 700 }}>({visibleRecs.length})</span>}
               </div>
               <span style={{ fontSize: TYPE.secondary, color: T.DIM }}>{recsExpanded ? "▲" : "▼"}</span>
             </div>
@@ -1364,7 +1364,7 @@ export default function CoachClientPage() {
                         style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 8, cursor: recApp ? "pointer" : "default", userSelect: "none" }}
                       >
                         <span style={{ fontSize: TYPE.body, fontWeight: 950, color: T.TEXT }}>{rec.company || recApp?.company_name}</span>
-                        <span style={{ fontSize: TYPE.secondary, color: T.MUTED }}>— {rec.title || recApp?.job_title}</span>
+                        <span style={{ fontSize: TYPE.secondary, color: T.MUTED }}>- {rec.title || recApp?.job_title}</span>
                         {rec.verdict && (
                           <Badge text={rec.verdict} style={DECISION_STYLE[rec.verdict] || { bg: T.BORDER_SOFT, color: T.MUTED }} />
                         )}
@@ -1638,7 +1638,7 @@ export default function CoachClientPage() {
                         style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", cursor: "pointer", userSelect: "none" }}
                       >
                         <span style={{ fontSize: TYPE.body, fontWeight: 950, color: T.TEXT }}>{app.company_name}</span>
-                        <span style={{ fontSize: TYPE.secondary, color: T.MUTED }}>— {app.job_title}</span>
+                        <span style={{ fontSize: TYPE.secondary, color: T.MUTED }}>- {app.job_title}</span>
                         {app.added_by_role === "supporter" && (
                           <span style={{ fontSize: TYPE.secondary, color: T.DIM }}>Added by {app.added_by_name ?? "a supporter"}</span>
                         )}
@@ -1714,7 +1714,7 @@ export default function CoachClientPage() {
                 fontSize: TYPE.secondary, color: T.TEXT,
               }}
             >
-              From a lane result — title, company and link are filled in.{" "}
+              From a lane result. Title, company and link are filled in.{" "}
               <strong>Paste the job description</strong> to score it: the job board only supplies a
               two-sentence summary, which is not enough to score against.
               {sourceUrl && (
@@ -1909,7 +1909,7 @@ export default function CoachClientPage() {
           {/* STEP 2 — Persona + Run Analysis (visible once JD has content) */}
           {sourceJD.length > 50 && (
             <div style={{ ...card, padding: 24, marginBottom: 20 }}>
-              <div style={{ ...eyebrow, color: T.INK_EMPHASIS, fontSize: TYPE.micro, marginBottom: 14 }}>STEP 2 — SELECT PERSONA & RUN</div>
+              <div style={{ ...eyebrow, color: T.INK_EMPHASIS, fontSize: TYPE.micro, marginBottom: 14 }}>STEP 2: SELECT PERSONA & RUN</div>
 
               {clientPersonas.filter(p => !p.archived_at).length > 0 && (
                 <div style={{ marginBottom: 18 }}>
@@ -2017,7 +2017,7 @@ export default function CoachClientPage() {
           {/* STEP 3 — Results (visible once runResult is set) */}
           {runResult !== null && (
             <div style={{ ...card, padding: 24, marginBottom: 20 }}>
-              <div style={{ ...eyebrow, color: T.INK_EMPHASIS, fontSize: TYPE.micro, marginBottom: 14 }}>STEP 3 — REVIEW RESULTS</div>
+              <div style={{ ...eyebrow, color: T.INK_EMPHASIS, fontSize: TYPE.micro, marginBottom: 14 }}>STEP 3: REVIEW RESULTS</div>
 
               <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 16 }}>
                 {runResult.decision && (
@@ -2241,7 +2241,7 @@ export default function CoachClientPage() {
           {/* STEP 4 — Annotation (visible once showAnnotation is true) */}
           {showAnnotation && (
             <div style={{ ...card, padding: 24, marginBottom: 20 }}>
-              <div style={{ ...eyebrow, color: T.INK_EMPHASIS, fontSize: TYPE.micro, marginBottom: 16 }}>STEP 4 — COACHING ANNOTATION</div>
+              <div style={{ ...eyebrow, color: T.INK_EMPHASIS, fontSize: TYPE.micro, marginBottom: 16 }}>STEP 4: COACHING ANNOTATION</div>
 
               {sendSuccess ? (
                 <div style={{ padding: 16, background: "rgba(0,179,179,0.08)", border: "1px solid rgba(0,179,179,0.2)", borderRadius: 10 }}>
@@ -2308,7 +2308,7 @@ export default function CoachClientPage() {
                     <span style={{ ...label, color: T.INK_LINK, display: "block", marginBottom: 5 }}>
                       COACHING NOTE{" "}
                       <span style={{ color: annNote.trim().length > 0 && annNote.trim().length < 20 ? T.ERROR : T.DIM, fontWeight: 400 }}>
-                        (required, min 20 chars — {annNote.trim().length} entered)
+                        (required, min 20 chars, {annNote.trim().length} entered)
                       </span>
                     </span>
                     <textarea

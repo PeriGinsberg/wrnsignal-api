@@ -66,9 +66,9 @@ export function AccountSection({ profile }: { profile: Profile }) {
       />
 
       <div style={{ ...surfaceCard(S), borderRadius: 14, padding: "18px 22px" }}>
-        <Row label="Signed in as" value={profile.email || "—"} />
+        <Row label="Signed in as" value={profile.email || "-"} />
         {profile.purchase_date && (
-          <Row label="Member since" value={formatLong(profile.purchase_date) || "—"} />
+          <Row label="Member since" value={formatLong(profile.purchase_date) || "-"} />
         )}
       </div>
 

@@ -113,10 +113,10 @@ export function FeedbackSlideIn({ open, onClose, authToken }: Props) {
           }}
         >
           <div style={{ fontSize: 20, fontWeight: 950, color: T.TEXT, letterSpacing: -0.3 }}>
-            Thanks — we got it.
+            Thanks, we got it.
           </div>
           <p style={{ fontSize: 14, color: T.MUTED, lineHeight: "22px" }}>
-            We&apos;ll reply within 1-2 business days if you asked us to. You can keep working — we&apos;ll find you.
+            We&apos;ll reply within 1-2 business days if you asked us to. You can keep working. We&apos;ll find you.
           </p>
           <div>
             <button

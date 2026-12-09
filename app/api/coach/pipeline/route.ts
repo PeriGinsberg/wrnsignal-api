@@ -203,7 +203,7 @@ export async function PUT(req: NextRequest) {
     if (curErr) return withCorsJson(req, { ok: false, error: `Failed to read pipeline: ${curErr.message}` }, 500)
     const current = (currentData || []) as StageRow[]
     if (current.length === 0) {
-      return withCorsJson(req, { ok: false, error: "No pipeline to update — GET first to seed the default" }, 409)
+      return withCorsJson(req, { ok: false, error: "No pipeline to update. GET first to seed the default" }, 409)
     }
     const currentByKey = new Map(current.map((r) => [r.stage_key, r]))
     const terminal = current.find((r) => r.is_terminal)
@@ -379,7 +379,7 @@ export async function DELETE(req: NextRequest) {
       return withCorsJson(req, { ok: false, error: "The Convert stage cannot be deleted" }, 400)
     }
     if (!row.is_custom) {
-      return withCorsJson(req, { ok: false, error: "Canned stages cannot be deleted — deselect them instead" }, 400)
+      return withCorsJson(req, { ok: false, error: "Canned stages cannot be deleted. Deselect them instead" }, 400)
     }
 
     // Used-check (server-side, scoped to this coach's prospects). Custom keys

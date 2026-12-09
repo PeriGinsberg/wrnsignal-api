@@ -190,7 +190,7 @@ export async function PATCH(
           if (!promote) {
             return withCorsJson(req, {
               ok: false,
-              error: "Can't archive the only active persona — add another or set a different one as primary first",
+              error: "Can't archive the only active persona. Add another or set a different one as primary first",
             }, 400)
           }
           await supabase

@@ -179,7 +179,7 @@ export async function POST(req: NextRequest) {
     if (!hasPresets && !hasLegacy) {
       return withCorsJson(
         req,
-        { ok: false, error: 'location must state presets — a list of market keys, or [] for no geographic filter' },
+        { ok: false, error: 'location must state presets: a list of market keys, or [] for no geographic filter' },
         400
       )
     }

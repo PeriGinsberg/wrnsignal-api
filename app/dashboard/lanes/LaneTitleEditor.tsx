@@ -430,7 +430,7 @@ export function LaneTitleEditor({
               type="button"
               onClick={() => setActive(!lane.active)}
               disabled={saving}
-              title={lane.active ? "Pause this lane — it stops running but keeps everything it has found" : "Resume the nightly run"}
+              title={lane.active ? "Pause this lane. It stops running but keeps everything it has found" : "Resume the nightly run"}
               style={{
                 background: "transparent",
                 border: `1px solid ${lane.active ? T.BORDER : T.ORANGE_BORDER}`,
@@ -442,7 +442,7 @@ export function LaneTitleEditor({
                 color: lane.active ? T.SUCCESS : T.WRN_ORANGE,
               }}
             >
-              {lane.active ? "Active — pause" : "Paused — resume"}
+              {lane.active ? "Active. Click to pause" : "Paused. Click to resume"}
             </button>
           </div>
           <div>

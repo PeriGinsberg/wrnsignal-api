@@ -185,5 +185,5 @@ export function needsAttention(contacts: Contact[], now: Date): NeedsAttention {
 }
 
 export function pct(n: number | null): string {
-  return n == null ? "—" : `${Math.round(n * 100)}%`
+  return n == null ? "-" : `${Math.round(n * 100)}%`
 }

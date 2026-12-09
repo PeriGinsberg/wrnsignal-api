@@ -93,7 +93,7 @@ export async function PATCH(req: NextRequest) {
     if (action === "dismiss" && REASONS_REQUIRING_NOTE.has(reason!) && !note) {
       return withCorsJson(
         req,
-        { ok: false, error: `a note is required when the reason is "${reason}" — the reason alone records nothing` },
+        { ok: false, error: `a note is required when the reason is "${reason}". The reason alone records nothing` },
         400
       )
     }

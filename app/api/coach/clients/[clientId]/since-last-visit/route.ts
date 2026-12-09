@@ -113,7 +113,7 @@ export async function GET(
     for (const a of newApps) {
       items.push({
         kind: "application_added",
-        text: `Added ${a.company_name || "an application"}${a.job_title ? ` — ${a.job_title}` : ""}`,
+        text: `Added ${a.company_name || "an application"}${a.job_title ? `: ${a.job_title}` : ""}`,
         occurred_at: a.created_at,
       })
     }

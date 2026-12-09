@@ -406,13 +406,13 @@ export default function SignalTrialJobFit(props: { logo?: string }) {
         }
         if (r.length < MIN_RESUME_CHARS) {
             setError(
-                `Resume text is too short — need at least ${MIN_RESUME_CHARS} characters.`
+                `Resume text is too short. Need at least ${MIN_RESUME_CHARS} characters.`
             )
             return
         }
         if (j.length < MIN_JD_CHARS) {
             setError(
-                `Job description is too short — need at least ${MIN_JD_CHARS} characters.`
+                `Job description is too short. Need at least ${MIN_JD_CHARS} characters.`
             )
             return
         }
@@ -988,13 +988,13 @@ function InputView(props: {
                     <div style={{ color: C.text }}>See if a job is worth</div>
                     <div>
                         <span style={{ color: C.orange }}>your</span>{" "}
-                        <span style={{ color: C.text }}>time —</span>{" "}
+                        <span style={{ color: C.text }}>time,</span>{" "}
                         <span style={{ color: C.blue }}>before you apply.</span>
                     </div>
                 </div>
                 <div style={heroSub}>
                     Paste your resume and a job description. SIGNAL scores your
-                    actual fit, names what's working, and flags what isn't —
+                    actual fit, names what's working, and flags what isn't,
                     grounded in your real background, not a template.
                 </div>
 
@@ -1003,7 +1003,7 @@ function InputView(props: {
                     <MetricBox
                         color={C.orange}
                         number="87%"
-                        label="Most rejections aren't about you — they're about fit"
+                        label="Most rejections aren't about you. They're about fit"
                     />
                     <MetricBox
                         color={C.green}
@@ -1070,7 +1070,7 @@ function InputView(props: {
                     <textarea
                         value={resume}
                         onChange={(e) => setResume(e.target.value)}
-                        placeholder="Name, education, work experience, skills — everything on your resume."
+                        placeholder="Name, education, work experience, skills. Everything on your resume."
                         style={{ ...textarea, minHeight: 220 }}
                     />
                     <CharHint
@@ -1225,7 +1225,7 @@ function SuccessView(props: {
                         </div>
                         <div style={cachedSub}>
                             You've already used your one free trial run on this
-                            exact job — this is the original result. Run another
+                            exact job. This is the original result. Run another
                             job, or unlock everything below.
                         </div>
                     </div>
@@ -1461,7 +1461,7 @@ function SuccessView(props: {
                             textTransform: "uppercase" as const,
                         }}
                     >
-                        FULL SIGNAL — UNLOCK PER ROLE
+                        FULL SIGNAL: UNLOCK PER ROLE
                     </span>
                 </div>
                 <div style={lockedHeadline}>
@@ -1483,8 +1483,8 @@ function SuccessView(props: {
                         <CoverLetterTeaser cls={cls} />
                     ) : (
                         <GenericLockText>
-                            A cover letter written from your real background —
-                            not a template — keyed to the strongest evidence
+                            A cover letter written from your real background,
+                            not a template, keyed to the strongest evidence
                             match in your profile.
                         </GenericLockText>
                     )}
@@ -1533,7 +1533,7 @@ function SuccessView(props: {
                     loading={upgradeLoading}
                 >
                     <GenericLockText>
-                        Every role you analyze, score, and apply to — in one
+                        Every role you analyze, score, and apply to, in one
                         dashboard. Interview rate, score distribution, SIGNAL
                         decision breakdown, and pattern insights.
                     </GenericLockText>
@@ -1550,7 +1550,7 @@ function SuccessView(props: {
                 >
                     <GenericLockText>
                         Your free trial is one run. Full SIGNAL unlocks
-                        unlimited JobFit analyses for 3 months — every job
+                        unlimited JobFit analyses for 3 months: every job
                         you're considering, on demand.
                     </GenericLockText>
                 </LockCard>
@@ -1614,7 +1614,7 @@ function OutOfCreditsView(props: {
                 </div>
                 <div style={heroSub}>
                     You've already used your free SIGNAL analysis on a different
-                    job. To run this one — and every job after — upgrade to full
+                    job. To run this one, and every job after, upgrade to full
                     SIGNAL.
                 </div>
             </div>
@@ -1676,7 +1676,7 @@ function OutOfCreditsView(props: {
                     fullWidth
                 >
                     <GenericLockText>
-                        Unlimited JobFit analyses for 3 months — every job
+                        Unlimited JobFit analyses for 3 months: every job
                         you're considering, on demand.
                     </GenericLockText>
                 </LockCard>
@@ -3116,7 +3116,7 @@ function LoadingValueContent() {
                     accent={C.orange}
                     eyebrow="DECISION"
                     title="Apply, Review, or Pass"
-                    body="Your top-line read on the job. Scored against the actual posting — not just your title or company."
+                    body="Your top-line read on the job. Scored against the actual posting, not just your title or company."
                 />
                 <ExplainerCard
                     accent={C.green}
@@ -3142,7 +3142,7 @@ function LoadingValueContent() {
                             <strong style={{ color: C.green }}>
                                 WHY codes
                             </strong>{" "}
-                            before you write your cover letter — they're your
+                            before you write your cover letter. They're your
                             strongest opening lines.
                         </span>
                     </div>
@@ -3153,7 +3153,7 @@ function LoadingValueContent() {
                             <strong style={{ color: C.yellow }}>
                                 RISK codes
                             </strong>{" "}
-                            before the interview — these are the objections to
+                            before the interview. These are the objections to
                             preempt.
                         </span>
                     </div>
@@ -3163,7 +3163,7 @@ function LoadingValueContent() {
                             The{" "}
                             <strong style={{ color: C.orange }}>score</strong>{" "}
                             reflects this specific job, not your career.
-                            Different postings will score differently — that's
+                            Different postings will score differently. That's
                             the point.
                         </span>
                     </div>
@@ -3178,14 +3178,14 @@ function LoadingValueContent() {
                         "Stopped wasting hours on roles SIGNAL flagged Pass.
                         Best application filter I've used."
                     </div>
-                    <div style={quoteAttr}>— Ellie G., Cornell '25</div>
+                    <div style={quoteAttr}>Ellie G., Cornell '25</div>
                 </div>
                 <div style={quoteCard}>
                     <div style={quoteText}>
                         "Addressed every RISK code in my interview prep. Got the
                         offer."
                     </div>
-                    <div style={quoteAttr}>— Ryan R., FSU '26</div>
+                    <div style={quoteAttr}>Ryan R., FSU '26</div>
                 </div>
             </div>
         </div>

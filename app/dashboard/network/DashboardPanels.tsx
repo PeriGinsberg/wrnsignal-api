@@ -61,7 +61,7 @@ export function DashboardPanels({ contacts }: { contacts: Contact[] }) {
           <span style={{ color: T.TEXT, fontSize: 22, fontWeight: 900 }}>{week}</span>
           <span style={{ color: T.MUTED, fontSize: 13 }}>
             {metTarget
-              ? `Target met — ${week} first touch${week === 1 ? "" : "es"} this week`
+              ? `Target met: ${week} first touch${week === 1 ? "" : "es"} this week`
               : `${week} of ${WEEKLY_TARGET_MIN} first touches this week`}
           </span>
         </div>
@@ -115,11 +115,11 @@ export function DashboardPanels({ contacts }: { contacts: Contact[] }) {
         {conv.showBenchmark ? (
           <p style={{ color: T.MUTED, fontSize: 11.5, lineHeight: "17px", margin: "12px 0 0" }}>
             Once you&apos;ve reached {BENCHMARK_MIN_REACHED}+ contacts, fewer than 1 reply in 10 after all
-            three touches usually means the targeting was too broad — not that the messages were bad.
+            three touches usually means the targeting was too broad, not that the messages were bad.
           </p>
         ) : (
           <p style={{ color: T.DIM, fontSize: 11.5, margin: "12px 0 0" }}>
-            Reach {BENCHMARK_MIN_REACHED}+ contacts before reading much into the reply rate — below that it
+            Reach {BENCHMARK_MIN_REACHED}+ contacts before reading much into the reply rate. Below that it
             swings on a single reply.
           </p>
         )}

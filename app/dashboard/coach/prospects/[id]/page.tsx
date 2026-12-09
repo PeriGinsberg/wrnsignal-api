@@ -214,7 +214,7 @@ type Prospect = {
 
 // v0.2 capture enums for the detail edit selects.
 const EDUCATION_OPTIONS: { value: string; label: string }[] = [
-  { value: "", label: "—" },
+  { value: "", label: "-" },
   { value: "in_school", label: "In school" },
   { value: "graduated", label: "Graduated" },
   { value: "na", label: "Not applicable" },
@@ -647,7 +647,7 @@ function ProspectInfoBlock({
 
   // ── View mode ──
   if (!editing) {
-    const dash = <span style={{ color: T.DIM }}>—</span>
+    const dash = <span style={{ color: T.DIM }}>-</span>
     const sourceBadge = <LeadSourceBadge source={prospect.source_category} detail={prospect.source_detail} />
     const referredBy = [prospect.referred_by_name, prospect.referred_by_email].filter(Boolean).join(" · ")
     const parentContact = [prospect.parent_name, prospect.parent_email, prospect.parent_phone].filter(Boolean).join(" · ")
@@ -926,10 +926,10 @@ function ProspectNotesSection({
         cancelEdit()
         onChanged()
       } else {
-        setEditError(j?.error || "Couldn't save note — try again")
+        setEditError(j?.error || "Couldn't save note. Try again")
       }
     } catch {
-      setEditError("Network error — try again")
+      setEditError("Network error. Try again")
     } finally {
       setSavingEdit(false)
     }
@@ -1297,14 +1297,14 @@ export default function ProspectDetailPage() {
         })
         if (!res.ok) {
           const j = await res.json().catch(() => ({}))
-          setStageError(j?.error || "Couldn't advance — try again")
+          setStageError(j?.error || "Couldn't advance. Try again")
           setTimeout(() => setStageError(null), 4000)
           break
         }
       }
       await load({ silent: true })
     } catch {
-      setStageError("Network error — try again")
+      setStageError("Network error. Try again")
       setTimeout(() => setStageError(null), 4000)
     } finally {
       setStageBusyKey(null)
@@ -1334,13 +1334,13 @@ export default function ProspectDetailPage() {
       })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) {
-        alert(j?.error || "Couldn't convert — try again")
+        alert(j?.error || "Couldn't convert. Try again")
         return
       }
       await new Promise((resolve) => setTimeout(resolve, 600))
       router.push(j?.redirect_to || `/dashboard/coach/coach-clients/${prospect.id}`)
     } catch {
-      alert("Network error — try again")
+      alert("Network error. Try again")
     } finally {
       setConverting(false)
     }
@@ -1394,13 +1394,13 @@ export default function ProspectDetailPage() {
       })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) {
-        setStageError(j?.error || "Couldn't update status — try again")
+        setStageError(j?.error || "Couldn't update status. Try again")
         setTimeout(() => setStageError(null), 4000)
         return
       }
       setProspect((p) => (p ? { ...p, prospect_status: next } : p))
     } catch {
-      setStageError("Network error — try again")
+      setStageError("Network error. Try again")
       setTimeout(() => setStageError(null), 4000)
     } finally {
       setStatusBusy(false)
@@ -1418,14 +1418,14 @@ export default function ProspectDetailPage() {
       })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) {
-        return { ok: false, error: j?.error || "Couldn't save — try again" }
+        return { ok: false, error: j?.error || "Couldn't save. Try again" }
       }
       if (j?.prospect) {
         setProspect({ ...j.prospect, notes: j.prospect.notes ?? prospect.notes })
       }
       return { ok: true }
     } catch {
-      return { ok: false, error: "Network error — try again" }
+      return { ok: false, error: "Network error. Try again" }
     }
   }
 
@@ -1479,9 +1479,9 @@ export default function ProspectDetailPage() {
         return
       }
       const j = await res.json().catch(() => ({}))
-      alert(j?.error || "Couldn't archive — try again")
+      alert(j?.error || "Couldn't archive. Try again")
     } catch {
-      alert("Network error — try again")
+      alert("Network error. Try again")
     } finally {
       setArchiving(false)
     }

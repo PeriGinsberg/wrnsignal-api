@@ -188,7 +188,7 @@ export function AddContactForm({
                   and screen-reader behaviour come for free, and there is no
                   blur-versus-click race to get wrong. */}
               <Field
-                label="Company (optional — leave blank for a standalone contact)"
+                label="Company (optional, leave blank for a standalone contact)"
                 value={company}
                 onChange={setCompany}
                 placeholder="Northwind Freight"
@@ -214,7 +214,7 @@ export function AddContactForm({
               <label style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
                 <span style={{ color: T.MUTED, fontSize: 10, fontWeight: 800 }}>{FIELD_LABELS.relationship} (picks the sequence)</span>
                 <select value={relationship} onChange={(e) => setRelationship(e.target.value)} style={{ ...selectStyle, height: 40 }}>
-                  <option value="" style={selectOption}>—</option>
+                  <option value="" style={selectOption}>-</option>
                   {RELATIONSHIPS.map((r) => (
                     <option key={r} value={r} style={selectOption}>{RELATIONSHIP_LABELS[r]}</option>
                   ))}
@@ -223,7 +223,7 @@ export function AddContactForm({
               <label style={{ display: "flex", flexDirection: "column", gap: 4, width: 90 }}>
                 <span style={{ color: T.MUTED, fontSize: 10, fontWeight: 800 }}>{FIELD_LABELS.priority}</span>
                 <select value={priority} onChange={(e) => setPriority(e.target.value)} style={{ ...selectStyle, height: 40 }}>
-                  <option value="" style={selectOption}>—</option>
+                  <option value="" style={selectOption}>-</option>
                   {PRIORITIES.map((p) => (
                     <option key={p} value={p} style={selectOption}>{p}</option>
                   ))}
@@ -231,7 +231,7 @@ export function AddContactForm({
               </label>
             </div>
             <div style={{ marginTop: 10 }}>
-              <Field label="Segment (target list — optional)" value={segment} onChange={setSegment} placeholder="e.g. Spring PM alumni" />
+              <Field label="Segment (target list, optional)" value={segment} onChange={setSegment} placeholder="e.g. Spring PM alumni" />
             </div>
 
             {err && <div style={{ color: T.ERROR, fontSize: 12, marginTop: 12 }}>{err}</div>}

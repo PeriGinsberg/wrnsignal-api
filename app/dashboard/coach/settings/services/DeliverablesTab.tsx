@@ -260,7 +260,7 @@ export function DeliverablesTab() {
       }
       setItems(j.milestones || [])
     } catch {
-      setLoadError("Network error — try again")
+      setLoadError("Network error. Try again")
     } finally {
       setLoading(false)
     }
@@ -300,7 +300,7 @@ export function DeliverablesTab() {
     if ("error" in feeParsed) { setActionError(`Fee: ${feeParsed.error}`); return }
     // Defensive (the form blocks this): no blank activity names.
     if (cActivities.some((a) => !a.name.trim())) {
-      setActionError("Every activity needs a name — fill it in or remove the row.")
+      setActionError("Every activity needs a name. Fill it in or remove the row.")
       return
     }
     setCreating(true)
@@ -340,7 +340,7 @@ export function DeliverablesTab() {
       if (fresh) setItems((prev) => [...prev, fresh])
       else await resync()
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setCreating(false)
@@ -400,7 +400,7 @@ export function DeliverablesTab() {
     const feeParsed = parseOptionalNonNegNumber(eFee)
     if ("error" in feeParsed) { setActionError(`Fee: ${feeParsed.error}`); return }
     if (eActivities.some((a) => !a.name.trim())) {
-      setActionError("Every activity needs a name — fill it in or remove the row.")
+      setActionError("Every activity needs a name. Fill it in or remove the row.")
       return
     }
     if (savingEdit) return
@@ -445,7 +445,7 @@ export function DeliverablesTab() {
       else await resync()
       cancelEdit()
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setSavingEdit(false)
@@ -475,7 +475,7 @@ export function DeliverablesTab() {
         prev.map((x) => (x.id === m.id ? { ...(j.milestone as Milestone), activity_count: x.activity_count } : x)),
       )
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setTogglingId(null)
@@ -503,7 +503,7 @@ export function DeliverablesTab() {
       }
       setItems((prev) => prev.filter((m) => m.id !== id))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setDeletingId(null)
@@ -526,7 +526,7 @@ export function DeliverablesTab() {
   return (
     <div>
       <p style={{ fontSize: 13, color: T.MUTED, margin: "0 0 16px" }}>
-        Your catalog of deliverables — the services you offer. You&apos;ll assign these to
+        Your catalog of deliverables: the services you offer. You&apos;ll assign these to
         prospects and clients (and bundle them into packages) later.
       </p>
 
@@ -536,7 +536,7 @@ export function DeliverablesTab() {
 
       {items.length === 0 ? (
         <p style={{ fontSize: 13, color: T.DIM, margin: "0 0 16px" }}>
-          No deliverables yet — add your first one below.
+          No deliverables yet. Add your first one below.
         </p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
@@ -746,7 +746,7 @@ function DeliverableForm({
     setTriedSubmit(true)
     if (!baseValid) return // name/fee/time also disable the button
     if (hasBlankActivity) {
-      onInvalid("Every activity needs a name — fill it in or remove the row.")
+      onInvalid("Every activity needs a name. Fill it in or remove the row.")
       return
     }
     onSubmit()
@@ -865,7 +865,7 @@ function DeliverableForm({
           <div style={{ fontSize: 12, color: T.MUTED }}>Loading activities…</div>
         ) : activities.length === 0 ? (
           <div style={{ fontSize: 12, color: T.DIM, lineHeight: 1.5 }}>
-            Break this deliverable into the steps you&apos;ll actually do — e.g. workshop,
+            Break this deliverable into the steps you&apos;ll actually do, e.g. workshop,
             draft, review, finalize, sign-off.
           </div>
         ) : (

@@ -234,11 +234,11 @@ export default function ApplicationsRecentPage() {
                   <span style={{
                     fontSize: 13, color: T.TEXT,
                     whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-                  }}>{row.job_title || "—"}</span>
+                  }}>{row.job_title || "-"}</span>
                   <span style={{
                     fontSize: 13, color: T.MUTED,
                     whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-                  }}>{row.company || "—"}</span>
+                  }}>{row.company || "-"}</span>
                   <span style={{
                     background: ss.bg, color: ss.color,
                     fontSize: 10, fontWeight: 900, padding: "3px 10px", borderRadius: 999,

@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
     if (presets === null) {
       return withCorsJson(
         req,
-        { ok: false, error: 'lane has no location.presets — set markets, or [] for no geographic filter' },
+        { ok: false, error: 'lane has no location.presets: set markets, or [] for no geographic filter' },
         400
       )
     }

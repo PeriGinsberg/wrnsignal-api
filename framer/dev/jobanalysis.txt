@@ -937,7 +937,7 @@ function InputState({
                             Required
                         </span>
                         <span style={{ fontSize: 10, color: C.muted }}>
-                            — copy the company and job title from the
+                            Copy the company and job title from the
                             posting
                         </span>
                     </div>
@@ -1308,7 +1308,7 @@ function ResultsState({
                             >
                                 {mr?.stats?.[0]?.value ||
                                     mr?.estimated_applicants ||
-                                    "—"}
+                                    "-"}
                             </div>
                         </div>
                         {/* Competition */}
@@ -1622,8 +1622,8 @@ function ResultsState({
                                 lineHeight: 1.3,
                             }}
                         >
-                            What every hiring manager expects{" "}
-                            {"—"} but no one writes down
+                            What every hiring manager expects,{" "}
+                            but no one writes down
                         </div>
                         <div
                             style={{
@@ -1798,8 +1798,8 @@ function ResultsState({
                         marginBottom: 10,
                     }}
                 >
-                    Every application. Every score. Every move{" "}
-                    {"—"} in one place.
+                    Every application. Every score. Every move.{" "}
+                    In one place.
                 </div>
                 <div
                     style={{
@@ -2491,8 +2491,8 @@ function ResultsState({
                 >
                     The analysis above is based on the job and company. Full
                     SIGNAL reads your specific background and tells you exactly
-                    where you stand against the real competition{" "}
-                    {"—"} then gives you everything you need to win.
+                    where you stand against the real competition,{" "}
+                    then gives you everything you need to win.
                 </div>
 
                 {/* 4 locked preview cards (2x2) */}
@@ -2758,7 +2758,7 @@ function ResultsState({
                             >
                                 What sets me apart is my ability to translate
                                 product positioning into campaigns that actually
-                                convert {"—"} not just awareness plays...
+                                convert, not just awareness plays...
                             </div>
                             <div
                                 style={{

@@ -2166,7 +2166,7 @@ export default function WRNSignalTabs(props: {
 
     async function handleLinkedInPaste() {
         if (!linkedInPasteText.trim() || linkedInPasteText.length < 50) {
-            setUrlError("Please paste more content — select the full page.")
+            setUrlError("Please paste more content. Select the full page.")
             return
         }
         setLinkedInPasteLoading(true)
@@ -2199,7 +2199,7 @@ export default function WRNSignalTabs(props: {
 
     async function handleManualExtract() {
         if (!manualPasteText.trim() || manualPasteText.length < 50) {
-            setUrlError("Please paste more content — at least the full job posting.")
+            setUrlError("Please paste more content. At least the full job posting.")
             return
         }
         setManualExtracting(true)
@@ -2296,7 +2296,7 @@ export default function WRNSignalTabs(props: {
                             lineHeight: 1.5,
                         }}
                     >
-                        This takes 20–40 seconds — we're reading your full
+                        This takes 20–40 seconds. We're reading your full
                         profile and the job in detail. Quality takes time.
                     </div>
                 ) : null}
@@ -3338,7 +3338,7 @@ export default function WRNSignalTabs(props: {
                                 >
                                     <div style={posEditEyebrow}>Before</div>
                                     <div style={posBeforeText}>
-                                        {b.before || "—"}
+                                        {b.before || "-"}
                                     </div>
 
                                     <div
@@ -3355,7 +3355,7 @@ export default function WRNSignalTabs(props: {
                                                   String(b.before || ""),
                                                   String(b.after || "")
                                               )
-                                            : "—"}
+                                            : "-"}
                                     </div>
 
                                     {b.after && (
@@ -4048,7 +4048,7 @@ export default function WRNSignalTabs(props: {
                                                 marginBottom: 5,
                                             }}
                                         >
-                                            ✓ Link sent — check your email
+                                            ✓ Link sent. Check your email
                                         </div>
                                         <div
                                             style={{
@@ -4059,7 +4059,7 @@ export default function WRNSignalTabs(props: {
                                         >
                                             Click the link in your inbox to sign
                                             in. Check spam if you don't see it.
-                                            Don't click Send again — it won't
+                                            Don't click Send again. It won't
                                             work for 60 seconds.
                                         </div>
                                     </div>

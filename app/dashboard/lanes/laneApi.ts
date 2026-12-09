@@ -52,7 +52,7 @@ export function lastRunLabel(r: LaneRun | null): string {
   const mins = Math.round((Date.now() - new Date(r.started_at).getTime()) / 60000)
   const when = mins < 60 ? `${mins}m ago` : mins < 1440 ? `${Math.round(mins / 60)}h ago` : `${Math.round(mins / 1440)}d ago`
   if (r.status === "error") return `failed ${when}`
-  if (r.status === "skipped") return `skipped ${when} — the sweep ran out of time`
+  if (r.status === "skipped") return `skipped ${when}. The sweep ran out of time`
   return `${when} · ${r.jobs_found ?? 0} found · ${r.jobs_added ?? 0} new`
 }
 
@@ -156,7 +156,7 @@ export function money(r: Result): string | null {
 }
 
 export function daysAgo(iso: string | null): string {
-  if (!iso) return "—"
+  if (!iso) return "-"
   const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
   if (d <= 0) return "today"
   if (d === 1) return "yesterday"

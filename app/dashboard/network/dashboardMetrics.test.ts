@@ -62,7 +62,7 @@ console.log("dashboardMetrics — conversion over synthetic counts")
 // Empty denominators are null, not 0 — "0%" and "nobody reached" differ.
 {
   const k = conversion([c(), c()])
-  ok("no one reached -> reply rate is null, not 0%", k.replyRate === null && pct(k.replyRate) === "—")
+  ok("no one reached -> reply rate is null, not 0%", k.replyRate === null && pct(k.replyRate) === "-")
   ok("no one replied -> chat rate is null", k.chatRate === null)
   ok("benchmark hidden below 10 reached", k.showBenchmark === false)
 }

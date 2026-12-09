@@ -309,10 +309,10 @@ function ClientNotesSection({
         cancelEdit()
         onChanged()
       } else {
-        setEditError(j?.error || "Couldn't save note — try again")
+        setEditError(j?.error || "Couldn't save note. Try again")
       }
     } catch {
-      setEditError("Network error — try again")
+      setEditError("Network error. Try again")
     } finally {
       setSavingEdit(false)
     }
@@ -646,10 +646,10 @@ export default function CoachClientPostConversionPage() {
         // see the updated client_profile_id and redirect cleanly.
         load({ silent: true })
       } else {
-        setInviteError(j?.error || "Couldn't send invite — try again")
+        setInviteError(j?.error || "Couldn't send invite. Try again")
       }
     } catch {
-      setInviteError("Network error — try again")
+      setInviteError("Network error. Try again")
     } finally {
       setSending(false)
     }
@@ -677,10 +677,10 @@ export default function CoachClientPostConversionPage() {
       if (res.ok && j?.ok && j.client_profile_id) {
         router.push(`/dashboard/coach/clients/${j.client_profile_id}`)
       } else {
-        setSetupError(j?.error || "Couldn't set up account — try again")
+        setSetupError(j?.error || "Couldn't set up account. Try again")
       }
     } catch {
-      setSetupError("Network error — try again")
+      setSetupError("Network error. Try again")
     } finally {
       setSettingUp(false)
     }
@@ -835,7 +835,7 @@ export default function CoachClientPostConversionPage() {
                 </div>
                 {!inviteResult?.email_sent && (
                   <p style={{ fontSize: 12, color: T.INK_EMPHASIS, margin: 0 }}>
-                    Account created but the email delivery failed — please reach
+                    Account created but the email delivery failed. Please reach
                     out to {firstName} directly with their sign-in link.
                   </p>
                 )}

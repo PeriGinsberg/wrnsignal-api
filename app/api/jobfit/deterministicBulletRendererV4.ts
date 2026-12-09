@@ -76,7 +76,7 @@ function norm(s: unknown): string {
     .replace(/â€”/g, "-")
     .replace(/\u00a0/g, " ")
     .replace(/\s+/g, " ")
-.replace(/â€”/g, " — ")
+.replace(/â€”/g, ", ")
     .trim()
 }
 

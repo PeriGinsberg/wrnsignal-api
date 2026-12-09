@@ -107,7 +107,7 @@ type Props = {
 
 function SaveIndicator({ state }: { state: SaveState }) {
   if (state === "idle") return null
-  const text = state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Error — retry"
+  const text = state === "saving" ? "Saving…" : state === "saved" ? "Saved" : "Error. Retry"
   const color = state === "error" ? T.ERROR : state === "saved" ? T.SUCCESS : T.DIM
   return <span style={{ fontSize: TYPE.micro, color, marginLeft: 8 }}>{text}</span>
 }
@@ -127,7 +127,7 @@ function ReadOnlyRow({ labelText, value }: { labelText: string; value: string | 
   return (
     <div>
       <div style={{ ...eyebrow, fontSize: TYPE.micro, color: T.DIM, marginBottom: 3 }}>{labelText.toUpperCase()}</div>
-      <div style={{ fontSize: TYPE.secondary, color: value ? T.TEXT : T.DIM }}>{value || "—"}</div>
+      <div style={{ fontSize: TYPE.secondary, color: value ? T.TEXT : T.DIM }}>{value || "-"}</div>
     </div>
   )
 }
@@ -532,7 +532,7 @@ export default function ProfilePersonasTab({
               value={drafts.education_status}
               onChange={(e) => setDrafts((d) => ({ ...d, education_status: e.target.value }))}
             >
-              <option value="" style={selectDarkOption}>—</option>
+              <option value="" style={selectDarkOption}>-</option>
               <option value="in_school" style={selectDarkOption}>In school</option>
               <option value="graduated" style={selectDarkOption}>Graduated</option>
               <option value="na" style={selectDarkOption}>N/A</option>
@@ -560,7 +560,7 @@ export default function ProfilePersonasTab({
 
         {/* Coaching notes (full width each) */}
         <div style={{ marginTop: 22, display: "flex", flexDirection: "column", gap: 18 }}>
-          <FieldRow labelText="Coaching note — roles / locations / companies to avoid">
+          <FieldRow labelText="Coaching note: roles / locations / companies to avoid">
             <textarea
               style={{ ...textarea, minHeight: 70 }}
               placeholder="What should this client steer clear of?"
@@ -569,7 +569,7 @@ export default function ProfilePersonasTab({
             />
           </FieldRow>
 
-          <FieldRow labelText="Coaching note — what does this client do well?">
+          <FieldRow labelText="Coaching note: what does this client do well?">
             <textarea
               style={{ ...textarea, minHeight: 70 }}
               placeholder="Client strengths to lead with"
@@ -578,7 +578,7 @@ export default function ProfilePersonasTab({
             />
           </FieldRow>
 
-          <FieldRow labelText="Coaching note — gaps or challenges to address">
+          <FieldRow labelText="Coaching note: gaps or challenges to address">
             <textarea
               style={{ ...textarea, minHeight: 70 }}
               placeholder="What needs work?"
@@ -601,7 +601,7 @@ export default function ProfilePersonasTab({
             {profileSaveState === "saving" ? "Saving…" : isDirty ? "Save changes" : "Saved"}
           </button>
           {profileSaveState === "error" && (
-            <span style={{ fontSize: TYPE.secondary, color: T.ERROR }}>Couldn&apos;t save — try again</span>
+            <span style={{ fontSize: TYPE.secondary, color: T.ERROR }}>Couldn&apos;t save. Try again</span>
           )}
           {profileSaveState !== "error" && isDirty && (
             <span style={{ fontSize: TYPE.secondary, color: T.INK_EMPHASIS }}>Unsaved changes</span>

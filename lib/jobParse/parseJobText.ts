@@ -51,7 +51,7 @@ export async function parseJobText(
   // 1. Validate text
   const text = String(body?.text ?? "").trim()
   if (text.length < 50) {
-    return reply({ error: "Please paste more content — at least 50 characters." },
+    return reply({ error: "Please paste more content. At least 50 characters." },
       400
     )
   }

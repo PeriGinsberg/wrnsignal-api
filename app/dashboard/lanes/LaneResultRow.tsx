@@ -80,7 +80,7 @@ export function LaneResultRow({
         <ResultFact label="Salary" value={pay ?? "Not listed"} dim={!pay} />
         <ResultFact
           label="Location"
-          value={[row.location, row.workplace_type].filter(Boolean).join(" · ") || "—"}
+          value={[row.location, row.workplace_type].filter(Boolean).join(" · ") || "-"}
         />
         <ResultFact label="Posted" value={daysAgo(row.posted_at)} />
         {row.seniority && <ResultFact label="Level" value={row.seniority} />}

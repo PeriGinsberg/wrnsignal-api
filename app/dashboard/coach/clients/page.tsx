@@ -213,11 +213,11 @@ export default function MyClientsFullPage() {
         setInviteStatus((s) => ({ ...s, [coachClientId]: "sent" }))
       } else {
         setInviteStatus((s) => ({ ...s, [coachClientId]: "error" }))
-        setInviteError((e) => ({ ...e, [coachClientId]: j?.error || "Couldn't send invite — try again" }))
+        setInviteError((e) => ({ ...e, [coachClientId]: j?.error || "Couldn't send invite. Try again" }))
       }
     } catch {
       setInviteStatus((s) => ({ ...s, [coachClientId]: "error" }))
-      setInviteError((e) => ({ ...e, [coachClientId]: "Network error — try again" }))
+      setInviteError((e) => ({ ...e, [coachClientId]: "Network error. Try again" }))
     }
   }
 

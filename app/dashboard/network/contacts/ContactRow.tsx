@@ -49,7 +49,7 @@ const DAY = 86400000
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 
 export function fmtDate(iso: string | null): string {
-  if (!iso) return "—"
+  if (!iso) return "-"
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" })
 }
 
@@ -58,7 +58,7 @@ export function fmtDate(iso: string | null): string {
 // Reads in words only, no raw date.
 export type Due = { label: string; color: string; kind: "overdue" | "due_today" | "future" | "none" }
 export function dueOf(nextDueAt: string | null): Due {
-  if (!nextDueAt) return { label: "—", color: T.DIM, kind: "none" }
+  if (!nextDueAt) return { label: "-", color: T.DIM, kind: "none" }
   const due = startOfDay(new Date(nextDueAt))
   const today = startOfDay(new Date())
   const plural = (n: number) => `${n} day${n === 1 ? "" : "s"}`
@@ -155,10 +155,10 @@ export function Row({
           {c.first_name} {c.last_name}
         </a>
       </td>
-      <td style={{ ...td, color: T.MUTED }}>{c.title ?? "—"}</td>
+      <td style={{ ...td, color: T.MUTED }}>{c.title ?? "-"}</td>
       {/* Relationship stays the full word: clarity over width. */}
-      <td style={td}>{c.relationship ? RELATIONSHIP_LABELS[c.relationship] : <span style={{ color: T.DIM }}>—</span>}</td>
-      <td style={td}>{c.priority ?? <span style={{ color: T.DIM }}>—</span>}</td>
+      <td style={td}>{c.relationship ? RELATIONSHIP_LABELS[c.relationship] : <span style={{ color: T.DIM }}>-</span>}</td>
+      <td style={td}>{c.priority ?? <span style={{ color: T.DIM }}>-</span>}</td>
       <td style={td}>
         {/* Stage column doubles as the change-stage action (a spreadsheet cell). */}
         {/* The closed control IS the stage pill: phase-coloured via the shared

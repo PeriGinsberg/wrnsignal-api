@@ -48,7 +48,7 @@ export function LinkCompanyControl({ clientProfileId, applicationId, jobCompanyN
       if (!res.ok || !j?.ok) { setError(j?.error || `Couldn't load the board (${res.status})`); return }
       setCompanies((j.companies ?? []).map((c: any) => ({ id: String(c.id), name: String(c.name) })))
     } catch {
-      setError("Network error — try again")
+      setError("Network error. Try again")
     }
   }
 
@@ -65,7 +65,7 @@ export function LinkCompanyControl({ clientProfileId, applicationId, jobCompanyN
       setEditing(false)
       onChanged()
     } catch {
-      setError("Network error — try again")
+      setError("Network error. Try again")
     } finally {
       setBusy(false)
     }

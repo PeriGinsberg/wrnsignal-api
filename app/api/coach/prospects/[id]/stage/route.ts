@@ -145,7 +145,7 @@ export async function PATCH(
     if (pipeErr) return withCorsJson(req, { ok: false, error: `Failed to read pipeline: ${pipeErr.message}` }, 500)
     const pipeline = (pipelineData || []) as StageDef[]
     if (pipeline.length === 0) {
-      return withCorsJson(req, { ok: false, error: "No pipeline configured — GET /api/coach/pipeline first" }, 409)
+      return withCorsJson(req, { ok: false, error: "No pipeline configured. GET /api/coach/pipeline first" }, 409)
     }
     const pipelineByKey = new Map(pipeline.map((s) => [s.stage_key, s]))
 

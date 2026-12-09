@@ -112,8 +112,8 @@ export function responseEventLabel(clientStatus: string, isChange: boolean): str
   const declined = clientStatus === "not_for_me"
   if (isChange) {
     return declined
-      ? "Changed your mind — not interested after all"
-      : "Changed your mind — interested after all"
+      ? "Changed your mind: not interested after all"
+      : "Changed your mind: interested after all"
   }
   return declined
     ? "Told your coach this one isn't for you"

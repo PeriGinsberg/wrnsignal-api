@@ -150,7 +150,7 @@ function ProofProjectEntry() {
         <div style={{ width: `${project.percent}%`, height: "100%", borderRadius: 999, background: S.hero.accent }} />
       </div>
       <div style={{ marginTop: 10, fontSize: 14.5, color: S.hero.muted }}>
-        {project.percent}% complete — see the whole journey →
+        {project.percent}% complete. See the whole journey →
       </div>
     </a>
   )
@@ -180,7 +180,7 @@ export default function CoachingHubPage() {
       }
       setGroups(j.groups || [])
     } catch {
-      setLoadError("Network error — try again")
+      setLoadError("Network error. Try again")
     } finally {
       setLoading(false)
     }
@@ -225,7 +225,7 @@ export default function CoachingHubPage() {
       }
       setGroups((prev) => applyStatus(prev, id, j.activity?.status ?? status)) // reconcile
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setSettingId(null)
@@ -237,7 +237,7 @@ export default function CoachingHubPage() {
       <div style={{ marginBottom: 24 }}>
         <h1 style={{ fontSize: 30, fontWeight: 800, letterSpacing: -0.5, color: S.text.primary, margin: 0, marginBottom: 6 }}>Coaching Hub</h1>
         <p style={{ fontSize: 15, color: S.text.muted, margin: 0 }}>
-          Your coaching plan — work through it with your coach.
+          Your coaching plan. Work through it with your coach.
         </p>
       </div>
 
@@ -423,7 +423,7 @@ function RequiredActionsSection({ groups }: { groups: PlanGroup[] }) {
       if (!res.ok || !j?.ok) { setLoadError(j?.error || `Couldn't mark that done (${res.status})`); return }
       setActions((prev) => prev.filter((x) => !(x.kind === a.kind && x.id === a.id)))
     } catch {
-      setLoadError("Network error — try again")
+      setLoadError("Network error. Try again")
     } finally {
       setDoingId(null)
     }
@@ -438,7 +438,7 @@ function RequiredActionsSection({ groups }: { groups: PlanGroup[] }) {
       const results = await Promise.all(ACTION_PROVIDERS.map((p) => p.load({ token, groups })))
       setActions(results.flat())
     } catch (e: any) {
-      setLoadError(e?.message || "Network error — try again")
+      setLoadError(e?.message || "Network error. Try again")
     } finally {
       firstLoad.current = false
       setLoading(false)
@@ -456,7 +456,7 @@ function RequiredActionsSection({ groups }: { groups: PlanGroup[] }) {
         loading={loading}
         error={loadError}
         isEmpty={actions.length === 0}
-        emptyText="You’re all caught up — no actions need your attention right now."
+        emptyText="You’re all caught up. No actions need your attention right now."
         onRetry={() => void load()}
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -575,7 +575,7 @@ function MyPlanSection({
         loading={loading}
         error={loadError}
         isEmpty={groups.length === 0}
-        emptyText="No plan items assigned to you yet — your coach will add them here."
+        emptyText="No plan items assigned to you yet. Your coach will add them here."
         onRetry={() => void onRetry()}
       >
         <>
@@ -688,7 +688,7 @@ function SharedDocumentsSection() {
       }
       setGroups(j.groups || [])
     } catch {
-      setLoadError("Network error — try again")
+      setLoadError("Network error. Try again")
     } finally {
       setLoading(false)
     }

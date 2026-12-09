@@ -358,7 +358,7 @@ function SampleResultCard() {
                         marginBottom: 2,
                     }}
                 >
-                    Marketing Analyst — Consumer Goods
+                    Marketing Analyst, Consumer Goods
                 </div>
                 <div style={{ fontSize: 11, color: C.muted, marginBottom: 14 }}>
                     Unilever · New York, NY
@@ -437,7 +437,7 @@ function SampleResultCard() {
                 {[
                     "Campaign analytics aligns with core requirement",
                     "Consumer brand exposure is a strong signal",
-                    "Excel + Tableau gap — easy to address",
+                    "Excel + Tableau gap, easy to address",
                 ].map((t, i) => (
                     <div
                         key={i}
@@ -676,7 +676,7 @@ function JobFitIntakeModal() {
         }
         if (!resumeText.trim()) {
             setError(
-                "Paste your résumé — it's how SIGNAL knows which jobs are actually worth your time."
+                "Paste your résumé. It's how SIGNAL knows which jobs are actually worth your time."
             )
             return
         }
@@ -1036,7 +1036,7 @@ function JobFitIntakeModal() {
                             >
                                 SIGNAL reads your background and tells you{" "}
                                 <em>exactly</em> whether a role is worth
-                                pursuing — before you spend 3 hours on an
+                                pursuing, before you spend 3 hours on an
                                 application going nowhere.
                             </p>
 
@@ -1148,7 +1148,7 @@ function JobFitIntakeModal() {
                                             lineHeight: 1.4,
                                         }}
                                     >
-                                        Paste your résumé below — it takes 60
+                                        Paste your résumé below. It takes 60
                                         seconds and unlocks your first 3 Job Fit
                                         checks free
                                     </div>
@@ -1340,7 +1340,7 @@ function JobFitIntakeModal() {
                                                 color: C.orange,
                                             }}
                                         >
-                                            — Peri Ginsberg, Founder
+                                            Peri Ginsberg, Founder
                                         </div>
                                     </div>
                                 </div>
@@ -1633,7 +1633,7 @@ function JobFitIntakeModal() {
                                                 }}
                                             >
                                                 💡 Tip: Copy and paste
-                                                everything — formatting doesn't
+                                                everything. Formatting doesn't
                                                 matter
                                             </div>
                                             <textarea
@@ -1654,7 +1654,7 @@ function JobFitIntakeModal() {
                                                     )
                                                 }
                                                 placeholder={
-                                                    "Education, experience, skills, projects — paste it all here.\n\nExample:\nBSBA Marketing, University of Florida, GPA 3.7\nMarketing Intern, Nike — built dashboards in Tableau, drove 23% engagement lift\nSkills: Excel, Google Analytics, SQL basics..."
+                                                    "Education, experience, skills, projects. Paste it all here.\n\nExample:\nBSBA Marketing, University of Florida, GPA 3.7\nMarketing Intern, Nike: built dashboards in Tableau, drove 23% engagement lift\nSkills: Excel, Google Analytics, SQL basics..."
                                                 }
                                                 disabled={isSaving}
                                                 rows={9}
@@ -1681,7 +1681,7 @@ function JobFitIntakeModal() {
                                                 marginBottom: 14,
                                             }}
                                         >
-                                            Optional — sharpen your results
+                                            Optional: sharpen your results
                                         </div>
 
                                         <div style={{ marginBottom: 14 }}>

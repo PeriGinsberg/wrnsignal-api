@@ -575,7 +575,7 @@ function DetailsEditor({ contact, onSaved }: { contact: Contact; onSaved: () => 
         <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={factLabel}>{FIELD_LABELS.relationship}</span>
           <select value={relationship} onChange={(e) => setRelationship(e.target.value)} aria-label={FIELD_LABELS.relationship} style={{ ...control, width: 190 }}>
-            <option value="">—</option>
+            <option value="">-</option>
             {RELATIONSHIPS.map((r) => (
               <option key={r} value={r}>{RELATIONSHIP_LABELS[r]}</option>
             ))}
@@ -584,7 +584,7 @@ function DetailsEditor({ contact, onSaved }: { contact: Contact; onSaved: () => 
         <label style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={factLabel}>{FIELD_LABELS.priority}</span>
           <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label={FIELD_LABELS.priority} style={{ ...control, width: 100 }}>
-            <option value="">—</option>
+            <option value="">-</option>
             {PRIORITIES.map((p) => (
               <option key={p} value={p}>{p}</option>
             ))}

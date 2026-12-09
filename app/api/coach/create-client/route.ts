@@ -291,7 +291,7 @@ export async function POST(req: NextRequest) {
     // is fully created and usable now; invited_at IS NULL = "not yet invited".
     return withCorsJson(req, {
       ok: true,
-      message: "Account created — invite not yet sent",
+      message: "Account created. Invite not yet sent",
       clientId: createdProfileId,
       invited: false,
     }, 201)

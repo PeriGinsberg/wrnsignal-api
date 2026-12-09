@@ -19,7 +19,7 @@ export default function DocumentsSettingsPage() {
           Documents
         </h2>
         <p style={{ fontSize: 13, color: T.MUTED, marginTop: 6 }}>
-          Your master list of document categories — used to organize links in every client’s Library.
+          Your master list of document categories, used to organize links in every client’s Library.
         </p>
       </div>
 

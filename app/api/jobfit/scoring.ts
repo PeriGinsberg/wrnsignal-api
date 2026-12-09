@@ -1111,7 +1111,7 @@ export function scoreJobFit(
       penalties.push({
         key: "hourly_pay_mismatch",
         amount: amt,
-        note: "Hourly pay signals present — hard constraint",
+        note: "Hourly pay signals present (hard constraint)",
         risk: {
           code: "RISK_HOURLY",
           job_fact: "Posting indicates hourly compensation.",
@@ -1152,14 +1152,14 @@ export function scoreJobFit(
       code: "RISK_EXPERIENCE",
       job_fact: "Job title indicates a senior, manager, or leadership-level role.",
       profile_fact: `Profile shows approximately ${profile.yearsExperienceApprox} year${profile.yearsExperienceApprox === 1 ? "" : "s"} of experience.`,
-      risk: "This role is titled at a level above where early-career candidates are typically competitive. Strong keyword match alone does not overcome a seniority gap — hiring managers screen on title-level experience first.",
+      risk: "This role is titled at a level above where early-career candidates are typically competitive. Strong keyword match alone does not overcome a seniority gap. Hiring managers screen on title-level experience first.",
       severity: "medium",
       weight: -seniorityPenaltyAmt,
     }
     penalties.push({
       key: "experience_years_gap",
       amount: seniorityPenaltyAmt,
-      note: "Seniority mismatch — manager/senior-level title vs early-career profile",
+      note: "Seniority mismatch: manager/senior-level title vs early-career profile",
       risk: seniorityRisk,
     })
     console.log("[scoring] Seniority mismatch penalty applied — score impact:", -seniorityPenaltyAmt)
@@ -1176,7 +1176,7 @@ export function scoreJobFit(
       code: "RISK_DOMAIN_EXPERIENCE",
       job_fact: `Job requires prior experience in ${domain}.`,
       profile_fact: "Profile does not show the required industry background.",
-      risk: `This role explicitly requires experience in ${domain}. Without prior exposure, you will need to address this gap directly in your cover letter — highlight any adjacent experience or transferable skills that demonstrate familiarity with the industry context.`,
+      risk: `This role explicitly requires experience in ${domain}. Without prior exposure, you will need to address this gap directly in your cover letter. Highlight any adjacent experience or transferable skills that demonstrate familiarity with the industry context.`,
       severity: "medium",
     })
     console.log("[scoring] Domain industry experience risk flag added:", domain)
@@ -1204,7 +1204,7 @@ export function scoreJobFit(
           code: "RISK_ADVISORY_BACKGROUND",
           job_fact: "Job explicitly requires prior experience at a top management consulting firm or investment bank.",
           profile_fact: "Profile does not show management consulting, investment banking, or equivalent advisory firm experience.",
-          risk: "This role uses 'within a top advisory firm or bank' as a screening gate. Without prior experience at McKinsey/Bain/BCG/Big 4, a bulge-bracket bank, or an equivalent firm, this application is likely to be screened out regardless of other qualifications. Consider whether transferable experience can credibly be positioned as advisory work — if not, this is probably not the right use of your application effort.",
+          risk: "This role uses 'within a top advisory firm or bank' as a screening gate. Without prior experience at McKinsey/Bain/BCG/Big 4, a bulge-bracket bank, or an equivalent firm, this application is likely to be screened out regardless of other qualifications. Consider whether transferable experience can credibly be positioned as advisory work. If not, this is probably not the right use of your application effort.",
           severity: "high" as const,
           weight: -amt,
         },
@@ -1213,7 +1213,7 @@ export function scoreJobFit(
         code: "RISK_ADVISORY_BACKGROUND",
         job_fact: "Job explicitly requires prior experience at a top management consulting firm or investment bank.",
         profile_fact: "Profile does not show management consulting, investment banking, or equivalent advisory firm experience.",
-        risk: "This role uses 'within a top advisory firm or bank' as a screening gate. Without prior experience at McKinsey/Bain/BCG/Big 4, a bulge-bracket bank, or an equivalent firm, this application is likely to be screened out regardless of other qualifications. Consider whether transferable experience can credibly be positioned as advisory work — if not, this is probably not the right use of your application effort.",
+        risk: "This role uses 'within a top advisory firm or bank' as a screening gate. Without prior experience at McKinsey/Bain/BCG/Big 4, a bulge-bracket bank, or an equivalent firm, this application is likely to be screened out regardless of other qualifications. Consider whether transferable experience can credibly be positioned as advisory work. If not, this is probably not the right use of your application effort.",
         severity: "high",
         weight: -amt,
       })
@@ -1248,7 +1248,7 @@ export function scoreJobFit(
       risk: {
         code: "RISK_SALES_SUBSEGMENT",
         job_fact: `This is a ${jobLabel} sales role.`,
-        profile_fact: `You explicitly target ${profileLabel} sales — a different sub-segment.`,
+        profile_fact: `You explicitly target ${profileLabel} sales, a different sub-segment.`,
         risk: `Sales roles are not interchangeable. You told us you want ${profileLabel} work, but this is a ${jobLabel} role. The day-to-day work, buyer relationships, and career track are different. It may still be a viable entry point, but be clear-eyed that this is not the specific track you asked for.`,
         severity: "high" as const,
         weight: -amt,
@@ -1257,7 +1257,7 @@ export function scoreJobFit(
     riskOnlyCodes.push({
       code: "RISK_SALES_SUBSEGMENT",
       job_fact: `This is a ${jobLabel} sales role.`,
-      profile_fact: `You explicitly target ${profileLabel} sales — a different sub-segment.`,
+      profile_fact: `You explicitly target ${profileLabel} sales, a different sub-segment.`,
       risk: `Sales roles are not interchangeable. You told us you want ${profileLabel} work, but this is a ${jobLabel} role. The day-to-day work, buyer relationships, and career track are different. It may still be a viable entry point, but be clear-eyed that this is not the specific track you asked for.`,
       severity: "high",
       weight: -amt,
@@ -1301,7 +1301,7 @@ export function scoreJobFit(
           code: "RISK_FINANCIAL_MODELING",
           job_fact: "Job asks for financial modeling, valuations, forecasting, or familiarity with company reporting / public filings.",
           profile_fact: "Profile does not show narrative evidence of building financial models, valuations, or working with SEC filings.",
-          risk: "This role requires concrete financial modeling work — building 3-statement models, DCF / valuation analysis, or working with public filings. Generic operations or analysis experience is not the same thing. If your modeling experience is informal or light, address this directly in your cover letter and highlight any exposure you do have.",
+          risk: "This role requires concrete financial modeling work: building 3-statement models, DCF / valuation analysis, or working with public filings. Generic operations or analysis experience is not the same thing. If your modeling experience is informal or light, address this directly in your cover letter and highlight any exposure you do have.",
           severity: "medium" as const,
           weight: -amt,
         },
@@ -1310,7 +1310,7 @@ export function scoreJobFit(
         code: "RISK_FINANCIAL_MODELING",
         job_fact: "Job asks for financial modeling, valuations, forecasting, or familiarity with company reporting / public filings.",
         profile_fact: "Profile does not show narrative evidence of building financial models, valuations, or working with SEC filings.",
-        risk: "This role requires concrete financial modeling work — building 3-statement models, DCF / valuation analysis, or working with public filings. Generic operations or analysis experience is not the same thing. If your modeling experience is informal or light, address this directly in your cover letter and highlight any exposure you do have.",
+        risk: "This role requires concrete financial modeling work: building 3-statement models, DCF / valuation analysis, or working with public filings. Generic operations or analysis experience is not the same thing. If your modeling experience is informal or light, address this directly in your cover letter and highlight any exposure you do have.",
         severity: "medium",
         weight: -amt,
       })
@@ -1336,7 +1336,7 @@ export function scoreJobFit(
         code: "RISK_CONTENT_ROLE_CONFLICT",
         job_fact: "This role is primarily content creation, social media, and event coordination.",
         profile_fact: "You stated you do not want pure social media content roles.",
-        risk: "You told us you are not looking for pure content or social media roles. This role is primarily content execution and event coordination — not the analytical or strategy-focused work you are targeting.",
+        risk: "You told us you are not looking for pure content or social media roles. This role is primarily content execution and event coordination, not the analytical or strategy-focused work you are targeting.",
         severity: "high" as const,
       },
     })
@@ -1344,7 +1344,7 @@ export function scoreJobFit(
       code: "RISK_CONTENT_ROLE_CONFLICT",
       job_fact: "This role is primarily content creation, social media, and event coordination.",
       profile_fact: "You stated you do not want pure social media content roles.",
-      risk: "You told us you are not looking for pure content or social media roles. This role is primarily content execution and event coordination — not the analytical or strategy-focused work you are targeting.",
+      risk: "You told us you are not looking for pure content or social media roles. This role is primarily content execution and event coordination, not the analytical or strategy-focused work you are targeting.",
       severity: "high",
     })
     console.log("[scoring] Content execution constraint penalty applied")
@@ -1380,7 +1380,7 @@ export function scoreJobFit(
       code: "RISK_CREDENTIAL_PREFERRED",
       job_fact: `Job lists ${detail} as a requirement or strong preference.`,
       profile_fact: "Profile does not show this certification.",
-      risk: `${detail} is listed as a requirement. While you can apply without it, expect this to come up — address it directly in your cover letter and show you understand what the certification requires.`,
+      risk: `${detail} is listed as a requirement. While you can apply without it, expect this to come up. Address it directly in your cover letter and show you understand what the certification requires.`,
       severity: "low",
     })
     console.log("[scoring] Soft credential risk flag added:", detail)
@@ -1423,7 +1423,7 @@ export function scoreJobFit(
       code: "RISK_CREDENTIAL_PREFERRED",
       job_fact: `This role requires ${detail}, which the employer provides or sponsors after hire.`,
       profile_fact: "Profile does not yet show this credential.",
-      risk: `${detail} is required, but the employer sponsors obtaining it after you start — you can apply without holding it now. Expect to commit to earning it on the stated timeline.`,
+      risk: `${detail} is required, but the employer sponsors obtaining it after you start. You can apply without holding it now. Expect to commit to earning it on the stated timeline.`,
       severity: "low",
     })
     console.log("[scoring] Sponsored-credential heads-up added:", detail)
@@ -1488,8 +1488,8 @@ export function scoreJobFit(
         job_fact: "Posting requires a completed Bachelor's degree.",
         profile_fact: profile.gradYear ? `Expected graduation: ${profile.gradYear}.` : "Currently pursuing degree.",
         risk: isGradThisYear
-          ? "You are expected to graduate this year. Some employers require the degree to be completed at time of hire — confirm the start date aligns with your graduation."
-          : "This posting requires a completed Bachelor's degree. Based on your profile, you appear to still be working toward your degree. You can still apply, but expect this to come up — be prepared to address your expected graduation date directly.",
+          ? "You are expected to graduate this year. Some employers require the degree to be completed at time of hire. Confirm the start date aligns with your graduation."
+          : "This posting requires a completed Bachelor's degree. Based on your profile, you appear to still be working toward your degree. You can still apply, but expect this to come up. Be prepared to address your expected graduation date directly.",
         severity: isGradThisYear ? "medium" : "high",
         weight: -amt,
       },

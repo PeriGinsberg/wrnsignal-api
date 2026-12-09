@@ -74,10 +74,10 @@ type Result = {
 
 const DISPOSITION_LABEL: Record<Disposition, string> = {
   create: "Will be created",
-  skip_duplicate_email: "Skip — email already on the board",
-  skip_duplicate_name: "Skip — same name at that company",
-  skip_conflict: "Skip — domain and company name disagree",
-  skip_invalid: "Skip — not enough to file it",
+  skip_duplicate_email: "Skip: email already on the board",
+  skip_duplicate_name: "Skip: same name at that company",
+  skip_conflict: "Skip: domain and company name disagree",
+  skip_invalid: "Skip: not enough to file it",
 }
 
 async function authForm(url: string, form: FormData) {
@@ -427,7 +427,7 @@ export default function ImportPage() {
                       ) : (
                         <span style={{ color: T.TEXT, fontWeight: 700 }}>
                           Shared, but the client has not been emailed
-                          {plan.ghl_error ? ` — ${plan.ghl_error}` : "."}
+                          {plan.ghl_error ? `: ${plan.ghl_error}` : "."}
                         </span>
                       )}
                     </div>
@@ -496,7 +496,7 @@ export default function ImportPage() {
                       </select>
                     </td>
                     <td style={{ ...td, color: T.MUTED }}>
-                      {preview.sampleRows.slice(0, 3).map((r) => (r[ci] ?? "").toString().trim()).filter(Boolean).slice(0, 3).join(" · ") || "—"}
+                      {preview.sampleRows.slice(0, 3).map((r) => (r[ci] ?? "").toString().trim()).filter(Boolean).slice(0, 3).join(" · ") || "-"}
                     </td>
                   </tr>
                 ))}
@@ -517,9 +517,9 @@ export default function ImportPage() {
                       const s = resolveImportedName(raw)
                       return (
                         <tr key={ri} style={{ borderTop: `1px solid ${T.BORDER_SOFT}` }}>
-                          <td style={td}>{raw || "—"}</td>
-                          <td style={{ ...td, color: T.MUTED }}>{s.first_name || <span style={{ color: T.DIM }}>—</span>}</td>
-                          <td style={td}>{s.last_name || "—"}</td>
+                          <td style={td}>{raw || "-"}</td>
+                          <td style={{ ...td, color: T.MUTED }}>{s.first_name || <span style={{ color: T.DIM }}>-</span>}</td>
+                          <td style={td}>{s.last_name || "-"}</td>
                           <td style={td}>{s.nonPerson && <span style={{ color: T.WRN_ORANGE, fontSize: 10, fontWeight: 800 }}>not a person?</span>}</td>
                         </tr>
                       )
@@ -571,8 +571,8 @@ export default function ImportPage() {
                     {dry.rows.map((r) => (
                       <tr key={r.rowNum} style={{ borderTop: `1px solid ${T.BORDER_SOFT}` }}>
                         <td style={{ ...td, color: T.DIM }}>{r.rowNum}</td>
-                        <td style={{ ...td, fontWeight: 700 }}>{r.display || <span style={{ color: T.DIM }}>—</span>}</td>
-                        <td style={{ ...td, color: T.MUTED }}>{r.company || "—"}{r.companyAction === "create" ? " (new)" : ""}</td>
+                        <td style={{ ...td, fontWeight: 700 }}>{r.display || <span style={{ color: T.DIM }}>-</span>}</td>
+                        <td style={{ ...td, color: T.MUTED }}>{r.company || "-"}{r.companyAction === "create" ? " (new)" : ""}</td>
                         <td style={{ ...td, color: r.disposition === "create" ? T.TEXT : T.MUTED, whiteSpace: "nowrap" }}>{DISPOSITION_LABEL[r.disposition]}</td>
                         <td style={{ ...td, color: T.DIM }}>{r.detail ?? (r.emailDropped ? "Email cell was not an address." : "")}</td>
                       </tr>

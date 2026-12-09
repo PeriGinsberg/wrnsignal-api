@@ -28,8 +28,8 @@ eq("interested", responseEventLabel("interested", false), "Told your coach you'r
 eq("not_for_me", responseEventLabel("not_for_me", false), "Told your coach this one isn't for you")
 
 console.log("\n— a later answer is a change of mind, not a second announcement —")
-eq("interested after declining", responseEventLabel("interested", true), "Changed your mind — interested after all")
-eq("not_for_me after accepting", responseEventLabel("not_for_me", true), "Changed your mind — not interested after all")
+eq("interested after declining", responseEventLabel("interested", true), "Changed your mind: interested after all")
+eq("not_for_me after accepting", responseEventLabel("not_for_me", true), "Changed your mind: not interested after all")
 
 console.log("\n— the two are never phrased the same —")
 for (const s of ["interested", "not_for_me"]) {

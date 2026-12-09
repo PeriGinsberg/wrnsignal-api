@@ -46,7 +46,7 @@ export function leadSourceStyle(source: string | null | undefined): LeadSourceSt
 
 /** The source as a pill. Other shows its specify text when there is one. */
 export function LeadSourceBadge({ source, detail }: { source: string | null | undefined; detail?: string | null }) {
-  if (!source) return <span style={{ color: T.DIM }}>—</span>
+  if (!source) return <span style={{ color: T.DIM }}>-</span>
   const s = leadSourceStyle(source)
   const text = source === "other" && detail ? `Other: ${detail}` : leadSourceLabel(source)
   return (

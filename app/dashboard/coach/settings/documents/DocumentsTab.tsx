@@ -84,7 +84,7 @@ export function DocumentsTab() {
       }
       setItems(j.categories || [])
     } catch {
-      setLoadError("Network error — try again")
+      setLoadError("Network error. Try again")
     } finally {
       setLoading(false)
     }
@@ -120,7 +120,7 @@ export function DocumentsTab() {
       setItems((prev) => [...prev, j.category as Category]) // server assigns sort_order = max+1
       setNewName("")
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setCreating(false)
@@ -158,7 +158,7 @@ export function DocumentsTab() {
       }
       setItems((prev) => prev.map((c) => (c.id === id ? (j.category as Category) : c)))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setSavingEditId(null)
@@ -190,11 +190,11 @@ export function DocumentsTab() {
         authFetch(`${BASE}/${b.id}`, { method: "PATCH", body: JSON.stringify({ sort_order: a.sort_order }) }),
       ])
       if (!r1.ok || !r2.ok) {
-        setActionError("Couldn't save the new order — reloaded the current order.")
+        setActionError("Couldn't save the new order. Reloaded the current order.")
         await resync()
       }
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setReordering(false)
@@ -215,7 +215,7 @@ export function DocumentsTab() {
       }
       setItems((prev) => prev.filter((c) => c.id !== id))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setDeletingId(null)
@@ -238,7 +238,7 @@ export function DocumentsTab() {
   return (
     <div>
       <p style={{ fontSize: 13, color: T.MUTED, margin: "0 0 16px" }}>
-        Your master list of document categories — used to organize links in every client’s
+        Your master list of document categories, used to organize links in every client’s
         Library. Editing it here applies across all clients.
       </p>
 
@@ -248,7 +248,7 @@ export function DocumentsTab() {
 
       {items.length === 0 ? (
         <p style={{ fontSize: 13, color: T.DIM, margin: "0 0 16px" }}>
-          No categories yet — add your first one below.
+          No categories yet. Add your first one below.
         </p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>

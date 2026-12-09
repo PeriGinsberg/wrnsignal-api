@@ -99,7 +99,7 @@ const STATUS_WORDS: Record<string, string> = {
   withdrawn: "Withdrawn",
 }
 const word = (s: string | null | undefined) =>
-  s ? STATUS_WORDS[s] ?? s.replace(/_/g, " ") : "—"
+  s ? STATUS_WORDS[s] ?? s.replace(/_/g, " ") : "-"
 
 const STAGE_WORDS: Record<string, string> = {
   hr_screening: "HR screening",

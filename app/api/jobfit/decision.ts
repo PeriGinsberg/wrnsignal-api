@@ -174,7 +174,7 @@ export function applyEvidenceGuardrails(
     (opts.gateType ?? "none") === "none" &&
     riskCodes.every((r) => r.code === "RISK_LIMITED_MATCH_EVIDENCE" || r.code === "RISK_AMBIGUOUS_ROLE")
   ) {
-    const reason = `unreadable posting — no requirements beyond office tools, zero WHY codes`
+    const reason = `unreadable posting: no requirements beyond office tools, zero WHY codes`
     console.log(`[decision] Evidence guardrail: ${decision} -> Review (${reason})`)
     return { decision: "Review", reason, pinScore: 60 }
   }
@@ -198,7 +198,7 @@ export function applyEvidenceGuardrails(
     !riskCodes.some((r) => r.code === "RISK_FAMILY_MISMATCH") &&
     !riskCodes.some((r) => r.severity === "high" && !NO_MATCH_RISKS.has(r.code))
   ) {
-    const reason = `thin read — at most two real requirements read from the posting, zero WHY codes`
+    const reason = `thin read: at most two real requirements read from the posting, zero WHY codes`
     console.log(`[decision] Evidence guardrail: ${decision} -> Review (${reason})`)
     return { decision: "Review", reason, pinScore: 60 }
   }
@@ -207,7 +207,7 @@ export function applyEvidenceGuardrails(
   if (whyCount === 0) {
     const capped = capDecision(decision, "Pass")
     if (capped !== decision) {
-      const reason = `zero WHY codes — no evidence of fit`
+      const reason = `zero WHY codes: no evidence of fit`
       console.log(`[decision] Evidence guardrail: ${decision} -> ${capped} (${reason})`)
       return { decision: capped, reason }
     }
@@ -280,7 +280,7 @@ export function applyEvidenceGuardrails(
     const capped = capDecision(decision, "Review")
     if (capped !== decision) {
       const reason = directCount === 0
-        ? `no direct WHY codes — only adjacent evidence`
+        ? `no direct WHY codes: only adjacent evidence`
         : `no quality direct WHY codes (${directCount} direct WHYs were all low-weight or skills-list boilerplate)`
       console.log(`[decision] Evidence guardrail: ${decision} -> ${capped} (${reason})`)
       return { decision: capped, reason }

@@ -105,7 +105,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         {
           ok: false,
           error:
-            "nothing to update — send titles, active, filters, years_max, days_posted, seniority, or any combination",
+            "nothing to update: send titles, active, filters, years_max, days_posted, seniority, or any combination",
         },
         400
       )

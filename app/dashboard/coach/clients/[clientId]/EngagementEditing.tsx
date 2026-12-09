@@ -314,7 +314,7 @@ export function DeliverableProse({
         onChange={(e) => setSp(e.target.value)}
         maxLength={PROSE_MAX}
         disabled={busy}
-        placeholder="In their words — “I built a non-tender prediction model in R…”"
+        placeholder="In their words: “I built a non-tender prediction model in R…”"
         style={{ ...area, marginTop: 5 }}
       />
 
@@ -326,7 +326,7 @@ export function DeliverableProse({
         onChange={(e) => setWhy(e.target.value)}
         maxLength={PROSE_MAX}
         disabled={busy}
-        placeholder="Your framing — why this claim lands with a hiring manager."
+        placeholder="Your framing: why this claim lands with a hiring manager."
         style={{ ...area, marginTop: 5 }}
       />
 

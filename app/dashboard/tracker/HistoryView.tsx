@@ -218,7 +218,7 @@ function RunRow({
         }}
       >
         <span style={{ fontSize: 19, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums" }}>
-          {r.score ?? "—"}
+          {r.score ?? "-"}
         </span>
         {r.decision && (
           <span style={{ fontSize: 9, fontWeight: 800, letterSpacing: 0.8, textTransform: "uppercase", marginTop: 3 }}>

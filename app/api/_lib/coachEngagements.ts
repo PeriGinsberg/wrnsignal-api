@@ -265,7 +265,7 @@ export function requireConfirm(args: {
       blocked: true,
       kind: "signoff_delete",
       reason:
-        "That's the sign-off task for this deliverable — the one that unlocks the client's speaking point. Deleting it leaves the deliverable with no sign-off.",
+        "That's the sign-off task for this deliverable, the one that unlocks the client's speaking point. Deleting it leaves the deliverable with no sign-off.",
     }
   }
   if (wouldRelock(args.before, args.next)) {

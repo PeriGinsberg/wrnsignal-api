@@ -177,7 +177,7 @@ export function EngagementsTab({
       }
       setItems(j.engagements || [])
     } catch {
-      setLoadError("Network error — try again")
+      setLoadError("Network error. Try again")
     } finally {
       setLoading(false)
     }
@@ -227,7 +227,7 @@ export function EngagementsTab({
       setItems((prev) => [j.engagement as Engagement, ...prev]) // newest first (mints draft)
       setPickerOpen(false)
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setAttachingId(null)
@@ -248,7 +248,7 @@ export function EngagementsTab({
       }
       setItems((prev) => prev.map((e) => (e.id === id ? (j.engagement as Engagement) : e)))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setSettingStatusId(null)
@@ -279,7 +279,7 @@ export function EngagementsTab({
       setItems((prev) => prev.map((e) => (e.id === engagementId ? (j.engagement as Engagement) : e)))
       if (offer && act) setAskActivate({ activityId, name: act.name })
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setSettingActivityId(null)
@@ -306,7 +306,7 @@ export function EngagementsTab({
       const j = await res.json().catch(() => ({}))
       if (!res.ok || !j?.ok) setActionError(j?.error || `Couldn't update the package (${res.status})`)
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
     } finally {
       await resync()
       setSowKey((k) => k + 1)
@@ -346,7 +346,7 @@ export function EngagementsTab({
       setItems((prev) => prev.map((e) => (e.id === engagementId ? (j.engagement as Engagement) : e)))
       return null
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
       return null
     } finally {
@@ -373,7 +373,7 @@ export function EngagementsTab({
       setItems((prev) => prev.map((e) => (e.id === engagementId ? (j.engagement as Engagement) : e)))
       return null
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
       return null
     } finally {
@@ -397,7 +397,7 @@ export function EngagementsTab({
       }
       setItems((prev) => prev.map((e) => (e.id === engagementId ? (j.engagement as Engagement) : e)))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     }
   }
@@ -418,7 +418,7 @@ export function EngagementsTab({
       }
       setItems((prev) => prev.map((e) => (e.id === engagementId ? (j.engagement as Engagement) : e)))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     }
   }
@@ -442,7 +442,7 @@ export function EngagementsTab({
       }
       setItems((prev) => prev.map((e) => (e.id === engagementId ? (j.engagement as Engagement) : e)))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     }
   }
@@ -463,7 +463,7 @@ export function EngagementsTab({
       }
       await resync()
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     }
   }
@@ -484,7 +484,7 @@ export function EngagementsTab({
       }
       setItems((prev) => prev.filter((e) => e.id !== id))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setDetachingId(null)
@@ -511,7 +511,7 @@ export function EngagementsTab({
     <div>
       <DriveWorkspaceLink coachClientId={coachClientId} refreshKey={sowKey} />
       <p style={{ fontSize: TYPE.secondary, color: T.MUTED, margin: "0 0 16px" }}>
-        Packages attached to {clientName}. Each is a frozen copy — editing your catalog won&apos;t
+        Packages attached to {clientName}. Each is a frozen copy. Editing your catalog won&apos;t
         change what&apos;s here.
       </p>
 
@@ -519,7 +519,7 @@ export function EngagementsTab({
 
       {items.length === 0 ? (
         <p style={{ fontSize: TYPE.secondary, color: T.DIM, margin: "0 0 16px" }}>
-          No packages attached yet — attach one below to set up this client&apos;s deliverables.
+          No packages attached yet. Attach one below to set up this client&apos;s deliverables.
         </p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
@@ -584,7 +584,7 @@ export function EngagementsTab({
               <p style={{ fontSize: TYPE.secondary, color: T.MUTED, margin: 0 }}>Loading your packages…</p>
             ) : catalog.length === 0 ? (
               <p style={{ fontSize: TYPE.secondary, color: T.DIM, margin: 0 }}>
-                No packages yet — build one in Services → Packages first.
+                No packages yet. Build one in Services → Packages first.
               </p>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -743,7 +743,7 @@ function EngagementCard({
       {/* Prospect-page nudge near an approved proposal — informational, NOT a convert trigger. */}
       {showConvertNudge && e.proposal_status === "approved" && (
         <div style={{ fontSize: TYPE.micro, color: T.DIM, marginTop: 8, fontStyle: "italic" }}>
-          Approved — convert this prospect from the Pipeline above when you&apos;re ready.
+          Approved. Convert this prospect from the Pipeline above when you&apos;re ready.
         </div>
       )}
 
@@ -1057,7 +1057,7 @@ function ActivityNotes({ notesBase }: { notesBase: string }) {
       setNotes(j.notes || [])
       setLoaded(true)
     } catch {
-      setError("Network error — try again")
+      setError("Network error. Try again")
     } finally {
       setLoading(false)
     }
@@ -1083,7 +1083,7 @@ function ActivityNotes({ notesBase }: { notesBase: string }) {
       setNotes((prev) => [j.note as ActivityNote, ...prev]) // newest-first
       setDraft("")
     } catch {
-      setError("Network error — try again"); await load()
+      setError("Network error. Try again"); await load()
     } finally {
       setBusyId(null)
     }
@@ -1141,7 +1141,7 @@ function ActivityNotes({ notesBase }: { notesBase: string }) {
       if (!res.ok || !j?.ok) { setError(j?.error || `Delete failed (${res.status})`); await load(); return }
       setNotes((prev) => prev.filter((n) => n.id !== id))
     } catch {
-      setError("Network error — try again"); await load()
+      setError("Network error. Try again"); await load()
     } finally {
       setBusyId(null)
     }
@@ -1185,7 +1185,7 @@ function ActivityNotes({ notesBase }: { notesBase: string }) {
                         <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 6 }}>
                           <button
                             type="button" disabled={busy} onClick={() => void toggle(n.id, "visible_to_client")}
-                            title={n.visible_to_client ? "Visible to client — click to make private" : "Coach-private — click to share with client"}
+                            title={n.visible_to_client ? "Visible to client. Click to make private" : "Coach-private. Click to share with client"}
                             style={{ ...noteToggle, color: n.visible_to_client ? VIS_TEAL : VIS_GOLD, opacity: busy ? 0.6 : 1 }}
                           >
                             <NoteVisibilityIcon visible={n.visible_to_client} />
@@ -1193,7 +1193,7 @@ function ActivityNotes({ notesBase }: { notesBase: string }) {
                           </button>
                           <button
                             type="button" disabled={busy} onClick={() => void toggle(n.id, "action_required")}
-                            title={n.action_required ? "Action required — click to clear" : "Mark action required"}
+                            title={n.action_required ? "Action required. Click to clear" : "Mark action required"}
                             style={{ ...noteToggle, color: n.action_required ? T.WRN_ORANGE : T.MUTED, borderColor: n.action_required ? T.NAV_ACTIVE_BORDER : T.BORDER_SOFT, opacity: busy ? 0.6 : 1 }}
                           >
                             {n.action_required ? "★ Action" : "Action"}

@@ -22,7 +22,7 @@ export default function CoachSettingsLayout({ children }: { children: React.Reac
           My Settings
         </h1>
         <p style={{ fontSize: 13, color: T.MUTED, marginTop: 8 }}>
-          Configure how you work — independent of any one client or prospect.
+          Configure how you work, independent of any one client or prospect.
         </p>
       </div>
 

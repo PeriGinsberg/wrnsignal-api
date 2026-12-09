@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "SIGNAL Dashboard",
-  description: "Workforce Ready Now — JobFit, Positioning, Cover Letter, Networking",
+  description: "Workforce Ready Now: JobFit, Positioning, Cover Letter, Networking",
 };
 
 // Explicit viewport. Next.js auto-injects "width=device-width" by default

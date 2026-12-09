@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
     if (!profile.stripe_payment_intent_id && !profile.stripe_charge_id) {
       return withCorsJson(
         req,
-        { error: "No Stripe payment reference on file — contact support." },
+        { error: "No Stripe payment reference on file. Contact support." },
         409
       )
     }

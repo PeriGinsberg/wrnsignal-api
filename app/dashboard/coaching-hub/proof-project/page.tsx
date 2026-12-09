@@ -107,7 +107,7 @@ export default function ProofProjectPage() {
       }
       setProject(j.project ?? null)
     } catch {
-      setError("Network error — try again")
+      setError("Network error. Try again")
     } finally {
       setLoading(false)
     }

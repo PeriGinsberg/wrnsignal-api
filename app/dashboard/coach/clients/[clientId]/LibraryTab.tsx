@@ -266,7 +266,7 @@ export function LibraryTab({
       setCats(catJson.categories || [])
       setDocs(docJson.documents || [])
     } catch {
-      setLoadError("Network error — try again")
+      setLoadError("Network error. Try again")
     } finally {
       setLoading(false)
     }
@@ -347,7 +347,7 @@ export function LibraryTab({
       setDocs((prev) => [...prev, j.document as DocLink]) // server normalized the url
       cancelAdd()
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setCreating(false)
@@ -391,7 +391,7 @@ export function LibraryTab({
       setDocs((prev) => prev.map((d) => (d.id === id ? (j.document as DocLink) : d)))
       cancelEdit()
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setSavingEditId(null)
@@ -412,7 +412,7 @@ export function LibraryTab({
       }
       setDocs((prev) => prev.filter((d) => d.id !== id))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setDeletingId(null)
@@ -441,7 +441,7 @@ export function LibraryTab({
       }
       setDocs((prev) => prev.map((x) => (x.id === d.id ? (j.document as DocLink) : x)))
     } catch {
-      setActionError("Network error — try again")
+      setActionError("Network error. Try again")
       await resync()
     } finally {
       setTogglingVisibleId(null)
@@ -467,7 +467,7 @@ export function LibraryTab({
   return (
     <div>
       <p style={{ fontSize: TYPE.secondary, color: T.MUTED, margin: "0 0 16px" }}>
-        Links to {clientName}’s documents — Drive files, resumes, guides. These are pointers
+        Links to {clientName}’s documents: Drive files, resumes, guides. These are pointers
         you paste in, organized by your document categories.
       </p>
 
@@ -569,7 +569,7 @@ export function LibraryTab({
 
       {docs.length === 0 ? (
         <p style={{ fontSize: TYPE.secondary, color: T.DIM, margin: "0 0 16px" }}>
-          No documents yet — add links to this client’s Drive files, resumes, guides…
+          No documents yet. Add links to this client’s Drive files, resumes, guides…
         </p>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 18, marginBottom: 20 }}>
@@ -704,8 +704,8 @@ function VisibilityToggle({ visible, busy, onClick }: { visible: boolean; busy: 
       type="button"
       onClick={onClick}
       disabled={busy}
-      aria-label={`${full} — ${action}`}
-      title={`${full} — ${action}`}
+      aria-label={`${full}: ${action}`}
+      title={`${full}: ${action}`}
       style={{
         display: "inline-flex", alignItems: "center", gap: 6,
         background: "transparent", border: `1px solid ${T.BORDER_SOFT}`, borderRadius: 8,
@@ -756,7 +756,7 @@ function LinkForm({
       />
       <input
         style={input}
-        placeholder="URL (required) — e.g. https://drive.google.com/…"
+        placeholder="URL (required), e.g. https://drive.google.com/…"
         value={url}
         onChange={(e) => onUrl(e.target.value)}
         onKeyDown={onKeyDown}

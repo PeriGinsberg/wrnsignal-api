@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     if (!Array.isArray(ids) || ids.length === 0)
       return withCorsJson(req, { ok: false, error: "Provide ids to delete." }, 400)
     if (ids.length > MAX_BATCH)
-      return withCorsJson(req, { ok: false, error: `Too many at once — delete up to ${MAX_BATCH} contacts per request.` }, 400)
+      return withCorsJson(req, { ok: false, error: `Too many at once. Delete up to ${MAX_BATCH} contacts per request.` }, 400)
     if (!ids.every((x) => typeof x === "string"))
       return withCorsJson(req, { ok: false, error: "Bad ids." }, 400)
 

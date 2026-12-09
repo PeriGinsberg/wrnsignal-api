@@ -1,7 +1,7 @@
 <div class="sab-wrap" id="sab-promo">
   <a class="sab-bar" href="https://wrnsignal.workforcereadynow.com/signal/upgrade?src=promo_banner_trial" target="_top" rel="noopener">
-    <span class="sab-text sab-long">Launch offer — SIGNAL is <span class="sab-accent">$49</span> this week (normally $99). Use code <span class="sab-accent">SIGNAL49</span> at checkout.</span>
-    <span class="sab-text sab-short">SIGNAL is <span class="sab-accent">$49</span> this week — code <span class="sab-accent">SIGNAL49</span></span>
+    <span class="sab-text sab-long">Launch offer: SIGNAL is <span class="sab-accent">$49</span> this week (normally $99). Use code <span class="sab-accent">SIGNAL49</span> at checkout.</span>
+    <span class="sab-text sab-short">SIGNAL is <span class="sab-accent">$49</span> this week with code <span class="sab-accent">SIGNAL49</span></span>
     <span class="sab-cta">Get $49 access</span>
   </a>
   <button class="sab-close" type="button" aria-label="Dismiss">&times;</button>

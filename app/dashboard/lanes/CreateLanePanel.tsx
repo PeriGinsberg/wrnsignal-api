@@ -156,7 +156,7 @@ export function CreateLanePanel({
           board before you save it.
         </p>
         <p style={{ fontSize: 12, color: T.DIM, margin: "0 0 16px" }}>
-          Takes up to a minute — it runs one search per title, plus one per candidate keyword.
+          Takes up to a minute. It runs one search per title, plus one per candidate keyword.
         </p>
         {error && (
           <p role="alert" style={{ fontSize: 13, color: T.ERROR, margin: "0 0 12px" }}>
@@ -204,7 +204,7 @@ export function CreateLanePanel({
       <input value={name} onChange={(e) => setName(e.target.value)} style={{ ...input, marginBottom: 14 }} />
 
       <label style={{ ...eyebrow, color: T.MUTED, display: "block", marginBottom: 4 }}>
-        Keyword — appended to every title
+        Keyword, appended to every title
       </label>
       <input
         value={keyword}
@@ -219,7 +219,7 @@ export function CreateLanePanel({
       </p>
 
       <div style={{ ...eyebrow, color: T.MUTED, marginBottom: 6 }}>
-        Titles — counts are what the board returned for each
+        Titles: counts are what the board returned for each
       </div>
       {titles.length === 0 && (
         <p style={{ fontSize: 13, color: T.ERROR, margin: "0 0 12px" }}>
@@ -241,7 +241,7 @@ export function CreateLanePanel({
               {keyword.trim() && <span style={{ color: T.DIM }}> + {keyword.trim()}</span>}
             </span>
             <span style={{ color: c && c.fetched > 0 ? T.MUTED : T.DIM, fontSize: 12, whiteSpace: "nowrap" }}>
-              {c ? `${c.fetched}${c.capped ? `+ of ${c.available}` : ""} found` : "—"}
+              {c ? `${c.fetched}${c.capped ? `+ of ${c.available}` : ""} found` : "-"}
             </span>
             <button
               type="button"

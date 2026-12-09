@@ -284,7 +284,7 @@ export function LanesPanel({
             >
               Last run: {lastRunLabel(lane.last_run)}
               {lane.last_run?.trigger === "manual" ? " (run by hand)" : ""}
-              {lane.last_run?.error ? ` — ${lane.last_run.error.slice(0, 90)}` : ""}
+              {lane.last_run?.error ? `: ${lane.last_run.error.slice(0, 90)}` : ""}
               {!lane.active && " · paused, so it will not run tonight"}
             </p>
           )}
