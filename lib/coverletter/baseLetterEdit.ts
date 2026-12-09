@@ -8,7 +8,7 @@
 // away (the prompt alone did not hold this on gpt-4.1-mini: dev test,
 // 2026-12-08, 32 to 38% of the base wording survived).
 
-import { isGapSentence, gapRepair } from "./letterRules"
+import { isGapSentence, gapRepair, splitSentences as ruleSentences } from "./letterRules"
 
 export type BaseUnit = { id: string; para: number; text: string; sep: string }
 
@@ -103,7 +103,9 @@ type RepeatPair = { dup: string; twin: string }
 
 const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean)
 const contentWords = (x: string) => new Set(norm(x).filter((w) => w.length >= 4))
-const splitSentences = (x: string) => String(x || "").split(/(?<=[.!?])\s+|\n+/).map((y) => y.trim()).filter(Boolean)
+// Not after an initial: "pursuing a B.A. in Sociology" is one sentence (a split
+// there let the second half be dropped as a repeat, Panthers 2026-12-09).
+const splitSentences = (x: string) => ruleSentences(x)
 
 // A run of four lowercase words, three of them four letters or longer, in
 // both sentences. Names ("University of Florida Ice") do not count.

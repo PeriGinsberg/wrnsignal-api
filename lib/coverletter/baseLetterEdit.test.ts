@@ -88,6 +88,12 @@ eq("the client's own base sentence wins over a rewrite that copies it",
     fixRepeats(`In my role with the Ice Hockey Club, I support game-day operations by keeping arena lighting, music, and entertainment on cue and handling merchandise sales at events. ${kept}`, kept),
     kept)
 }
+{
+  const opener = "As a senior pursuing a B.A. in Sociology, with graduate studies in sport management planned, I am applying to the Hawks."
+  eq("a degree's initials do not split the opener for the repeat check",
+    fixRepeats(`${opener} I coordinate arena lighting.\n\nI will begin graduate studies in sport management next fall.`, opener).includes(opener),
+    true)
+}
 eq("contact header and date are stripped above the greeting",
   stripLetterHeader("Pat Lee\n(305) 555-0100\npat@example.com\n\nDecember 8, 2026\n\n\nDear Hiring Manager,\n\nI coordinate arena lighting.\n\nSincerely,\nPat Lee"),
   "Dear Hiring Manager,\n\nI coordinate arena lighting.\n\nSincerely,\nPat Lee")
