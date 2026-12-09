@@ -24,6 +24,10 @@ export const RULE = {
   subject: "opens on the candidate, then makes something else the subject",
 } as const
 
+export function splitSentences(text: string): string[] {
+  return sentences(text)
+}
+
 function sentences(text: string): string[] {
   // Not after an initial ("B.A. in Sociology", "U.S. Army").
   return String(text || "")
@@ -247,6 +251,10 @@ const INFLATED_PHRASES: [RegExp, RegExp][] = [
 // background ("This experience gave me...", "These roles...").
 const ABOUT_CANDIDATE =
   /\b(?:I|my|me)\b|^(?:This|That|These|Those|Such|Both)\s+(?:[\w-]+\s+)?(?:experiences?|background|training|roles?|work|responsibilit(?:y|ies)|skills?)\b|^[A-Z][a-z]+ing\b/
+
+export function isAboutCandidate(s: string): boolean {
+  return ABOUT_CANDIDATE.test(s)
+}
 
 // Where a sentence starts on what the candidate did: "I <verb>", "my role
 // as", or a sentence-initial "-ing" ("Volunteering at ...", "Having supported").

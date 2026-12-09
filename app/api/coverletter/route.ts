@@ -12,7 +12,8 @@ import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
 import { findUnsupportedClaims, findCarryover, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
-import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, RULE } from "@/lib/coverletter/letterRules"
+import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, isAboutCandidate, RULE } from "@/lib/coverletter/letterRules"
+import { experienceFallback, keepRoles, parseResumeRoles } from "@/lib/coverletter/experienceFallback"
 import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, keepGapStrength, educationUnit } from "@/lib/coverletter/baseLetterEdit"
 
 export const runtime = "nodejs"
@@ -26,10 +27,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v10d_recheck_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v11_fallback_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v13d_recheck_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v14_fallback_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -812,6 +813,9 @@ Return JSON only. No markdown. No commentary.
     const promptSystem = baseLetter ? baseSystem : system
     const promptUser = baseLetter ? baseUser : user
 
+    const squash = (t: string) => t.replace(/\s+/g, " ").trim()
+    // Per draft: letter sentence -> the base sentence it was written from.
+    const baseOrigins = new Map<string, Map<string, string>>()
     const writeLetter = async (userText: string) => {
       const resp = await client.responses.create({
         model: "gpt-4.1-mini",
@@ -833,7 +837,19 @@ Return JSON only. No markdown. No commentary.
         // The education sentence always survives, its education clause word
         // for word (protectEducation), whatever the model chose. A dropped
         // gap sentence keeps its strength clause (keepGapStrength).
-        return fixRepeats(applyBaseEdits(baseUnits, protectEducation(baseUnits, keepGapStrength(baseUnits, parsed), writtenFor)), baseLetter.letter_text)
+        const edited = protectEducation(baseUnits, keepGapStrength(baseUnits, parsed), writtenFor)
+        const out = fixRepeats(applyBaseEdits(baseUnits, edited), baseLetter.letter_text)
+        // Which base sentence each letter sentence came from, for the
+        // fallback after the retry (experienceFallback).
+        const origins = new Map<string, string>()
+        const edits: any[] = Array.isArray(edited?.edits) ? edited.edits : []
+        for (const u of baseUnits) {
+          const e = edits.find((x) => typeof x?.id === "string" && x.id.replace(/^\[|\]$/g, "") === u.id)
+          const t = e?.action === "rewrite" && typeof e.text === "string" ? e.text.trim() : e?.action === "drop" ? "" : u.text
+          if (t) origins.set(squash(t), u.text)
+        }
+        baseOrigins.set(out, origins)
+        return out
       }
       return parsed && typeof parsed === "object" && isNonEmptyString((parsed as any).letter)
         ? String((parsed as any).letter).trim()
@@ -867,6 +883,15 @@ Return JSON only. No markdown. No commentary.
         : []),
     ]
     const isRule = (v: ClaimViolation) => v.kind === "status" && Object.values(RULE).some((c) => v.claim.startsWith(c))
+    // For the fallbacks: her resume roles, the old company's names, and what
+    // makes one sentence fail on its own (letter-wide rules aside).
+    const roles = parseResumeRoles(resumeText)
+    const oldNames = baseLetter
+      ? [...new Set(findCarryover(baseLetter.letter_text, { base: baseLetter.letter_text, writtenFor: baseLetter.written_for, allowed: `${profileText}\n${resumeText}\n${jobText}` }).map((v) => v.claim))]
+      : []
+    const SENTENCE_RULES: string[] = [RULE.gap, RULE.company, RULE.close, RULE.subject]
+    const sentenceFails = (s: string) => checkLetter(s).some((v) => v.kind !== "status" || SENTENCE_RULES.includes(v.claim))
+    const fallbacks: Array<{ from: string; to: string; source: string }> = []
     let letter = await writeLetter(promptUser)
     const firstLetter = letter
     const firstViolations = checkLetter(letter)
@@ -905,7 +930,35 @@ Return JSON only. No markdown. No commentary.
         // still reads as it was checked: the sentence goes. (Run last, it
         // missed a carryover sentence a relabel cut had already changed, dev
         // 2026-12-09.)
-        letter = removeSentences(letter, left.filter((v) => v.kind !== "relabel" && v.kind !== "status"))
+        // A sentence about her experience falls back instead of going: her
+        // base sentence, else the resume bullet's wording; it goes only when
+        // the fallback fails too (experienceFallback).
+        const origins = baseOrigins.get(letter)
+        const originOf = (s: string) => {
+          const k = squash(s)
+          if (origins?.has(k)) return origins.get(k)
+          for (const [t, from] of origins ?? []) if (t.includes(k) || k.includes(t)) return from
+          return undefined
+        }
+        const fallBack = (sentence: string): string => {
+          if (sentence === firstSentence(letter) || !isAboutCandidate(sentence)) return ""
+          const fb = experienceFallback(sentence, {
+            origin: originOf(sentence),
+            base: baseLetter?.letter_text,
+            oldNames,
+            roles,
+            fails: (t) => sentenceFails(t) || letter.includes(t),
+          })
+          if (fb) fallbacks.push({ from: sentence, to: fb.text, source: fb.source })
+          return fb?.text ?? ""
+        }
+        const factVs = left.filter((v) => v.kind !== "relabel" && v.kind !== "status")
+        for (const s of new Set(factVs.map((v) => v.sentence))) {
+          if (!s || !letter.includes(s)) continue
+          const fb = fallBack(s)
+          if (fb) letter = letter.replace(s, fb)
+        }
+        letter = removeSentences(letter, factVs.filter((v) => letter.includes(v.sentence)))
         letter = fixLetterRules(letter, left.filter(isRule), facts.profile)
         // A posting word on the candidate's experience: the sentence goes.
         // Cutting just the word kept breaking the grammar ("managing event,
@@ -921,7 +974,7 @@ Return JSON only. No markdown. No commentary.
         for (const [sentence, words] of relabelSentences) {
           if (!letter.includes(sentence)) continue
           const carriesRule = sentence === firstSentence(letter) || hasDatedWhy(sentence, facts.profile)
-          letter = letter.replace(sentence, carriesRule ? removeClaimPhrases(sentence, words) : "")
+          letter = letter.replace(sentence, carriesRule ? removeClaimPhrases(sentence, words) : fallBack(sentence))
         }
         letter = letter
           .split(/\n{2,}/)
@@ -929,6 +982,13 @@ Return JSON only. No markdown. No commentary.
           .filter(Boolean)
           .join("\n\n")
       }
+      // A resume role the first draft mentioned stays in the letter: one
+      // fallback sentence comes back for any role the retry or the repair
+      // took out entirely.
+      const kept = keepRoles(firstLetter, letter, { base: baseLetter?.letter_text, oldNames, roles, fails: sentenceFails })
+      letter = kept.letter
+      for (const a of kept.added) fallbacks.push({ from: `(role gone: ${a.role})`, to: a.text, source: a.source })
+      if (fallbacks.length) console.warn("[coverletter] fallback sentences", { fallbacks })
     }
 
     // Every letter: "Dear Hiring Manager," and "Sincerely," with the name.
