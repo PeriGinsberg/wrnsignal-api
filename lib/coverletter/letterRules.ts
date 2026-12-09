@@ -167,12 +167,14 @@ export function hasDatedWhy(letter: string, sources: string): boolean {
   // the sources date something in that month.
   const months = new Set([...dates].map((d) => d.split(" ")[0]))
   const bare = new RegExp(`\\b(?:since|in|last|this|during|from)\\s+(${MONTHS})\\b`, "gi")
-  for (const s of sentences(bodyParas(letter).join("\n\n"))) {
-    if (!THIS_JOB.test(s)) continue
-    for (const m of s.matchAll(MONTH_YEAR)) if (dates.has(`${monthKey(m[1])} ${m[2]}`)) return true
-    for (const m of s.matchAll(bare)) if (months.has(monthKey(m[1]))) return true
-  }
-  return false
+  const dated = (s: string) =>
+    [...s.matchAll(MONTH_YEAR)].some((m) => dates.has(`${monthKey(m[1])} ${m[2]}`)) ||
+    [...s.matchAll(bare)].some((m) => months.has(monthKey(m[1])))
+  // The date may also be in the sentence right after the one naming the job
+  // ("...the internship at USA Hockey... Since September 2026, I have
+  // supported...", Peri 2026-12-09).
+  const ss = sentences(bodyParas(letter).join("\n\n"))
+  return ss.some((s, i) => THIS_JOB.test(s) && (dated(s) || (i + 1 < ss.length && dated(ss[i + 1]))))
 }
 
 // ── 6. the candidate's experience in the posting's words ─────────────────────

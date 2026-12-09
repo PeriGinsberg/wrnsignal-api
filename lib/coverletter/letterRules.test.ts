@@ -57,6 +57,12 @@ eq("a dated sentence that never names the job is not the why sentence",
 eq("the date in the opener with the job named counts",
   hasDatedWhy("I am drawn to the Hockey Development Operations internship at USA Hockey by my work supporting game-day operations since September 2026.", "Gameday Operations Intern, September 2026 - Present"),
   true)
+eq("the date in the sentence right after the one naming the job counts",
+  hasDatedWhy("I see the Hockey Development Operations internship at USA Hockey as a chance to grow. Since September 2026, I have supported game-day operations.", "Gameday Operations Intern, September 2026 - Present"),
+  true)
+eq("a date two sentences later does not",
+  hasDatedWhy("I see the internship at USA Hockey as a chance to grow. I run the music. Since September 2026, I have supported game-day operations.", "Gameday Operations Intern, September 2026 - Present"),
+  false)
 eq("the candidate's own internship is not the job",
   hasDatedWhy("In my current internship with the Ice Hockey Club since September 2026, I run the music.", "Gameday Operations Intern, September 2026 - Present"),
   false)
