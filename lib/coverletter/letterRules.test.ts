@@ -2,7 +2,7 @@
 // Tests for the cover letter house rules. Run:
 //   npx tsx lib/coverletter/letterRules.test.ts
 
-import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, RULE } from "./letterRules"
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, RULE } from "./letterRules"
 
 let pass = 0
 let fail = 0
@@ -54,6 +54,12 @@ eq("a dated sentence that never names the job is not the why sentence",
   claims(GOOD.replace("I have supported ice hockey events since September 2026, and this opportunity stands out given my interest in hockey development.",
     "Attending a symposium last September deepened my interest in sports.")),
   [RULE.why])
+eq("the date in the opener with the job named counts",
+  hasDatedWhy("I am drawn to the Hockey Development Operations internship at USA Hockey by my work supporting game-day operations since September 2026.", "Gameday Operations Intern, September 2026 - Present"),
+  true)
+eq("the candidate's own internship is not the job",
+  hasDatedWhy("In my current internship with the Ice Hockey Club since September 2026, I run the music.", "Gameday Operations Intern, September 2026 - Present"),
+  false)
 {
   const noPlan = GOOD.replace(" and planning graduate study in sports management", "")
   const vs = findLetterRuleViolations(noPlan, { profile: "Goal of pursuing graduate study in sports management and building a career.\n" + RESUME, job: JOB, requireEducation: true })

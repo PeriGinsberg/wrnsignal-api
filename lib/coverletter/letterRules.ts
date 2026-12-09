@@ -156,7 +156,9 @@ export function sourceDates(sources: string): Set<string> {
 // The why sentence names the job it is about: a dated sentence that only says
 // "Attending the Symposium last November deepened my understanding..." passed
 // (USA Hockey letter, 2026-12-09). The date and the job go in one sentence.
-const THIS_JOB = /\b(?:this|the) (?:opportunity|role|internship|position|job|program)\b|\bstands out\b/i
+// "the Hockey Development Operations internship" counts; "my internship with
+// the Ice Hockey Club" is the candidate's own.
+const THIS_JOB = /(?<!\b(?:my|our)\s(?:\w+\s){0,2})\b(?:opportunity|role|internship|position|job)\b|\bstands out\b/i
 
 export function hasDatedWhy(letter: string, sources: string): boolean {
   const dates = sourceDates(sources)

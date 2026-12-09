@@ -26,10 +26,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v9c_draft_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v9d_orphan_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v12d_draft_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v12e_orphan_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -904,14 +904,23 @@ Return JSON only. No markdown. No commentary.
         letter = fixLetterRules(letter, left.filter(isRule), facts.profile)
         // A posting word on the candidate's experience: the phrase goes, or
         // the whole sentence when cutting it would leave a stub ("... I
-        // gained exposure.", dev 2026-12-08).
+        // gained exposure.", dev 2026-12-08) or an orphan ("managing event
+        // setup, attendee flow" lost "setup" and read "managing event,
+        // attendee flow", dev 2026-12-09).
         const relabelSentences = new Map<string, string[]>()
         for (const v of left) if (v.kind === "relabel") relabelSentences.set(v.sentence, [...(relabelSentences.get(v.sentence) ?? []), v.claim])
         const wordCount = (t: string) => t.split(/\s+/).filter(Boolean).length
+        const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        const orphaned = (sentence: string, cleaned: string, words: string[]) =>
+          words.some((w) => {
+            const before = sentence.match(new RegExp(`\\b([a-z]+) ${esc(w)}(?=[,.;])`, "i"))?.[1]
+            return !!before && new RegExp(`\\b${esc(before)} ?[,.;]`, "i").test(cleaned) && !new RegExp(`\\b${esc(before)}[,.;]`, "i").test(sentence)
+          })
         for (const [sentence, words] of relabelSentences) {
           if (!letter.includes(sentence)) continue
           const cleaned = removeClaimPhrases(sentence, words)
-          letter = letter.replace(sentence, wordCount(cleaned) >= 0.7 * wordCount(sentence) ? cleaned : "")
+          const keep = wordCount(cleaned) >= 0.7 * wordCount(sentence) && !orphaned(sentence, cleaned, words)
+          letter = letter.replace(sentence, keep ? cleaned : "")
         }
         letter = letter
           .split(/\n{2,}/)
