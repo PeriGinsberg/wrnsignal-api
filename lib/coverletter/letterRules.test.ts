@@ -2,7 +2,7 @@
 // Tests for the cover letter house rules. Run:
 //   npx tsx lib/coverletter/letterRules.test.ts
 
-import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, RULE } from "./letterRules"
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, RULE } from "./letterRules"
 
 let pass = 0
 let fail = 0
@@ -104,6 +104,16 @@ eq("a stretch phrase the resume uses is fine",
   findLetterRuleViolations(GOOD.replace("Building a career", "I troubleshoot ticket scanners. Building a career"), { profile: RESUME + "\nTroubleshoot ticket scanners on game days.", job: JOB })
     .filter((v) => v.kind === "relabel").length,
   0)
+
+eq("a body with no greeting gets Dear Hiring Manager and Sincerely with the name",
+  frameLetter("I support game-day operations.\n\nBuilding a career in hockey is my goal.", "Pat Lee"),
+  "Dear Hiring Manager,\n\nI support game-day operations.\n\nBuilding a career in hockey is my goal.\n\nSincerely,\nPat Lee")
+eq("a base letter's own greeting and sign-off are replaced",
+  frameLetter("Dear Florida Panthers Internship Team,\n\nI support game-day operations.\n\nBest regards,\nPat L.", "Pat Lee"),
+  "Dear Hiring Manager,\n\nI support game-day operations.\n\nSincerely,\nPat Lee")
+eq("a closing sentence that starts with thank you is body, not a sign-off",
+  frameLetter("I support game-day operations.\nThank you for the chance to grow.", "Pat Lee").includes("Thank you for the chance to grow.\n\nSincerely,"),
+  true)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

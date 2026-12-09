@@ -331,3 +331,26 @@ export function fixLetterRules(letter: string, vs: ClaimViolation[]): string {
     .filter(Boolean)
     .join("\n\n")
 }
+
+// ── greeting and sign-off ────────────────────────────────────────────────────
+
+const GREETING_LINE = /^\s*(?:dear|to whom|hello|hi|greetings)\b/i
+const SIGNOFF_LINE = /^\s*(?:sincerely|best|best regards|kind regards|warm regards|regards|warmly|respectfully|thank you|thanks|cheers|with gratitude|yours truly)[,.!]?\s*$/i
+
+/**
+ * Every letter, base or not, opens "Dear Hiring Manager," and closes
+ * "Sincerely," with the client's name (Peri, 2026-12-09). Any greeting or
+ * sign-off the model or the base letter carried is replaced.
+ */
+export function frameLetter(letter: string, name: string): string {
+  const lines = String(letter || "").trim().split("\n")
+  while (lines.length && (!lines[0].trim() || GREETING_LINE.test(lines[0]))) lines.shift()
+  for (let i = lines.length - 1; i >= Math.max(0, lines.length - 6); i--) {
+    if (SIGNOFF_LINE.test(lines[i])) {
+      lines.length = i
+      break
+    }
+  }
+  const body = lines.join("\n").trim()
+  return `Dear Hiring Manager,\n\n${body}\n\nSincerely,${name.trim() ? `\n${name.trim()}` : ""}`
+}
