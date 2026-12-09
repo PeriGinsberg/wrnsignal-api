@@ -50,6 +50,17 @@ eq("education is not required of a non-student",
 eq("no dated experience", claims(GOOD.replace(" since September 2026", "")), [RULE.why])
 eq("a month without its year counts when the resume dates that month",
   claims(GOOD.replace(" since September 2026", " since September")), [])
+eq("a dated sentence that never names the job is not the why sentence",
+  claims(GOOD.replace("I have supported ice hockey events since September 2026, and this opportunity stands out given my interest in hockey development.",
+    "Attending a symposium last September deepened my interest in sports.")),
+  [RULE.why])
+{
+  const noPlan = GOOD.replace(" and planning graduate study in sports management", "")
+  const vs = findLetterRuleViolations(noPlan, { profile: "Goal of pursuing graduate study in sports management and building a career.\n" + RESUME, job: JOB, requireEducation: true })
+  eq("repair: a missing grad plan is added in the sources' words",
+    firstSentence(fixLetterRules(noPlan, vs, "Goal of pursuing graduate study in sports management and building a career.")),
+    "As a University of Florida senior pursuing a B.A. in Sociology, with plans for graduate study in sports management, I want to bring my game-day experience to USA Hockey.")
+}
 eq("the posting's word on the candidate's experience is flagged",
   claims(GOOD.replace("I coordinated appointments at Dogtown using scheduling software", "I manage merchandise sales and support event logistics")),
   ["logistics"])

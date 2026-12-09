@@ -126,6 +126,20 @@ export function educationGaps(first: string, sources: string): string[] {
   return out
 }
 
+/**
+ * The grad plan the retry still left out (USA Hockey letter without a base,
+ * 2026-12-09, twice), in the sources' own words: "goal of pursuing graduate
+ * study in sports management" gives "graduate study in sports management".
+ * Added to an "As a ..., I ..." opener before its ", I"; any other opener
+ * stays as the retry left it.
+ */
+export function addGradPlan(first: string, sources: string): string {
+  const plan = String(sources || "").match(/\b(?:graduate (?:study|studies|school|degree|program)|master['’]?s(?: degree)?|mba)(?: in [A-Za-z][A-Za-z &]{0,40}?)?(?=[.,;]|\s+and\b|\s*$)/im)?.[0]
+  const at = first.search(/,\s+I\b/)
+  if (!plan || at < 0 || !/^As (?:a|an)\b/.test(first)) return first
+  return `${first.slice(0, at)}, with plans for ${plan.trim()}${first.slice(at)}`
+}
+
 // ── 5. a dated "why this job" sentence ───────────────────────────────────────
 const MONTHS = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?"
 const MONTH_YEAR = new RegExp(`\\b(${MONTHS})\\.?\\s+(\\d{4})\\b`, "gi")
@@ -139,15 +153,23 @@ export function sourceDates(sources: string): Set<string> {
 }
 
 /** True when the letter dates an experience with a date from the sources, or the sources have none. */
+// The why sentence names the job it is about: a dated sentence that only says
+// "Attending the Symposium last November deepened my understanding..." passed
+// (USA Hockey letter, 2026-12-09). The date and the job go in one sentence.
+const THIS_JOB = /\b(?:this|the) (?:opportunity|role|internship|position|job|program)\b|\bstands out\b/i
+
 export function hasDatedWhy(letter: string, sources: string): boolean {
   const dates = sourceDates(sources)
   if (!dates.size) return true
-  for (const m of String(letter || "").matchAll(MONTH_YEAR)) if (dates.has(`${monthKey(m[1])} ${m[2]}`)) return true
   // A month without its year ("last November", "since September") counts when
   // the sources date something in that month.
   const months = new Set([...dates].map((d) => d.split(" ")[0]))
   const bare = new RegExp(`\\b(?:since|in|last|this|during|from)\\s+(${MONTHS})\\b`, "gi")
-  for (const m of String(letter || "").matchAll(bare)) if (months.has(monthKey(m[1]))) return true
+  for (const s of sentences(bodyParas(letter).join("\n\n"))) {
+    if (!THIS_JOB.test(s)) continue
+    for (const m of s.matchAll(MONTH_YEAR)) if (dates.has(`${monthKey(m[1])} ${m[2]}`)) return true
+    for (const m of s.matchAll(bare)) if (months.has(monthKey(m[1]))) return true
+  }
   return false
 }
 
@@ -313,10 +335,11 @@ export function findLetterRuleViolations(
 /**
  * Repairs what the retry left. Gap sentences keep their strength clause;
  * company, "aligns with" and generic-close sentences go; a forbidden opener
- * phrase is replaced. Education and the dated why sentence cannot be made up
- * in code: they stay as the retry left them (logged by the route).
+ * phrase is replaced; a missing grad plan is added from the sources
+ * (addGradPlan). School and degree, and the dated why sentence, cannot be made
+ * up in code: they stay as the retry left them (logged by the route).
  */
-export function fixLetterRules(letter: string, vs: ClaimViolation[]): string {
+export function fixLetterRules(letter: string, vs: ClaimViolation[], sources = ""): string {
   let out = String(letter || "")
   for (const v of vs) {
     if (!v.sentence || !out.includes(v.sentence)) continue
@@ -324,6 +347,11 @@ export function fixLetterRules(letter: string, vs: ClaimViolation[]): string {
     else if (v.claim === RULE.subject) out = out.replace(v.sentence, fixDanglingOpener(v.sentence))
     else if (v.claim === RULE.gap) out = out.replace(v.sentence, gapRepair(v.sentence))
     else if (v.claim === RULE.company || v.claim === RULE.close) out = out.replace(v.sentence, "")
+  }
+  // Last, on the first sentence as the fixes above left it.
+  if (vs.some((v) => v.claim.startsWith(RULE.education) && v.claim.includes("graduate school plans"))) {
+    const first = firstSentence(out)
+    if (first) out = out.replace(first, addGradPlan(first, sources))
   }
   return out
     .split(/\n{2,}/)
