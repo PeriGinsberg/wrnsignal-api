@@ -247,10 +247,22 @@ export function hasDatedWhy(letter: string, sources: string): boolean {
     [...s.matchAll(bare)].some((m) => months.has(monthKey(m[1])))
   // The date may also be in the sentence right after the one naming the job
   // ("...the internship at USA Hockey... Since September 2026, I have
-  // supported...", Peri 2026-12-09).
-  const ss = sentences(bodyParas(letter).join("\n\n"))
-  return ss.some((s, i) => THIS_JOB.test(s) && (dated(s) || (i + 1 < ss.length && dated(ss[i + 1]))))
+  // supported...", Peri 2026-12-09), but only when that sentence says why
+  // she wants the job and the date follows in the same paragraph. "...adapt
+  // efficiently to this internship's operational tools." then a new
+  // paragraph "In November 2026, I supported event operations at the
+  // Symposium..." passed, connecting to nothing (Islanders letter, dev
+  // 2026-12-09).
+  return bodyParas(letter).some((p) => {
+    const ss = sentences(p)
+    return ss.some((s, i) => THIS_JOB.test(s) && (dated(s) || (WHY_JOB.test(s) && i + 1 < ss.length && dated(ss[i + 1]))))
+  })
 }
+
+// A sentence saying why she wants the job: "I am drawn to...", "stands out",
+// "a chance to...", "because...".
+const WHY_JOB =
+  /\b(?:stands? out|drawn|draws me|interest(?:ed|s)?|appeal\w*|attract\w*|excit\w*|chance to|opportunity to|because|why|fits?|match(?:es)?|connects?|eager|seek\w*|pursu\w*|see (?:the|this))\b/i
 
 // ── 6. the candidate's experience in the posting's words ─────────────────────
 //

@@ -157,6 +157,15 @@ eq("a closing sentence that starts with thank you is body, not a sign-off",
   frameLetter("I support game-day operations.\nThank you for the chance to grow.", "Pat Lee").includes("Thank you for the chance to grow.\n\nSincerely,"),
   true)
 
+eq("rule 5: a dated sentence after a job sentence that is not a why sentence, across a paragraph, does not count",
+  hasDatedWhy("My ability to learn new systems will help me adapt to this internship's tools.\n\nIn November 2026, I supported event operations at the Symposium.", "Event Operations Volunteer, Nov 2026"),
+  false)
+eq("rule 5: a why sentence, then the date in the next sentence of the same paragraph, counts",
+  hasDatedWhy("I am drawn to the internship at USA Hockey. Since September 2026, I have supported game-day operations.", "Gameday Operations Intern, September 2026 - Present"),
+  true)
+eq("rule 5: the date in the next paragraph does not",
+  hasDatedWhy("I am drawn to the internship at USA Hockey.\n\nSince September 2026, I have supported game-day operations.", "Gameday Operations Intern, September 2026 - Present"),
+  false)
 eq("a letter that ends on its goal, with no next step, is flagged",
   claims(GOOD.replace(" I look forward to discussing how I can contribute to USA Hockey.", "")), [RULE.nextStep])
 eq("a hedged next step does not count",
