@@ -23,6 +23,7 @@ export const RULE = {
   why: "no dated why-this-job sentence",
   subject: "opens on the candidate, then makes something else the subject",
   nextStep: "no closing sentence stating interest in the role and a conversation as the next step",
+  vague: "vague filler about the job; name the posting's actual need or leave it out",
 } as const
 
 export function splitSentences(text: string): string[] {
@@ -110,6 +111,17 @@ const GENERIC_CLOSE =
 
 export function isGenericClose(s: string): boolean {
   return GENERIC_CLOSE.test(s)
+}
+
+// Vague filler about the job instead of what the posting asks for: "adapt
+// efficiently to this internship's operational tools" (Islanders letter,
+// browser test 2026-12-09), "the needs of the role". Name the posting's
+// actual need, or leave it out.
+const VAGUE_JOB =
+  /\b(?:this|the|your) (?:internship|role|position|job|team|organization|program|department)['’]s (?:[a-z-]+ )?(?:tools|needs|requirements|demands|goals|objectives|tasks|responsibilities|priorities|operations|systems|processes|platforms|work|environment)\b|\b(?:the|your) (?:[a-z-]+ )?(?:needs|requirements|demands|tools|systems|goals|priorities) of (?:this|the|your) (?:internship|role|position|job|team|organization|program|department)\b/i
+
+export function vagueJobPhrase(s: string): string {
+  return s.match(VAGUE_JOB)?.[0] ?? ""
 }
 
 // The last paragraph states interest in the role and the next step, a
@@ -423,6 +435,8 @@ export function findLetterRuleViolations(
       if (isGapSentence(s)) out.push({ kind: "status", claim: RULE.gap, sentence: s })
       else if (isCompanySentence(s)) out.push({ kind: "status", claim: RULE.company, sentence: s })
       else if (isGenericClose(s)) out.push({ kind: "status", claim: RULE.close, sentence: s })
+      const vague = vagueJobPhrase(s)
+      if (vague) out.push({ kind: "status", claim: `${RULE.vague}: "${vague}"`, sentence: s })
     }
   }
   if (!hasNextStep(letter)) out.push({ kind: "status", claim: RULE.nextStep, sentence: "" })

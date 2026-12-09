@@ -2,7 +2,7 @@
 // Tests for the cover letter house rules. Run:
 //   npx tsx lib/coverletter/letterRules.test.ts
 
-import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, RULE } from "./letterRules"
+import { findLetterRuleViolations, fixLetterRules, gapRepair, firstSentence, isDanglingOpener, fixDanglingOpener, frameLetter, hasDatedWhy, addNextStep, nextStepSentence, vagueJobPhrase, RULE } from "./letterRules"
 
 let pass = 0
 let fail = 0
@@ -166,6 +166,9 @@ eq("rule 5: a why sentence, then the date in the next sentence of the same parag
 eq("rule 5: the date in the next paragraph does not",
   hasDatedWhy("I am drawn to the internship at USA Hockey.\n\nSince September 2026, I have supported game-day operations.", "Gameday Operations Intern, September 2026 - Present"),
   false)
+eq("vague filler about the job is flagged",
+  [vagueJobPhrase("My ability to learn new systems will help me adapt efficiently to this internship's operational tools."), vagueJobPhrase("I can meet the needs of the role."), vagueJobPhrase("I can manage camp registrations in JotForm.")],
+  ["this internship's operational tools", "the needs of the role", ""])
 eq("a letter that ends on its goal, with no next step, is flagged",
   claims(GOOD.replace(" I look forward to discussing how I can contribute to USA Hockey.", "")), [RULE.nextStep])
 eq("a hedged next step does not count",

@@ -27,10 +27,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v12b_why_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v12c_vague_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v15b_why_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v15c_vague_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -589,6 +589,7 @@ export async function POST(req: Request) {
 - A sentence that opens with a phrase about the candidate ("As a senior at...", "Having supported...") goes on with "I". Never "As a senior at..., this internship caught my attention": that makes the job the senior. Simplest: start the sentence with "I".
 - Never name what the candidate lacks, has not done or is new to ("While I have not yet...", "While I am new to...", "Although I lack..."). State the relevant experience as a plain strength tied to what the job needs.
 - No sentence that describes the company (its mission, history, programs, culture or focus), and never say the candidate "aligns with" the company or its needs. No praise of it either ("an iconic franchise", "a storied organization", "a renowned brand").
+- No vague filler about the job ("this internship's operational tools", "the needs of the role"): name the actual need from the job posting, or leave it out.
 - Describe what the candidate did in the resume's own words. Never attach the job's words to the candidate's experience (reconciling portfolio records is not "daily cashiering").
 - No generic close: no "Thank you for considering...", "Thank you for your time", "available at your convenience", "I look forward to hearing from you". The last paragraph ends, right before the sign-off, with 1 to 2 confident sentences stating interest in this role and the next step, a conversation. Example: "I look forward to discussing how I can contribute to the Islanders' community relations team." No hedging ("I hope", "if given the chance", "would be happy to").
 - Shorter is fine.`
@@ -890,7 +891,8 @@ Return JSON only. No markdown. No commentary.
       ? [...new Set(findCarryover(baseLetter.letter_text, { base: baseLetter.letter_text, writtenFor: baseLetter.written_for, allowed: `${profileText}\n${resumeText}\n${jobText}` }).map((v) => v.claim))]
       : []
     const SENTENCE_RULES: string[] = [RULE.gap, RULE.company, RULE.close, RULE.subject]
-    const sentenceFails = (s: string) => checkLetter(s).some((v) => v.kind !== "status" || SENTENCE_RULES.includes(v.claim))
+    const sentenceRule = (c: string) => SENTENCE_RULES.includes(c) || c.startsWith(RULE.vague)
+    const sentenceFails = (s: string) => checkLetter(s).some((v) => v.kind !== "status" || sentenceRule(v.claim))
     const fallbacks: Array<{ from: string; to: string; source: string }> = []
     let letter = await writeLetter(promptUser)
     const firstLetter = letter
@@ -975,6 +977,15 @@ Return JSON only. No markdown. No commentary.
           if (!letter.includes(sentence)) continue
           const carriesRule = sentence === firstSentence(letter) || hasDatedWhy(sentence, facts.profile)
           letter = letter.replace(sentence, carriesRule ? removeClaimPhrases(sentence, words) : fallBack(sentence))
+        }
+        // Vague filler about the job ("this internship's operational tools")
+        // the retry did not replace with the posting's actual need: the
+        // sentence goes (an experience sentence falls back). The opener and
+        // the dated why sentence stay as they are.
+        for (const v of checkLetter(letter)) {
+          if (!v.claim.startsWith(RULE.vague) || !letter.includes(v.sentence)) continue
+          if (v.sentence === firstSentence(letter) || hasDatedWhy(v.sentence, facts.profile)) continue
+          letter = letter.replace(v.sentence, fallBack(v.sentence))
         }
         letter = letter
           .split(/\n{2,}/)
