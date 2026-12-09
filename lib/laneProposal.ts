@@ -785,7 +785,7 @@ export async function proposeLane(
 
   const proposal: ProposedLane = {
     client_profile_id: src.clientProfileId,
-    name: `${titles.length ? titleCase(titles[0]) : "Untitled"}: ${scope}`,
+    name: `${titles.length ? titleCase(titles[0]) : "Untitled"} — ${scope}`,
     active: true,
     titles,
     keyword: resumeKeyword,
@@ -870,7 +870,7 @@ export async function proposeLane(
     const kept = cells.filter((c) => c.available > 0).map((c) => c.title)
     const droppedZero = cells.filter((c) => c.available === 0).map((c) => c.title)
     proposal.titles = kept
-    proposal.name = `${kept.length ? titleCase(kept[0]) : "Untitled"}: ${scope}`
+    proposal.name = `${kept.length ? titleCase(kept[0]) : "Untitled"} — ${scope}`
 
     probe = {
       chosenKeyword: scoring.chosen.keyword,
