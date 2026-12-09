@@ -90,7 +90,7 @@ import { errorStatus } from "../_lib/routeError"
 import { createdBy } from "@/lib/collab/scope"
 import { corsOptionsResponse, withCorsJson } from "../_lib/cors"
 import { computeKeywordCoverage } from "../_lib/keywordCoverage"
-import { findUnsupportedClaims, findImportedJobTerms, removeClaimPhrases, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, removeClaimPhrases, describeViolations, droppedAdvisedContent, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -98,7 +98,7 @@ export const dynamic = "force-dynamic"
 const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 
 const MISSING = "__MISSING__"
-const POSITIONING_PROMPT_VERSION = "positioning_v3i_2026_12_07_why_advice_factcheck"
+const POSITIONING_PROMPT_VERSION = "positioning_v3j_2026_12_09_keep_why_content"
 const MODEL_ID = "current"
 
 // Supabase
@@ -589,7 +589,7 @@ ${positioningReframe || "None provided."}
 Lead section (JobFit's advice on what goes first; use it as Lead With):
 ${positioningLeadSection || "None provided."}
 
-JobFit advice (from the Why bullets the candidate sees; make each resume edit it calls for, or skip it per the BULLET EDIT RULE):
+JobFit advice (from the Why bullets the candidate sees; make each resume edit it calls for, or skip it per the BULLET EDIT RULE). A rewrite never drops content this advice says to add or keep: if the advice says to add or quantify social media work, a rewrite of a bullet that mentions social media content keeps it:
 ${whyAdvice.length ? whyAdvice.map((w, i) => `${i + 1}. [${w.keyword}] ${w.action}`).join("\n") : "- (none)"}
 
 `
@@ -821,10 +821,19 @@ Return JSON only. No markdown. No extra text.
       ...findUnsupportedClaims(text, factProfile),
       ...findImportedJobTerms(text, { profile: `${factProfile.profile} ${jobTitleWords}`, job: jobText }),
     ]
+    // A rewrite may not drop what a Why bullet says to add or keep ("social
+    // media content" while Why #2 says to add a social media bullet).
+    const whyTexts: string[] = (Array.isArray(jobfitResult?.why_structured) ? jobfitResult.why_structured : [])
+      .map((w: any) => [w?.keyword, w?.lead, w?.action].filter((x) => typeof x === "string").join(" "))
+    const droppedWhyContent = (before: string, after: string): ClaimViolation[] => {
+      const words = droppedAdvisedContent(before, after, whyTexts)
+      return words.length ? [{ kind: "relabel", claim: `drops "${words.join(" ")}", which the Why advice says to add or keep`, sentence: after }] : []
+    }
     const positioningViolations = (p: any): ClaimViolation[] => {
       const vs: ClaimViolation[] = []
       for (const e of Array.isArray(p?.resume_bullet_edits) ? p.resume_bullet_edits : []) {
         vs.push(...rewriteClaims(asString(e?.after, "")))
+        vs.push(...droppedWhyContent(asString(e?.before, ""), asString(e?.after, "")))
       }
       const summary = asString(p?.summary_statement?.recommended_summary, "")
       vs.push(...summaryClaims(summary))
@@ -1017,7 +1026,7 @@ Return JSON only. No markdown. No extra text.
       profileId: profileId || "",
       fingerprintCode: fingerprint_code,
     }).filter((e) => {
-      const vs = rewriteClaims(e.after)
+      const vs = [...rewriteClaims(e.after), ...droppedWhyContent(e.before, e.after)]
       if (vs.length) console.warn("[positioning] dropped bullet edit with unsupported claims", { claims: vs, after: e.after })
       return vs.length === 0
     })

@@ -3,7 +3,7 @@
 // 2026-12-07 dev audit, plus the wordings that must stay allowed. Run:
 //   npx tsx app/api/_lib/factCheck.test.ts
 
-import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults } from "./factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults, droppedAdvisedContent } from "./factCheck"
 import { wordDiff, keptShare } from "../../../lib/text/wordDiff"
 
 const PROFILE = `Northfield Investment Partners, Summer Analyst
@@ -216,6 +216,23 @@ carry("plain words are not names",
   const ok = JSON.stringify(got) === JSON.stringify(want)
   ok ? pass++ : fail++
   console.log(`${ok ? "✓" : "✗"} a result stays with the work the resume ties it to`)
+  if (!ok) console.log("      got", JSON.stringify(got))
+}
+
+{
+  const advice = [
+    "SOCIAL MEDIA AND CONTENT STRATEGY You developed social media content to increase fan engagement. Add a bullet in your High Point experience that quantifies your social media work.",
+    "FEATURE STORIES Retitle your High Point bullets to lead with 'produced feature stories and game recaps'.",
+  ]
+  const before = "Produced 20+ feature stories, developed social media content to increase fan engagement"
+  const got = [
+    droppedAdvisedContent(before, "Produced 20+ feature stories and game recaps to increase fan engagement for multiple varsity programs", advice),
+    droppedAdvisedContent(before, "Produced 20+ feature stories and game recaps; developed social media content to increase fan engagement", advice),
+    droppedAdvisedContent("Led intern team while assisting with media interviews, athlete prep, and Combine operations.", "Led intern team during media interviews and Combine operations, assisting athlete prep", advice),
+  ]
+  const ok = got[0].length >= 2 && got[0].includes("social") && got[1].length === 0 && got[2].length === 0
+  ok ? pass++ : fail++
+  console.log(`${ok ? "✓" : "✗"} a rewrite may not drop what the Why advice says to add or keep`)
   if (!ok) console.log("      got", JSON.stringify(got))
 }
 

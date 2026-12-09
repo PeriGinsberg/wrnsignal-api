@@ -221,6 +221,31 @@ export function findMovedResults(sentence: string, profile: string): ClaimViolat
   return out
 }
 
+// ── a rewrite keeps what the Why advice wants ────────────────────────────────
+//
+// Positioning rewrote "Produced 20+ feature stories, developed social media
+// content to increase fan engagement" without "social media content", while
+// Why #2 told the client to add a social media bullet (Warren Wilson, preview
+// 2026-12-09). A rewrite may not drop content words the Why advice names:
+// two or more dropped words that the advice uses is a violation.
+
+const ADVICE_STOP = new Set([
+  "bullet", "bullets", "resume", "section", "role", "roles", "add", "adding", "reword", "rewrite", "retitle",
+  "lead", "leading", "emphasize", "highlight", "show", "shows", "quantify", "quantifies", "mention",
+  "include", "list", "listing", "sentence", "experience", "your", "you", "this", "that", "with", "from",
+  "hiring", "manager", "managers", "posting", "job", "employer", "sees", "see", "work",
+])
+
+/** Words `before` has, `after` lacks, and the advice names. Empty when fewer than two. */
+export function droppedAdvisedContent(before: string, after: string, advice: string[]): string[] {
+  const keep = (w: string) => !RELABEL_STOP.has(w) && !ADVICE_STOP.has(w)
+  const adviceStems = new Set(advice.flatMap((a) => (a.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter(keep).map(stem)))
+  const afterStems = new Set((after.toLowerCase().match(/[a-z]{4,}/g) ?? []).map(stem))
+  const dropped = [...new Set((before.match(/[A-Za-z]{4,}/g) ?? []).filter((w) => keep(w.toLowerCase())))]
+    .filter((w) => !afterStems.has(stem(w)) && adviceStems.has(stem(w)))
+  return dropped.length >= 2 ? dropped : []
+}
+
 // ── relabels ─────────────────────────────────────────────────────────────────
 //
 // A resume rewrite that takes the posting's words for an activity the resume
