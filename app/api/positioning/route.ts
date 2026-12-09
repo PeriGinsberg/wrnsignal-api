@@ -91,7 +91,7 @@ import { createdBy } from "@/lib/collab/scope"
 import { corsOptionsResponse, withCorsJson } from "../_lib/cors"
 import { computeKeywordCoverage } from "../_lib/keywordCoverage"
 import { noEmDashesDeep } from "../../../lib/text/noEmDash"
-import { findUnsupportedClaims, findImportedJobTerms, removeClaimPhrases, describeViolations, droppedAdvisedContent, fixDegreeStatus, degreeStatusBlock, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findUnsupportedClaims, findSkillsInRoles, SKILL_RULE, findImportedJobTerms, removeClaimPhrases, describeViolations, droppedAdvisedContent, fixDegreeStatus, degreeStatusBlock, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 import { addedQualifiers } from "@/lib/coverletter/letterRules"
 
 export const runtime = "nodejs"
@@ -100,7 +100,7 @@ export const dynamic = "force-dynamic"
 const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
 
 const MISSING = "__MISSING__"
-const POSITIONING_PROMPT_VERSION = "positioning_v3k_2026_12_09_degree_status"
+const POSITIONING_PROMPT_VERSION = "positioning_v3l_2026_12_09_skills_stay_skills"
 const MODEL_ID = "current"
 
 // Supabase
@@ -631,6 +631,8 @@ ANTI-FABRICATION (ABSOLUTE):
 
 ${FACT_RULE}
 
+${SKILL_RULE}
+
 EVIDENCE REQUIREMENT (STRICT):
 For every recommendation (role angle, ordering, summary, bullet edits),
 include evidence as exact quotes copied verbatim from the resume text.
@@ -839,10 +841,15 @@ Return JSON only. No markdown. No extra text.
         ...addedQualifiers(before, after).map((q) => ({ kind: "relabel" as const, claim: q, sentence: after })),
       ]
     }
+    // A bullet rewrite belongs to its role: a Skills-list item the role's
+    // bullets do not state cannot be added to it.
+    const skillsInRole = (after: string, jobTitle: string): ClaimViolation[] =>
+      findSkillsInRoles(after, factProfile.profile, jobTitle ? { role: jobTitle } : {})
     const positioningViolations = (p: any): ClaimViolation[] => {
       const vs: ClaimViolation[] = []
       for (const e of Array.isArray(p?.resume_bullet_edits) ? p.resume_bullet_edits : []) {
         vs.push(...rewriteClaims(asString(e?.after, "")))
+        vs.push(...skillsInRole(asString(e?.after, ""), asString(e?.job_title, "")))
         vs.push(...droppedWhyContent(asString(e?.before, ""), asString(e?.after, "")))
       }
       const summary = asString(p?.summary_statement?.recommended_summary, "")
@@ -1037,7 +1044,11 @@ Return JSON only. No markdown. No extra text.
       profileId: profileId || "",
       fingerprintCode: fingerprint_code,
     }).map((e) => ({ ...e, after: fixDegreeStatus(e.after, factProfile.profile) })).filter((e) => {
-      const vs = [...rewriteClaims(e.after), ...droppedWhyContent(e.before, e.after)]
+      const vs = [
+        ...rewriteClaims(e.after),
+        ...droppedWhyContent(e.before, e.after),
+        ...skillsInRole(e.after, e.job_title === "Unknown role" ? "" : e.job_title),
+      ]
       if (vs.length) console.warn("[positioning] dropped bullet edit with unsupported claims", { claims: vs, after: e.after })
       return vs.length === 0
     })

@@ -3,7 +3,7 @@
 // 2026-12-07 dev audit, plus the wordings that must stay allowed. Run:
 //   npx tsx app/api/_lib/factCheck.test.ts
 
-import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults, droppedAdvisedContent, findRiskClaims, riskLackText, findDegreeStatusClaims, fixDegreeStatus, resumeDegrees, brokenCut } from "./factCheck"
+import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findCarryover, findMovedResults, droppedAdvisedContent, findRiskClaims, riskLackText, findDegreeStatusClaims, fixDegreeStatus, resumeDegrees, brokenCut, findSkillsInRoles } from "./factCheck"
 import { wordDiff, keptShare } from "../../../lib/text/wordDiff"
 
 const PROFILE = `Northfield Investment Partners, Summer Analyst
@@ -306,6 +306,64 @@ carry("plain words are not names",
   const ok = ds.length === 1 && ds[0].completed
   console.log(`${ok ? "PASS" : "FAIL"}  degree: date on the next line`)
   ok ? pass++ : fail++
+}
+
+// ── a skill stays a skill ────────────────────────────────────────────────────
+// Preview 2026-12-09 (Warren Wilson): "Analytics Reporting" is only in the
+// Skills list, but Why #2 and the letter put it at the athletics job, and
+// "monitoring performance metrics" is not in the resume at all. Made-up
+// resume, same layout.
+{
+  const RESUME = [
+    "SKILLS",
+    "• Adobe Creative Suite (Photoshop, InDesign)",
+    "• SIDEARM CMS / StatCrew",
+    "• Analytics Reporting",
+    "• Website & Social Media Management",
+    "",
+    "EXPERIENCE",
+    "",
+    "ATHLETIC COMMUNICATIONS ASSISTANT 08/2025 to Current",
+    "Riverside University Athletics, Riverside, Ohio",
+    "• Produced 20+ feature stories, developed social media content to increase fan engagement",
+    "• Covered 50+ NCAA Division 1 athletic competitions to produce game recaps",
+    "",
+    "SCOUTING ASSISTANT 11/2024 to Current",
+    "Northfield Scouting Combine",
+    "• Analyzed draft prospects' film and create scouting reports for publication.",
+    "",
+    "EDUCATION",
+    "Riverside University, Bachelor of Arts, Sports Media, 05/2025",
+  ].join("\n")
+  const cases: Array<[string, string, string[], { role?: string }?]> = [
+    ["Why #2: skill put at a named job, plus metrics not in the resume",
+      "You developed social media content to increase fan engagement while producing analytics reports and monitoring performance metrics at Riverside.",
+      ['"Analytics Reporting" is in the Skills list, not in the Riverside University Athletics bullets', '"monitoring" is not in the resume', '"metrics" is not in the resume']],
+    ["letter: skill put at the job named one sentence before",
+      "At Riverside University, I covered 50+ competitions. Through this, I gained valuable experience producing analytics reports.",
+      ['"Analytics Reporting" is in the Skills list, not in the Riverside University Athletics bullets']],
+    ["no job named: a skill stays a skill", "You have hands-on experience with SIDEARM CMS and StatCrew.", []],
+    ["what the role requires is not her work",
+      "This role requires you to report website clicks and social media metrics, work you know from Riverside.", []],
+    ["named as a skill is fine", "My skills include analytics reporting and Adobe Creative Suite.", []],
+    ["proficiency is fine", "My proficiency with SIDEARM CMS supports the technical demands of this role.", []],
+    ["a job's own bullets are fine", "At Riverside, I produced 20+ feature stories and game recaps.", []],
+    ["the other job's bullets are fine", "At the Northfield Scouting Combine, I analyzed film and created scouting reports.", []],
+    ["a tool at a job that never used it", "At Riverside, I used SIDEARM CMS to publish recaps.", ['"SIDEARM CMS" is in the Skills list, not in the Riverside University Athletics bullets']],
+    ["about the job, not the candidate", "The role requires regular reports on website clicks and social media followers.", []],
+    ["Positioning edit adds a skill to its role",
+      "Produced 20+ feature stories and analytics reports to increase fan engagement",
+      ['"Analytics Reporting" is in the Skills list, not in the Riverside University Athletics bullets'], { role: "ATHLETIC COMMUNICATIONS ASSISTANT" }],
+    ["Positioning edit in the role's words is fine",
+      "Developed social media content and produced 20+ feature stories to increase fan engagement", [], { role: "ATHLETIC COMMUNICATIONS ASSISTANT" }],
+  ]
+  for (const [label, text, want, opts] of cases) {
+    const got = findSkillsInRoles(text, RESUME, opts ?? {}).map((v) => v.claim)
+    const ok = JSON.stringify(got) === JSON.stringify(want)
+    console.log(`${ok ? "PASS" : "FAIL"}  skills: ${label}`)
+    if (!ok) console.log("      got", JSON.stringify(got))
+    ok ? pass++ : fail++
+  }
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

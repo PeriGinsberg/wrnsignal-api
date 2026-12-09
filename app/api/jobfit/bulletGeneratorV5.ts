@@ -16,7 +16,7 @@ import type { EvalOutput } from "./signals"
 import { segmentJobText } from "./extract"
 
 import { noEmDashesDeep } from "../../../lib/text/noEmDash"
-import { findUnsupportedClaims, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findRiskClaims, riskLackText, fixDegreeStatus, degreeStatusBlock, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findUnsupportedClaims, findSkillsInRoles, SKILL_RULE, findImportedJobTerms, quotedPhrases, removeClaimPhrases, findActivityRenames, removeActivityRenames, useCompanyName, findRiskClaims, riskLackText, fixDegreeStatus, degreeStatusBlock, describeViolations, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 
 // ─── Output types ─────────────────────────────────────────────────────────────
 
@@ -285,6 +285,8 @@ ${degreeStatus}
 
 ### On facts
 ${FACT_RULE}
+
+${SKILL_RULE}
 - This applies to every field: lead, connection, action, and all three strategy objects.
 - A why bullet never tells the candidate to emphasize, add or claim something one of your risk bullets says the profile lacks. If a risk says the profile does not show game operations or running a press box, no why bullet may suggest "emphasize game operations support" or "press kit preparation".
 - Use the job description's words only where they name the same activity the profile already describes. Never relabel an activity as a different one (reconciling portfolio records is not "daily cashiering"; processing investment subscriptions is not "client onboarding"). Never tell the candidate to name a company, stock, sector, client, or figure the profile does not already name, or to add a quantifier the profile does not show.
@@ -613,6 +615,9 @@ function whyBulletViolations(b: WhyBullet, f: V5Facts, risks: RiskBullet[] = [])
     ...findUnsupportedClaims(b.connection, f.withJob),
     ...adviceRelabels(b.action, f),
     ...findRiskClaims(`${b.lead} ${b.action}`, risks.map(riskLackText), f.profileOnly.profile),
+    // A Skills-list item never becomes work done at a job (action is advice).
+    ...findSkillsInRoles(b.lead, f.profileOnly.profile),
+    ...findSkillsInRoles(b.connection, f.profileOnly.profile),
   ]
 }
 

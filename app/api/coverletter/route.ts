@@ -12,7 +12,7 @@ import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
 import { noEmDashes } from "../../../lib/text/noEmDash"
-import { findUnsupportedClaims, findCarryover, fixDegreeStatus, degreeStatusBlock, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
+import { findUnsupportedClaims, findSkillsInRoles, SKILL_RULE, findCarryover, fixDegreeStatus, degreeStatusBlock, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
 import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, sourceDates, addNextStep, dropOrphanedReferences, insertAfterOpener, RULE } from "@/lib/coverletter/letterRules"
 import { experienceFallback, isExperienceSentence, keepRoles, parseResumeRoles } from "@/lib/coverletter/experienceFallback"
 import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, keepGapStrength, educationUnit } from "@/lib/coverletter/baseLetterEdit"
@@ -28,10 +28,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v15_degree_status_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v16_skills_stay_skills_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v18_degree_status_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v19_skills_stay_skills_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -669,6 +669,7 @@ VOICE RULE:
 - Use the writing sample for style only, not facts.
 
 ${FACT_RULE}
+${SKILL_RULE}
 Job Fit and Positioning advice choose the angle only. If they mention a figure, license, tool or result the resume and intake do not contain, leave it out of the letter. Figures quoted from the job description about the job itself (for example "your first 120 days") are fine.
 Describe each experience as the resume describes it. Do not restate it in the job's terms when those terms name a different activity (reconciling portfolio records is not "daily cashiering"). Do not name a company, stock, sector, client or figure the resume does not name.
 
@@ -768,6 +769,7 @@ ${statusRules}
 CANDIDATE STATUS wins over the base letter: if the base letter calls the candidate a student and the status is "graduated", fix every such phrase.
 
 ${FACT_RULE}
+${SKILL_RULE}
 For this letter, the base letter also counts as the candidate's own record, but only for facts about the candidate. Nothing the base letter says about the old company is a fact for the new letter. Figures quoted from the NEW job description about the job itself are fine.
 Describe each experience as the resume or the base letter describes it. Do not restate it in the job's terms when those terms name a different activity. Do not name a company, stock, sector, client or figure the resume, intake or base letter does not name about the candidate.
 
@@ -881,6 +883,8 @@ Return JSON only. No markdown. No commentary.
     const checkLetter = (text: string) => [
       ...findLetterRuleViolations(text, { profile: facts.profile, job: jobText }),
       ...findUnsupportedClaims(text, facts),
+      // A Skills-list item never becomes work done at a job.
+      ...findSkillsInRoles(text, degreeSourceText),
       ...(baseLetter
         ? findCarryover(text, {
             base: baseLetter.letter_text,

@@ -742,6 +742,10 @@ export function describeViolations(vs: ClaimViolation[]): string {
 export const FACT_RULE = `FACT RULE (ABSOLUTE, checked by code):
 Never state or suggest a number, license, certification, tool, or result that is not in the candidate's resume or intake. This includes advice: never tell the candidate to add a figure ("100% accuracy", "zero errors", "reduced costs 20%") or a credential they do not show. You may name a license or tool the candidate lacks only to say they lack it, will get it, or the job asks for it. Text that breaks this rule is rejected.`
 
+/** Shared prompt rule for findSkillsInRoles. Same wording in all three generators. */
+export const SKILL_RULE = `SKILLS RULE (checked by code):
+An item that appears only in the resume's Skills list may be named as a skill ("skills include analytics reporting"). Never attach it to a specific job, employer or project unless that job's own bullets say it: not "at High Point I produced analytics reports" when only the Skills list says "Analytics Reporting". Never add monitoring, metrics, KPIs, dashboards or analytics work the resume does not describe. Text that breaks this rule is rejected.`
+
 // ── renames: one activity called another ─────────────────────────────────────
 //
 // Reframe advice may give a bullet the posting's words only for work that
@@ -1122,4 +1126,152 @@ export function findCarryover(
     }
   }
   return out
+}
+
+// ── a skill stays a skill ────────────────────────────────────────────────────
+//
+// "Analytics Reporting" is only in the resume's Skills list, but Why #2 said
+// "producing analytics reports ... at High Point" and the letter "Through
+// this, I gained valuable experience producing analytics reports" (preview
+// 2026-12-09). A skill may be named as a skill; it may be attached to a job
+// only when that job's bullets say it. "Monitoring performance metrics" was
+// in neither: measurement claims must be in the resume somewhere.
+
+const SKILLS_HEADING = /^(?:(?:technical|core|key|relevant|additional|computer|software|professional)\s+)?(?:skills?|competenc(?:y|ies)|proficienc(?:y|ies)|tools|technologies)(?:\s*(?:&|and)\s*(?:tools|technologies|interests|certifications|languages))?\s*:?$/i
+const EXPERIENCE_HEADING = /^(?:(?:professional|work|relevant|related|athletic|sports|media|leadership|additional|other|industry)\s+)*experience\s*:?$|^(?:employment|work history|internships?)\s*:?$/i
+const OTHER_HEADING = /^[A-Z][A-Z &/,'-]{2,40}:?$/
+const BULLET = /^\s*(?:[•●▪◦‣*-]|\d+[.)])\s*/
+
+// Dates and "to Current" do not make an all-caps title line mixed-case.
+const DATE_WORDS = /\b\d{1,2}\/\d{4}\b|\b(?:to|present|current|now)\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b/gi
+const stem6 = (w: string) => w.toLowerCase().replace(/(?:'s|’s)$/, "").replace(/s$/, "").slice(0, 6)
+function skillStems(text: string): string[] {
+  return [...new Set((String(text).toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !RELABEL_STOP.has(w)).map(stem6))]
+}
+
+interface RoleBlock { names: string[]; text: string; stems: Set<string> }
+export interface ResumeLayout { skills: string[]; roles: RoleBlock[] }
+
+/** The Skills-list items and the experience blocks (employer names + bullets) of a resume. */
+export function resumeLayout(profile: string): ResumeLayout {
+  const skills: string[] = []
+  const roles: RoleBlock[] = []
+  let mode: "skills" | "experience" | "other" = "other"
+  let cur: { header: string[]; bullets: string[] } | null = null
+  const close = () => {
+    if (!cur) return
+    // Employer names: the mixed-case header line(s), before the first comma
+    // (the location follows it). An all-caps line is the job title.
+    const names = cur.header
+      .filter((h) => /[a-z]/.test(h.replace(DATE_WORDS, "")))
+      .map((h) => h.split(/,|\s[|–—-]\s/)[0].replace(/\b\d{1,2}\/\d{4}.*$/, "").trim())
+      .filter((n) => n.length >= 4)
+    const text = [...cur.header, ...cur.bullets].join("\n")
+    roles.push({ names, text, stems: new Set(skillStems(text)) })
+    cur = null
+  }
+  for (const raw of String(profile || "").split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    const inline = /^skills?\s*:\s*(.+)$/i.exec(line)
+    if (inline) { close(); skills.push(...splitSkills(inline[1])); continue }
+    if (SKILLS_HEADING.test(line)) { close(); mode = "skills"; continue }
+    if (EXPERIENCE_HEADING.test(line)) { close(); mode = "experience"; continue }
+    if (OTHER_HEADING.test(line) && !/\d/.test(line) && mode !== "experience") { close(); mode = "other"; continue }
+    if (mode === "experience" && OTHER_HEADING.test(line) && !/\d/.test(line) && !BULLET.test(raw) && (!cur || cur.bullets.length)) {
+      // An all-caps line with no date after bullets: a new section, unless a
+      // date line follows (handled as a header below on the next line).
+      if (/^(?:EDUCATION|SUMMARY|PROFESSIONAL SUMMARY|PROJECTS|ACTIVITIES|CERTIFICATIONS|AWARDS|HONORS|INTERESTS|VOLUNTEER.*|REFERENCES|PUBLICATIONS|LANGUAGES)\s*:?$/i.test(line)) { close(); mode = "other"; continue }
+    }
+    if (mode === "skills") { skills.push(...splitSkills(line.replace(BULLET, ""))); continue }
+    if (mode !== "experience") continue
+    if (BULLET.test(raw)) {
+      if (!cur) cur = { header: [], bullets: [] }
+      cur.bullets.push(line.replace(BULLET, ""))
+    } else {
+      if (cur && cur.bullets.length) close()
+      if (!cur) cur = { header: [], bullets: [] }
+      cur.header.push(line)
+    }
+  }
+  close()
+  return { skills: [...new Set(skills)], roles }
+}
+
+function splitSkills(line: string): string[] {
+  const out: string[] = []
+  // "Adobe Creative Suite (Photoshop, InDesign)" -> the suite and each tool.
+  for (const m of line.matchAll(/\(([^)]*)\)/g)) out.push(...m[1].split(/[,/;|•]/))
+  out.push(...line.replace(/\([^)]*\)/g, "").split(/[,/;|•]/))
+  return out.map((s) => s.trim()).filter((s) => skillStems(s).length > 0)
+}
+
+// The posting's side of a sentence: what the role requires, values, needs.
+const JOB_SIDE = /\b(?:requires?|required|needs?|values|seeks?|wants?|asks? for|expects?|calls? for|looks? for|looking for|prefers?|demands?|involves?|includes?)\b/i
+// A sentence pointing back at the work just named ("Through this, I gained...").
+const BACK_REFERENCE = /^\s*(?:through|in|from|with|during|at)?\s*(?:this|that|these|those|there|the role|this role|that role|the position|this position)\b/i
+// About the candidate's own work: "I", "my", "you", "your", or a resume
+// bullet opening on a past-tense verb.
+const ABOUT_CANDIDATE_WORK = /\b(?:I|my|me)\b|\b(?:you|your|you['’](?:ve|re))\b|^\s*(?:You|Your)\b|^\s*[A-Z][a-z]+ed\b/
+// Measurement work the model likes to add ("monitoring performance metrics").
+const MEASUREMENT = /\b(?:monitor\w*|metrics?|kpis?|dashboards?|analytics?)\b/gi
+
+const GENERIC_ORG_WORDS = new Set(`national american united international global first new north south east west northern southern eastern western central
+  university college state city county community department office center centre institute school group the athletic athletics sports media`.split(/\s+/))
+
+function rolesNamed(sentence: string, roles: RoleBlock[]): RoleBlock[] {
+  const s = sentence.toLowerCase()
+  return roles.filter((r) =>
+    r.names.some((n) => {
+      const words = n.toLowerCase().match(/[a-z0-9][a-z0-9'&.+]*/g) ?? []
+      if (words.length === 1) return words[0].length >= 5 && new RegExp(`\\b${words[0].replace(/[.+]/g, "\\$&")}\\b`).test(s)
+      // Its first word alone, as written ("at Riverside"), unless generic.
+      const first = n.split(/\s+/)[0]
+      if (first.length >= 5 && !GENERIC_ORG_WORDS.has(first.toLowerCase()) && new RegExp(`\\b${first.replace(/[.+]/g, "\\$&")}\\b`).test(sentence)) return true
+      // Any two consecutive words of the employer name ("High Point", "Scouting Combine").
+      for (let i = 0; i + 1 < words.length; i++) {
+        if (words[i].length < 3 && words[i + 1].length < 3) continue
+        if (s.includes(`${words[i]} ${words[i + 1]}`)) return true
+      }
+      return false
+    }),
+  )
+}
+
+/** Skills-list items and unbacked measurement claims attached to the candidate's work. */
+export function findSkillsInRoles(text: string, profile: string, opts: { role?: string } = {}): ClaimViolation[] {
+  const layout = resumeLayout(profile)
+  if (!layout.roles.length) return []
+  const profileStems = new Set(skillStems(profile))
+  const out: ClaimViolation[] = []
+  const ss = sentences(String(text || ""))
+  // An edit to one resume bullet belongs to that bullet's role.
+  const fixedRoles = opts.role ? layout.roles.filter((r) => r.text.toLowerCase().includes(opts.role!.toLowerCase())) : []
+  ss.forEach((s, i) => {
+    if (!ABOUT_CANDIDATE_WORK.test(s) && !opts.role) return
+    let named = fixedRoles.length ? fixedRoles : rolesNamed(s, layout.roles)
+    if (!named.length && i > 0 && BACK_REFERENCE.test(s)) named = rolesNamed(ss[i - 1], layout.roles)
+    // What follows "requires", "values"... is the posting's, not her work:
+    // "This role requires you to report website clicks" (dev rerun).
+    const jobSideAt = s.search(JOB_SIDE)
+    const jobSide = (at: number) => jobSideAt >= 0 && jobSideAt < at
+    const sStems = new Set(skillStems(s))
+    // A skill named without a job is a skill ("hands-on experience with
+    // SIDEARM CMS"). Only a job the sentence names must state it.
+    if (named.length) {
+      for (const item of layout.skills) {
+        const st = skillStems(item)
+        if (!st.length || !st.every((x) => sStems.has(x))) continue
+        if (jobSide(s.toLowerCase().indexOf(st[0]))) continue
+        if (named.some((r) => st.every((x) => r.stems.has(x)))) continue
+        out.push({ kind: "relabel", claim: `"${item}" is in the Skills list, not in the ${named[0].names[0] ?? "named"} bullets`, sentence: s })
+      }
+    }
+    for (const m of s.matchAll(MEASUREMENT)) {
+      if (profileStems.has(stem6(m[0])) || jobSide(m.index ?? 0)) continue
+      out.push({ kind: "relabel", claim: `"${m[0]}" is not in the resume`, sentence: s })
+    }
+  })
+  const seen = new Set<string>()
+  return out.filter((v) => (seen.has(v.claim + v.sentence) ? false : (seen.add(v.claim + v.sentence), true)))
 }
