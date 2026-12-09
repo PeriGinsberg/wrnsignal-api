@@ -67,22 +67,57 @@ const GAP_NEW =
 // what is to be built names something in the posting, so a plain goal ("to
 // further develop my skills") is not a gap.
 const GAP_BUILD =
-  /\b(?:eager|excited|looking|hoping|hope|want|wish|aim|plan|ready|keen|motivated|working|committed)\s+to\s+(?:further\s+|continue\s+to\s+)?(?:build|develop|gain|grow|strengthen|expand|acquire|learn|improve|deepen|sharpen|hone)\s+(?:on\s+)?(?:up\s+)?(?:my\s+|more\s+|new\s+|stronger\s+|the\s+)?([\w\s,'’-]*?)\b(?:abilities|ability|skills?|skillset|experience|knowledge|expertise|proficiency|familiarity|capabilit(?:y|ies)|competenc(?:e|ies)|background)\b/i
+  /\b(?:eager|excited|looking|hoping|hope|want|wish|aim|plan|ready|keen|motivated|working|committed)\s+to\s+(?:further\s+|continue\s+to\s+)?(?:build|develop|gain|grow|strengthen|expand|acquire|learn|improve)\s+(?:on\s+)?(?:up\s+)?(?:my\s+|more\s+|new\s+|stronger\s+|the\s+)?((?:[\w'’-]+\s+){0,5}?)(?:abilities|ability|skills?|skillset|experience|knowledge|expertise|proficiency|familiarity|capabilit(?:y|ies)|competenc(?:e|ies)|background)\b/i
 const GAP_BUILD_STOP = new Set(["professional", "overall", "existing", "current", "personal", "career", "these", "those", "such", "both", "further", "relevant", "practical", "real-world", "hands-on", "own", "and"])
 
-function buildsRequiredSkill(s: string, job: string): boolean {
-  const m = s.match(GAP_BUILD)
-  if (!m || !job) return false
-  const jobStems = new Set((job.toLowerCase().match(/[a-z]{4,}/g) ?? []).map((w) => w.replace(/s$/, "").slice(0, 5)))
-  return (m[1].toLowerCase().match(/[a-z][a-z-]{3,}/g) ?? [])
+// Learning a named part of the job: "learn systems like Neptune Gametime",
+// "apply to learning the Neptune Gametime system" (Warren Wilson reruns,
+// 2026-12-09). Counts only for a named system the posting uses, so "learn
+// more about your program", "commitment to learning in a sports setting" and
+// "Master of Arts" are not gaps.
+const GAP_LEARN =
+  /\b(?:[Ll]earn(?:ing)?|[Mm]astering|[Pp]ick(?:ing)? up|[Gg]et(?:ting)? up to speed (?:on|with))\s+(?!more\b|about\b|from\b|how\b|in\b|within\b|while\b|and\b)((?:the\s+|new\s+|(?:systems?|tools?|platforms?|software)\s+(?:like|such as)\s+)?(?:[\w’'+-]+\s*){1,5})/
+
+function learnsNamedSystem(s: string, jobStems: Set<string>): boolean {
+  const l = s.match(GAP_LEARN)
+  if (!l) return false
+  const names = l[1].match(/\b[A-Z][\w+-]+/g) ?? []
+  return names.length > 0 && namesJobTerm(names.join(" "), jobStems)
+}
+
+// Saying the experience was only in a supporting part: "my game-day
+// operations experience is primarily in supporting roles ... rather than in
+// direct operations leadership", "my role has been on the communications side".
+const GAP_SECONDARY =
+  /\brather than (?:in |as |through )?(?:a |the )?(?:direct|hands-on|leading|lead|full|primary|formal|core|day-to-day)\b|\b(?:primarily|mostly|largely|only|limited to)\s+(?:in|on|from|to|through)\s+(?:a\s+)?(?:supporting|support|secondary|adjacent|assisting|peripheral|observ)|\bmy (?:role|experience|work|involvement) (?:has been|was|is|have been) (?:primarily |mostly |largely |only )?(?:on the|limited to|confined to|adjacent to)\b/i
+
+function jobStemSet(job: string): Set<string> {
+  return new Set((job.toLowerCase().match(/[a-z]{4,}/g) ?? []).map((w) => w.replace(/s$/, "").slice(0, 5)))
+}
+function namesJobTerm(text: string, jobStems: Set<string>): boolean {
+  return (text.toLowerCase().match(/[a-z][a-z-]{3,}/g) ?? [])
     .filter((w) => !GAP_BUILD_STOP.has(w))
     .some((w) => jobStems.has(w.replace(/s$/, "").slice(0, 5)))
+}
+
+function buildsRequiredSkill(s: string, job: string): boolean {
+  if (!job) return false
+  const jobStems = jobStemSet(job)
+  const m = s.match(GAP_BUILD)
+  if (m) {
+    // What is to be built may come before the noun ("my supervisory
+    // abilities") or after it ("my capabilities in event management", "my
+    // abilities to include Neptune Gametime").
+    const after = s.slice((m.index ?? 0) + m[0].length).match(/^\s+(?:in|for|with|around|to include|including|across)\s+([^,.;]+)/i)
+    if (namesJobTerm(`${m[1]} ${after?.[1] ?? ""}`, jobStems)) return true
+  }
+  return learnsNamedSystem(s, jobStems)
 }
 
 /** A sentence saying the candidate lacks, is new to, or still has to build a skill. */
 export function isGapSentence(s: string, job = ""): boolean {
   if (!/\b(?:I|my|me)\b/.test(s)) return false
-  return GAP.test(s) || GAP_NEW.test(s) || buildsRequiredSkill(s, job)
+  return GAP.test(s) || GAP_NEW.test(s) || GAP_SECONDARY.test(s) || buildsRequiredSkill(s, job)
 }
 
 /** The strength left once the gap goes: the clause after the gap, else nothing. */
@@ -98,7 +133,7 @@ export function gapRepair(s: string, job = ""): string {
   if (but && !isGapSentence(but[1], job)) return cap(unrefer(but[1].trim()))
   // "I led a team of interns, and I am eager to build my supervisory
   // abilities." -> "I led a team of interns."
-  const tail = s.match(/^([\s\S]+?)(?:,\s*and|;)\s+([\s\S]+)$/)
+  const tail = s.match(/^([\s\S]+?)(?:,\s*and|;)\s+((?:I|my)\b[\s\S]+)$/)
   if (tail && !isGapSentence(tail[1], job) && isGapSentence(tail[2], job)) return `${tail[1].trim().replace(/[,;]$/, "")}.`
   return ""
 }

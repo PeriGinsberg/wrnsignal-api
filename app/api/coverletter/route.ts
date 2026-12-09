@@ -12,7 +12,7 @@ import { extractGraduationDate } from "@/lib/resume/extractGraduationDate"
 import { computeStatus, type CandidateStatus } from "@/lib/profile/computeStatus"
 import { centsForUsage } from "@/lib/ai/costPolicy"
 import { findUnsupportedClaims, findCarryover, describeViolations, removeClaimPhrases, FACT_RULE, type ClaimViolation } from "../_lib/factCheck"
-import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, addNextStep, RULE } from "@/lib/coverletter/letterRules"
+import { findLetterRuleViolations, fixLetterRules, frameLetter, firstSentence, hasDatedWhy, sourceDates, addNextStep, RULE } from "@/lib/coverletter/letterRules"
 import { experienceFallback, isExperienceSentence, keepRoles, parseResumeRoles } from "@/lib/coverletter/experienceFallback"
 import { splitBaseLetter, numberedBaseLetter, applyBaseEdits, fixRepeats, protectEducation, keepGapStrength, educationUnit } from "@/lib/coverletter/baseLetterEdit"
 
@@ -27,10 +27,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v13_preview_fixes_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v14_rerun_fixes_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v16_preview_fixes_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v17_rerun_fixes_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -1019,6 +1019,42 @@ Return JSON only. No markdown. No commentary.
       if (app?.company_name) jobCompany = String(app.company_name).trim()
       if (app?.job_title) jobRole = String(app.job_title).trim()
     }
+    // Rule 5 is the one rule code cannot repair, and the retry can still
+    // leave it out (Warren Wilson reruns, dev 2026-12-09: 2 of 3 letters had
+    // no dated why sentence). One short call writes just that sentence; it
+    // goes in after the opening paragraph only when it carries a resume date,
+    // names this job, and passes every sentence rule and the fact check.
+    if (!hasDatedWhy(letter, facts.profile)) {
+      const dates = [...sourceDates(facts.profile)].join(", ")
+      const resp = await client.responses.create({
+        model: "gpt-4.1-mini",
+        input: [
+          {
+            role: "system",
+            content:
+              "You write one sentence for a cover letter. Return only the sentence, no quotes.\n" +
+              "The sentence says why the candidate wants this job, tied to one real experience from the resume, and gives that experience's month and year as written in the resume (for example \"Since August 2025, ...\" or \"In March 2023, ...\"). It names the job as \"this role\", \"this position\" or the job title.\n" +
+              `${FACT_RULE}\n` +
+              "Use the resume's own words for the experience. Do not describe the company, do not say the candidate lacks or is new to anything, and do not use an em dash.",
+          },
+          {
+            role: "user",
+            content: `JOB: ${jobRole || "this role"} at ${jobCompany || "the employer"}\n\nRESUME DATES: ${dates}\n\nRESUME AND INTAKE:\n${facts.profile}\n\nLETTER SO FAR:\n${letter}`,
+          },
+        ],
+      })
+      const sentence = String(extractOutputText(resp) || "").trim().replace(/^["“]|["”]$/g, "").replace(/\s+/g, " ")
+      const ok = sentence && sentence.split(/(?<=[.!?])\s+/).length === 1 && hasDatedWhy(sentence, facts.profile) && !sentenceFails(sentence)
+      if (ok) {
+        const paras = letter.split(/\n{2,}/)
+        paras.splice(Math.min(1, paras.length), 0, sentence)
+        letter = paras.join("\n\n")
+        console.warn("[coverletter] dated why sentence added", { sentence })
+      } else {
+        console.warn("[coverletter] dated why sentence still missing", { sentence })
+      }
+    }
+
     const withNextStep = addNextStep(letter, jobCompany, jobRole)
     if (withNextStep !== letter) console.warn("[coverletter] next-step close added in code")
     letter = withNextStep

@@ -192,6 +192,18 @@ eq("vague filler about the job is flagged",
       gapRepair("I am eager to build my operational and supervisory abilities alongside the Director of Athletics.", job),
     ],
     ["I led a team of interns during the Combine.", "I led a team of interns during the Combine.", ""])
+  const job2 = `${job} Event management for all home games. Run Neptune Gametime for game-day production.`
+  eq("gap: the forms that got through the Warren Wilson reruns, and look-alikes that are not gaps",
+    [
+      isGapSentence("I am ready to develop my capabilities in event management and learn systems like Neptune Gametime.", job2),
+      isGapSentence("I am eager to expand my abilities to include Neptune Gametime and all aspects of event management.", job2),
+      isGapSentence("These skills are ones I plan to apply to learning the Neptune Gametime system.", job2),
+      isGapSentence("While my game-day operations experience is primarily in supporting roles rather than in direct operations leadership, I look forward to learning more.", job2),
+      isGapSentence("Having earned my Master of Arts in Business Leadership, I am pursuing the role.", job2),
+      isGapSentence("This internship offers the ideal opportunity to apply my event experience and commitment to learning in a professional sports setting.", job2),
+      isGapSentence("I aim to build a career in sports management, and this internship lets me apply my skills and deepen my experience in event operations.", job2),
+    ],
+    [true, true, true, true, false, false, false])
 }
 {
   const resume = "Primary athletic communications contact for multiple varsity programs\n• Served as on-site athletic communications contact for 50+ events\n• Assist in daily tasks while being a primary contact for 4 NCAA Division 1 programs"
