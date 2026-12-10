@@ -33,7 +33,7 @@ export function splitBaseLetter(text: string): BaseUnit[] {
     const pieces: Array<{ text: string; sep: string }> = []
     const lines = p.split("\n").map((l) => l.trim()).filter(Boolean)
     lines.forEach((line, li) => {
-      const sentences = line.split(/(?<=[.!?]["”’)]?)\s+(?=["“‘(]?[A-Z0-9])/).map((s) => s.trim()).filter(Boolean)
+      const sentences = ruleSentences(line)
       sentences.forEach((s, si) => pieces.push({ text: s, sep: si < sentences.length - 1 ? " " : li < lines.length - 1 ? "\n" : "" }))
     })
     pieces.forEach((x, si) => units.push({ id: `P${pi + 1}.${si + 1}`, para: pi + 1, text: x.text, sep: x.sep }))

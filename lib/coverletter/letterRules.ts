@@ -12,6 +12,7 @@
 //   7. no "I'm excited to apply" (and the like) anywhere in the first sentence
 //   8. a sentence that opens on the candidate goes on with "I" (2026-12-09)
 
+import { splitSentences as splitText } from "../text/sentences"
 import type { ClaimViolation } from "@/app/api/_lib/factCheck"
 
 export const RULE = {
@@ -31,12 +32,10 @@ export function splitSentences(text: string): string[] {
   return sentences(text)
 }
 
+// Not after a degree or initial ("B.A. in Sociology", "M.B.A.", "Ph.D.",
+// "U.S. Army"): lib/text/sentences.ts.
 function sentences(text: string): string[] {
-  // Not after an initial ("B.A. in Sociology", "U.S. Army").
-  return String(text || "")
-    .split(/(?<=[.!?]["”’)]?)(?<!\b[A-Z]\.)(?<!\b[A-Z]\.[A-Z]\.)\s+(?=["“‘(]?[A-Z0-9])|\n+/)
-    .map((s) => s.trim())
-    .filter(Boolean)
+  return splitText(text)
 }
 
 // The letter body: no greeting, no sign-off.

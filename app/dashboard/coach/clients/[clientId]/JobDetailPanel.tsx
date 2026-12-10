@@ -187,8 +187,18 @@ function CoverLetterSection({ coverLetter }: { coverLetter: any }) {
     contact && typeof contact === "object"
       ? Object.entries(contact).filter(([, v]) => v != null && String(v).trim() !== "").map(([k, v]) => [k, String(v)] as [string, string])
       : []
+  const mismatch = coverLetter.company_mismatch
   return (
     <div>
+      {mismatch && typeof mismatch.tracker === "string" && typeof mismatch.posting === "string" && (
+        <div
+          role="note"
+          data-testid="company-mismatch"
+          style={{ marginBottom: 10, fontSize: TYPE.secondary, color: T.TEXT, borderLeft: `3px solid ${T.WRN_ORANGE}`, paddingLeft: 10 }}
+        >
+          Company name check: this job is tracked as "{mismatch.tracker}", but the posting says "{mismatch.posting}". The letter uses "{mismatch.posting}". If the posting is right, fix the company name on the job.
+        </div>
+      )}
       {typeof contact === "string" && contact.trim() !== "" && (
         <div style={{ marginBottom: 10, fontSize: TYPE.secondary, color: T.MUTED }}>{contact}</div>
       )}

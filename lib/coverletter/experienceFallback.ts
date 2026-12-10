@@ -20,10 +20,31 @@ export type Fallback = { text: string; source: "base sentence" | "resume bullet"
 const BULLET = /^\s*[•\-*▪●◦‣]\s*/
 const YEAR = /\b(?:19|20)\d{2}\b|\bpresent\b/i
 
+const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?"
+// "Sep 2023 – Present", "May 2025 - Aug 2025", "2021 – 2023", "May 2027" at the end of a field.
+const TRAILING_DATES = new RegExp(
+  `\\s*(?:${MONTH}\\s+)?(?:19|20)\\d{2}(?:\\s*[-–—]\\s*(?:(?:${MONTH}\\s+)?(?:19|20)\\d{2}|present|current|now))?\\s*$`,
+  "i",
+)
+const DATE_WORD = new RegExp(`^(?:${MONTH}|present|current|now)\\b|\\b(?:19|20)\\d{2}\\b`, "i")
+// "Columbus, OH", "Remote": where, not who.
+const PLACE = /^(?:[A-Z][\w.'-]*(?:\s+[A-Z][\w.'-]*)*,\s*[A-Z]{2}|remote|hybrid|on-?site)$/i
+// A second job title in the employer slot ("Member Class Events Coordinator").
+const TITLE_END = /\b(?:coordinator|manager|director|assistant|associate|intern|specialist|analyst|officer|chair|lead|member|representative|committee)$/i
+
 // "University of Florida - Business of Sport Symposium (BOSS)" -> "Business of Sport Symposium"
-function orgName(seg: string): string {
-  const parts = seg.split(/\s+[-–]\s+/)
-  return parts[parts.length - 1].replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim()
+// "Scarlette Fashion Magazine – Columbus, OH Sep 2023 – Present" -> "Scarlette Fashion Magazine"
+// "Member Class Events Coordinator Sep 2024 – Present" -> "" (no employer named)
+// Never a date or a place: fallbacks read "At <employer>, I ...", and "At
+// Present, I coordinated..." shipped (prod letter 2026-12-09).
+export function orgName(seg: string): string {
+  const parts = seg
+    .replace(TRAILING_DATES, "")
+    .split(/\s+[-–—]\s+/)
+    .map((p) => p.replace(TRAILING_DATES, "").replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim())
+    .filter((p) => p && !DATE_WORD.test(p) && !PLACE.test(p) && !/^gpa\b/i.test(p))
+  const org = parts[parts.length - 1] ?? ""
+  return TITLE_END.test(org) ? "" : org
 }
 
 /** Roles with bullets: a "TITLE | Org | Place  Dates" line, then its bullets. */
@@ -91,6 +112,8 @@ function bestBullet(sentence: string, roles: ResumeRole[]): { role: ResumeRole; 
 
 /** "At Dogtown, I coordinated appointments across ... using scheduling software." */
 export function bulletSentence(role: ResumeRole, bullet: string): string {
+  // No employer name, no sentence: never "At Present, I ...".
+  if (!role.org || DATE_WORD.test(role.org) || PLACE.test(role.org)) return ""
   const the = / of /.test(role.org) && !/^the /i.test(role.org) ? "the " : ""
   // Lowercase the verb, not an acronym ("CRM ...").
   const b = /^[A-Z][a-z]/.test(bullet) ? bullet[0].toLowerCase() + bullet.slice(1) : bullet

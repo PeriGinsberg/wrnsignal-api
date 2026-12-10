@@ -1,3 +1,4 @@
+import { splitSentences } from "../../../lib/text/sentences"
 // app/api/_lib/factCheck.ts
 //
 // One deterministic check shared by the Why bullets, Positioning and the
@@ -106,11 +107,9 @@ const TOOL_RES: Array<[string, RegExp]> = TOOLS.map((t) => [
 const NOT_A_CLAIM =
   /\b(no|not|never|without|lacks?|lacking|absent|missing|gap|haven'?t|hasn'?t|don'?t|doesn'?t|isn'?t|unfamiliar|new to|learn|learning|obtain|obtaining|pursue|pursuing|earn|earning|get|getting|toward|towards|plan|planning|commit|committed|upskill|study|studying|prepare|preparing|sit for|eligible|requires?|required|requirement|asks?|lists?|seeks?|expects?|needs?|wants?|prefers?)\b/i
 
+// Abbreviation-safe: never splits at "B.S." or "Ph.D." (lib/text/sentences.ts).
 function sentences(text: string): string[] {
-  return text
-    .split(/(?<=[.!?])\s+|\n+/)
-    .map((s) => s.trim())
-    .filter(Boolean)
+  return splitSentences(text)
 }
 
 function isClaimed(sentence: string, at: number): boolean {
@@ -435,7 +434,7 @@ export function riskLackText(risk: { keyword?: unknown; gap?: unknown; adjacent_
   const out: string[] = typeof risk?.keyword === "string" ? [risk.keyword] : []
   for (const field of [risk?.gap, risk?.adjacent_evidence]) {
     if (typeof field !== "string") continue
-    for (const sentence of field.split(/(?<=[.;])\s+/)) {
+    for (const sentence of splitSentences(field).flatMap((s) => s.split(/(?<=;)\s+/))) {
       for (const m of sentence.matchAll(LACK)) {
         const what = (m[1] ?? m[2] ?? "").trim()
         out.push(PRONOUN_LACK.test(what) ? sentence.slice(0, m.index) : what)
@@ -709,8 +708,14 @@ const COMPLETION_WORDS = ["completed", "complete", "completion", "earned", "grad
 // determiner has lost the word between them.
 const BROKEN_CUT = /\b(?:recently|just|having|I)\s+(?:my|a|an|the|our|their|his|her)\b/i
 
+// A cut that took the complement: "..., I am drawn." (prod letter 2026-12-09,
+// "I am drawn to <company> because..." cut at "to"). A sentence may not end
+// on a word that needs what follows it.
+const CUT_OFF_END = /\b(?:drawn|eager|keen|attracted|looking forward|to|for|with|in|at|of|by|from|and|or|the|a|an|my|as)\s*[.!?]?["”’)]?\s*$/i
+
 /** True when cutting words left a sentence with a hole where the verb was. */
 export function brokenCut(before: string, after: string): boolean {
+  if (after && CUT_OFF_END.test(after) && !CUT_OFF_END.test(before)) return true
   return BROKEN_CUT.test(after) && !BROKEN_CUT.test(before)
 }
 
@@ -897,7 +902,7 @@ function badQuotedTerms(sentence: string, pairs: RenamePair[], q: Masked["q"], p
 }
 
 function maskedSentences(t: string): string[] {
-  return t.split(/(?<=[.!?])\s+/).filter(Boolean)
+  return splitSentences(t)
 }
 
 /** Advice that renames resume work as an activity that work does not describe. */

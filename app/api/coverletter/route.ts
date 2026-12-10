@@ -1,4 +1,6 @@
+import { postingCompanyName, useCompanySpelling } from "../../../lib/coverletter/companyName"
 // app/api/coverletter/route.ts
+import { splitSentences } from "../../../lib/text/sentences"
 import crypto from "crypto"
 import OpenAI from "openai"
 import { createClient } from "@supabase/supabase-js"
@@ -28,10 +30,10 @@ const MISSING = "__MISSING__"
 // CANDIDATE STATUS branching path.
 // Bumped 2026-12-07 — fact check (no number, license, tool or result the
 // resume and intake do not contain) and address_gap may not claim the gap away.
-const COVERLETTER_PROMPT_VERSION = "coverletter_v17_close_role_noun_2026_12_09"
+const COVERLETTER_PROMPT_VERSION = "coverletter_v18_sentence_split_2026_12_09"
 // Letters adapted from the client's base cover letter use their own prompt
 // and version, so adding the feature leaves every other cached letter valid.
-const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v20_close_role_noun_2026_12_09"
+const BASE_LETTER_PROMPT_VERSION = "coverletter_base_v21_sentence_split_2026_12_09"
 const MODEL_ID = "current"
 
 // Supabase (service role)
@@ -1035,6 +1037,13 @@ Return JSON only. No markdown. No commentary.
       if (app?.company_name) jobCompany = String(app.company_name).trim()
       if (app?.job_title) jobRole = String(app.job_title).trim()
     }
+    // The posting's spelling of the company wins over a typo in the tracker
+    // ("Zora" tracked, "Zola" posted); the coach is told (company_mismatch).
+    const companyMismatch = postingCompanyName(jobCompany, jobText)
+    if (companyMismatch) {
+      console.warn("[coverletter] tracker company name differs from the posting", companyMismatch)
+      jobCompany = companyMismatch.posting
+    }
     // Rule 5 is the one rule code cannot repair, and the retry can still
     // leave it out (Warren Wilson reruns, dev 2026-12-09: 2 of 3 letters had
     // no dated why sentence). One short call writes just that sentence; it
@@ -1066,7 +1075,7 @@ Return JSON only. No markdown. No commentary.
       })
       const sentence = String(extractOutputText(resp) || "").trim().replace(/^["“]|["”]$/g, "").replace(/\s+/g, " ")
       const fails = sentence ? checkLetter(sentence).filter((v) => v.kind !== "status" || sentenceRule(v.claim)) : []
-      if (sentence && sentence.split(/(?<=[.!?])\s+/).length === 1 && hasDatedWhy(sentence, facts.profile) && !fails.length) {
+      if (sentence && splitSentences(sentence).length === 1 && hasDatedWhy(sentence, facts.profile) && !fails.length) {
         letter = insertAfterOpener(letter, sentence)
         console.warn("[coverletter] dated why sentence added", { sentence, attempt })
         break
@@ -1082,10 +1091,12 @@ Return JSON only. No markdown. No commentary.
     letter = withNextStep
 
     // Every letter: "Dear Hiring Manager," and "Sincerely," with the name.
-    const sanitizedLetter = frameLetter(enforceSignalStyle(letter), contact.full_name)
+    const sanitizedLetter = frameLetter(enforceSignalStyle(useCompanySpelling(letter, companyMismatch)), contact.full_name)
 
     const finalResult = {
       letter: sanitizedLetter,
+      // Shown to the coach: the tracker's company name is not the posting's.
+      ...(companyMismatch ? { company_mismatch: companyMismatch } : {}),
       contact,
       context_used: {
         jobfit: Boolean(jobfitContext),
