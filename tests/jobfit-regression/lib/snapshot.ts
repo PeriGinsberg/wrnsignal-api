@@ -97,6 +97,7 @@ const SCALAR_DENYLIST = new Set<string>([
   "signal_debug", // engine debug, not a scalar
   "function_tag_evidence", // large evidence map
   "resumeText", // raw text / PII
+  "resumeEvidenceText", // raw résumé text / PII (DEF-055 field)
   "profileHeaderText", // raw text
   "rawHash", // input hash, not a scalar signal
   "internship", // large nested JD-evidence object (CUT channel)

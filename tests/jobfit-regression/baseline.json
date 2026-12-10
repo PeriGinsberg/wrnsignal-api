@@ -236,6 +236,7 @@
           "communications_pr",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -263,6 +264,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 10,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -286,6 +288,7 @@
           "data_analytics_bi",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [
           "greek"
@@ -723,6 +726,7 @@
           "data_analytics_bi",
           "premed_clinical"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -755,6 +759,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -778,6 +783,7 @@
           "data_analytics_bi",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [
           "greek"
@@ -1078,6 +1084,7 @@
           "communications_pr",
           "data_analytics_bi"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -1105,6 +1112,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -1128,6 +1136,7 @@
           "data_analytics_bi",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [
           "greek"
@@ -1445,6 +1454,7 @@
           "communications_pr",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -1474,6 +1484,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 1,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -1497,6 +1508,7 @@
           "data_analytics_bi",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [
           "greek"
@@ -1804,6 +1816,7 @@
           "communications_pr",
           "data_analytics_bi"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -1831,6 +1844,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -1854,6 +1868,7 @@
           "data_analytics_bi",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [
           "greek"
@@ -2592,6 +2607,7 @@
           "data_analytics_bi",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": true,
         "isContract": false,
@@ -2621,6 +2637,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -2646,6 +2663,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -3422,6 +3440,7 @@
           "content_social",
           "data_analytics_bi"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -3449,6 +3468,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -3474,6 +3494,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -4386,6 +4407,7 @@
           "communications_pr",
           "content_social"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -4420,6 +4442,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -4445,6 +4468,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -4523,14 +4547,6 @@
     "traceMissing": false,
     "requirement_units": [
       {
-        "id": "06f2db7920e501dc",
-        "key": "post_sale_support",
-        "kind": "execution",
-        "strength": 8,
-        "label": "post-sale support, follow-up, and replenishment support",
-        "requiredness": "supporting"
-      },
-      {
         "id": "44b573cf696946cc",
         "key": "account_management",
         "kind": "stakeholder",
@@ -4552,7 +4568,7 @@
         "kind": "execution",
         "strength": 10,
         "label": "prospecting, outreach, and pipeline management",
-        "requiredness": "core"
+        "requiredness": "supporting"
       },
       {
         "id": "8eeefdaedeae785c",
@@ -5008,15 +5024,6 @@
         "profile_unit_id": "461427e5931f23b1"
       },
       {
-        "match_strength": "adjacent",
-        "weight": 79,
-        "coverageScore": 56,
-        "match_kind": "execution",
-        "match_key": "post_sale_support",
-        "job_unit_key": "post_sale_support",
-        "profile_unit_id": "f87549e3b7246ebf"
-      },
-      {
         "match_strength": "direct",
         "weight": 60,
         "coverageScore": 80,
@@ -5027,8 +5034,8 @@
       },
       {
         "match_strength": "direct",
-        "weight": 107,
-        "coverageScore": 85,
+        "weight": 101,
+        "coverageScore": 81,
         "match_kind": "execution",
         "match_key": "prospecting_pipeline_management",
         "job_unit_key": "prospecting_pipeline_management",
@@ -5036,8 +5043,8 @@
       },
       {
         "match_strength": "direct",
-        "weight": 106,
-        "coverageScore": 84,
+        "weight": 100,
+        "coverageScore": 80,
         "match_kind": "execution",
         "match_key": "prospecting_pipeline_management",
         "job_unit_key": "prospecting_pipeline_management",
@@ -5062,7 +5069,7 @@
       },
       {
         "code": "WHY_DIRECT_EXPERIENCE_PROOF",
-        "weight": 107,
+        "weight": 101,
         "match_strength": "direct",
         "match_key": "prospecting_pipeline_management"
       },
@@ -5077,12 +5084,6 @@
         "weight": 80,
         "match_strength": "adjacent",
         "match_key": "drafting_documentation"
-      },
-      {
-        "code": "WHY_EXECUTION_PROOF",
-        "weight": 79,
-        "match_strength": "adjacent",
-        "match_key": "post_sale_support"
       }
     ],
     "risk_codes": [
@@ -5090,11 +5091,6 @@
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
         "weight": -3.78
-      },
-      {
-        "code": "RISK_MISSING_PROOF",
-        "severity": "medium",
-        "weight": 0
       }
     ],
     "scalars": {
@@ -5115,6 +5111,7 @@
           "communications_pr",
           "sales_bd"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -5146,6 +5143,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -5171,6 +5169,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -5845,6 +5844,7 @@
           "content_social",
           "data_analytics_bi"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -5872,6 +5872,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 1,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -5897,6 +5898,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -6341,6 +6343,7 @@
           "communications_pr",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -6372,6 +6375,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 9,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -6393,6 +6397,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": null,
         "languagesShown": [
           "spanish"
@@ -6716,6 +6721,7 @@
         "function_tags": [
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -6743,6 +6749,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 7,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -6764,6 +6771,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": null,
         "languagesShown": [
           "spanish"
@@ -7218,6 +7226,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -7245,6 +7254,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 8,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -7266,6 +7276,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": null,
         "languagesShown": [
           "spanish"
@@ -7643,6 +7654,7 @@
           "data_analytics_bi",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -7670,6 +7682,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -7691,6 +7704,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": null,
         "languagesShown": [
           "spanish"
@@ -8164,6 +8178,7 @@
           "data_analytics_bi",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -8193,6 +8208,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 8,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -8214,6 +8230,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": null,
         "languagesShown": [
           "spanish"
@@ -8339,14 +8356,6 @@
         "strength": 4,
         "label": "operations, process, and workflow execution",
         "requiredness": "core"
-      },
-      {
-        "id": "e04d9d70558423bf",
-        "key": "post_sale_support",
-        "kind": "execution",
-        "strength": 4,
-        "label": "post-sale support, follow-up, and replenishment support",
-        "requiredness": "supporting"
       }
     ],
     "profile_evidence_units": [
@@ -8666,33 +8675,6 @@
         "match_key": "operations_execution",
         "job_unit_key": "operations_execution",
         "profile_unit_id": "eb341f1f31372731"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 76,
-        "coverageScore": 55,
-        "match_kind": "execution",
-        "match_key": "post_sale_support",
-        "job_unit_key": "post_sale_support",
-        "profile_unit_id": "337bb6d171473845"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 77,
-        "coverageScore": 56,
-        "match_kind": "execution",
-        "match_key": "post_sale_support",
-        "job_unit_key": "post_sale_support",
-        "profile_unit_id": "4e2700bd027c396f"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 78,
-        "coverageScore": 57,
-        "match_kind": "execution",
-        "match_key": "post_sale_support",
-        "job_unit_key": "post_sale_support",
-        "profile_unit_id": "bd7774a749e8c55a"
       }
     ],
     "why_codes": [
@@ -8755,9 +8737,9 @@
           "communications_pr",
           "consumer_insights_research",
           "data_analytics_bi",
-          "operations_general",
-          "sales_bd"
+          "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -8783,8 +8765,9 @@
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": true,
         "requiresSoftCredential": false,
-        "salesSubFamily": "other_sales",
+        "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -8806,6 +8789,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": null,
         "languagesShown": [
           "spanish"
@@ -8888,7 +8872,7 @@
     "id": "batch-40926q",
     "label": "40926q — Dimitri / Software Engineer",
     "decision": "Apply",
-    "score": 86,
+    "score": 90,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -9482,11 +9466,6 @@
         "code": "RISK_EXPERIENCE",
         "severity": "medium",
         "weight": -7
-      },
-      {
-        "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
       }
     ],
     "scalars": {
@@ -9502,17 +9481,13 @@
         "financeSubFamily": null,
         "flaggableTools": [
           "c++",
-          "git",
           "java",
-          "jenkins",
-          "node",
-          "python",
-          "react",
-          "swift"
+          "python"
         ],
         "function_tags": [
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -9530,13 +9505,7 @@
           "constrained": false,
           "mode": "unclear"
         },
-        "preferredTools": [
-          "git",
-          "jenkins",
-          "node",
-          "react",
-          "swift"
-        ],
+        "preferredTools": [],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
         "requiredTools": [
@@ -9550,6 +9519,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -9573,6 +9543,7 @@
           "data_analytics_bi",
           "software_it"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -9641,12 +9612,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -11,
-          "note": "11"
+          "points": -7,
+          "note": "7"
         }
       ],
-      "raw_score": 86,
-      "clamped_score": 86
+      "raw_score": 90,
+      "clamped_score": 90
     }
   },
   "batch-40926r": {
@@ -9950,6 +9921,7 @@
         "function_tags": [
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -9977,6 +9949,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -10000,6 +9973,7 @@
           "data_analytics_bi",
           "software_it"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -10615,6 +10589,7 @@
           "operations_general",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -10648,6 +10623,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 1,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -10671,6 +10647,7 @@
           "data_analytics_bi",
           "software_it"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -11129,6 +11106,7 @@
           "data_analytics_bi",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -11160,6 +11138,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": true,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -11183,6 +11162,7 @@
           "data_analytics_bi",
           "software_it"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -11601,6 +11581,7 @@
           "data_analytics_bi",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -11628,6 +11609,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -11651,6 +11633,7 @@
           "data_analytics_bi",
           "software_it"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -11750,14 +11733,6 @@
         "kind": "stakeholder",
         "strength": 7,
         "label": "generic client-facing or commercial support work",
-        "requiredness": "supporting"
-      },
-      {
-        "id": "688c392ac42a560c",
-        "key": "post_sale_support",
-        "kind": "execution",
-        "strength": 4,
-        "label": "post-sale support, follow-up, and replenishment support",
         "requiredness": "supporting"
       },
       {
@@ -12126,15 +12101,6 @@
         "profile_unit_id": "e34dadbbf42339b2"
       },
       {
-        "match_strength": "adjacent",
-        "weight": 75,
-        "coverageScore": 54,
-        "match_kind": "execution",
-        "match_key": "post_sale_support",
-        "job_unit_key": "post_sale_support",
-        "profile_unit_id": "3e4df12aa6ad1048"
-      },
-      {
         "match_strength": "direct",
         "weight": 104,
         "coverageScore": 83,
@@ -12211,6 +12177,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -12241,6 +12208,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -12267,6 +12235,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -12746,6 +12715,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -12773,6 +12743,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -12799,6 +12770,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -13228,6 +13200,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -13258,6 +13231,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -13279,6 +13253,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": null,
         "languagesShown": [
           "spanish"
@@ -13660,6 +13635,7 @@
           "communications_pr",
           "legal_regulatory"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -13695,6 +13671,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": true,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -13718,6 +13695,7 @@
           "legal_regulatory",
           "operations_general"
         ],
+        "gradDate": null,
         "gradYear": 2028,
         "languagesShown": [],
         "locationPreference": {
@@ -14251,6 +14229,7 @@
         "function_tags": [
           "sales_bd"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -14279,6 +14258,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": "pharmaceutical",
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "territoryUndisclosed": true,
         "yearsRequired": null,
         "bachelorRequired": false,
@@ -14304,6 +14284,7 @@
           "premed_clinical",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2025,
         "languagesShown": [],
         "locationPreference": {
@@ -14389,6 +14370,14 @@
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
+      {
+        "id": "0487649f3bf979b2",
+        "key": "constituent_services",
+        "kind": "stakeholder",
+        "strength": 4,
+        "label": "constituent services and government office liaison",
+        "requiredness": "supporting"
+      },
       {
         "id": "1e7d6fa5d11c0408",
         "key": "crm_usage",
@@ -14505,6 +14494,13 @@
         "label": "legal, policy, and regulatory research"
       },
       {
+        "id": "b1f1323bb69df91b",
+        "key": "constituent_services",
+        "kind": "stakeholder",
+        "strength": 8,
+        "label": "constituent services and government office liaison"
+      },
+      {
         "id": "c2a195fc8d799ee0",
         "key": "event_coordination",
         "kind": "execution",
@@ -14590,6 +14586,15 @@
         "match_key": "analysis_reporting",
         "job_unit_key": "analysis_reporting",
         "profile_unit_id": "eb9a743b3f2cd299"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 95,
+        "coverageScore": 80,
+        "match_kind": "stakeholder",
+        "match_key": "constituent_services",
+        "job_unit_key": "constituent_services",
+        "profile_unit_id": "b1f1323bb69df91b"
       },
       {
         "match_strength": "adjacent",
@@ -14784,6 +14789,12 @@
     "why_codes": [
       {
         "code": "WHY_DIRECT_EXPERIENCE_PROOF",
+        "weight": 95,
+        "match_strength": "direct",
+        "match_key": "constituent_services"
+      },
+      {
+        "code": "WHY_DIRECT_EXPERIENCE_PROOF",
         "weight": 99,
         "match_strength": "direct",
         "match_key": "policy_regulatory_research"
@@ -14837,8 +14848,10 @@
           "communications_pr",
           "data_analytics_bi",
           "legal_regulatory",
+          "operations_general",
           "sales_bd"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -14871,6 +14884,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 4,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -14895,6 +14909,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2026,
         "languagesShown": [],
         "locationPreference": {
@@ -15121,6 +15136,7 @@
           "data_analytics_bi",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -15150,6 +15166,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -15172,6 +15189,7 @@
           "data_analytics_bi",
           "operations_general"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -15850,6 +15868,7 @@
           "data_analytics_bi",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -15880,6 +15899,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -15904,6 +15924,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -16229,6 +16250,7 @@
           "premed_clinical",
           "sales_bd"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -16258,6 +16280,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -16281,6 +16304,7 @@
           "data_analytics_bi",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -16810,6 +16834,7 @@
           "data_analytics_bi",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -16840,6 +16865,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -16865,6 +16891,7 @@
           "sales_bd",
           "software_it"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -17202,6 +17229,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -17229,6 +17257,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -17252,6 +17281,7 @@
           "creative_design",
           "operations_general"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -17341,6 +17371,14 @@
         "strength": 5,
         "label": "Software Engineering",
         "requiredness": "supporting"
+      },
+      {
+        "id": "49800b2a0952cb38",
+        "key": "product_management_delivery",
+        "kind": "function",
+        "strength": 9,
+        "label": "product management: discovery, requirements, and feature delivery",
+        "requiredness": "core"
       },
       {
         "id": "5fdc388796cc5d89",
@@ -17688,7 +17726,7 @@
       },
       {
         "code": "RISK_MISSING_PROOF",
-        "severity": "medium",
+        "severity": "high",
         "weight": 0
       },
       {
@@ -17721,8 +17759,10 @@
           "data_analytics_bi",
           "finance_corp",
           "growth_performance",
+          "product_management",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -17755,6 +17795,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -17778,6 +17819,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -18445,6 +18487,7 @@
           "data_analytics_bi",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -18475,6 +18518,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": true,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -18500,6 +18544,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -19267,6 +19312,7 @@
           "finance_corp",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -19304,6 +19350,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -19327,6 +19374,7 @@
           "sales_bd",
           "software_it"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -20224,6 +20272,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -20258,6 +20307,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -20285,6 +20335,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -20775,6 +20826,7 @@
           "engineering_technical",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -20809,6 +20861,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 1,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -20835,6 +20888,7 @@
           "sales_bd",
           "trades_skilled"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -21654,6 +21708,7 @@
           "legal_regulatory",
           "premed_clinical"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -21681,6 +21736,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -21705,6 +21761,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [
           "spanish"
@@ -22560,6 +22617,7 @@
           "data_analytics_bi",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -22590,6 +22648,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": true,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -22616,6 +22675,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -23104,6 +23164,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -23131,6 +23192,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 7,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -23155,6 +23217,7 @@
           "premed_clinical",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -23607,6 +23670,7 @@
           "growth_performance",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -23642,6 +23706,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 8,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -23666,6 +23731,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -24736,6 +24802,7 @@
           "data_analytics_bi",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -24768,6 +24835,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -24794,6 +24862,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -25301,6 +25370,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -25328,6 +25398,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 5,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -25353,6 +25424,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -26222,6 +26294,7 @@
           "finance_corp",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -26261,6 +26334,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -26283,6 +26357,7 @@
           "sales_bd",
           "software_it"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -27104,6 +27179,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -27138,6 +27214,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -27165,6 +27242,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -27706,6 +27784,7 @@
           "engineering_technical",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -27739,6 +27818,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -27765,6 +27845,7 @@
           "premed_clinical",
           "trades_skilled"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -28451,6 +28532,7 @@
           "healthcare_clinical",
           "premed_clinical"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -28478,6 +28560,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -28501,6 +28584,7 @@
           "healthcare_clinical",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [
           "spanish"
@@ -29480,6 +29564,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -29513,6 +29598,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": true,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -29540,6 +29626,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -29937,6 +30024,7 @@
           "legal_regulatory",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -29967,6 +30055,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 4,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -29991,6 +30080,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -30513,6 +30603,7 @@
           "growth_performance",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -30546,6 +30637,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 10,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -30568,6 +30660,7 @@
           "data_analytics_bi",
           "operations_general"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -30875,6 +30968,7 @@
           "legal_regulatory",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -30908,6 +31002,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 5,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -30931,6 +31026,7 @@
           "creative_design",
           "operations_general"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -31277,6 +31373,7 @@
           "finance_corp",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -31311,6 +31408,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 7,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -31335,6 +31433,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -32037,6 +32136,7 @@
           "finance_corp",
           "sales_bd"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -32067,6 +32167,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": "saas_tech",
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -32094,6 +32195,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -32946,6 +33048,7 @@
           "premed_clinical",
           "sales_bd"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -32977,6 +33080,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -33003,6 +33107,7 @@
           "sales_bd",
           "software_it"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -33600,6 +33705,7 @@
           "data_analytics_bi",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -33630,6 +33736,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -33658,6 +33765,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -34101,6 +34209,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -34128,6 +34237,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 5,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -34154,6 +34264,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -34242,6 +34353,14 @@
         "kind": "function",
         "strength": 10,
         "label": "financial analysis and investment work",
+        "requiredness": "core"
+      },
+      {
+        "id": "7b3a0140548f10a2",
+        "key": "product_management_delivery",
+        "kind": "function",
+        "strength": 5,
+        "label": "product management: discovery, requirements, and feature delivery",
         "requiredness": "core"
       },
       {
@@ -34656,8 +34775,10 @@
           "consumer_insights_research",
           "data_analytics_bi",
           "finance_corp",
-          "legal_regulatory"
+          "legal_regulatory",
+          "product_management"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -34687,6 +34808,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -34712,6 +34834,7 @@
           "premed_clinical",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [
           "spanish"
@@ -35461,6 +35584,7 @@
           "data_analytics_bi",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -35492,6 +35616,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -35520,6 +35645,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -35884,6 +36010,7 @@
           "finance_corp",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -35921,6 +36048,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -35945,6 +36073,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [
           "spanish"
@@ -36863,6 +36992,7 @@
           "growth_performance",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -36896,6 +37026,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -36921,6 +37052,7 @@
           "operations_general",
           "premed_clinical"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -37221,6 +37353,7 @@
           "engineering_technical",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -37254,6 +37387,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -37277,6 +37411,7 @@
           "creative_design",
           "operations_general"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -37545,6 +37680,7 @@
           "legal_regulatory",
           "premed_clinical"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -37572,6 +37708,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -37595,6 +37732,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -37661,8 +37799,8 @@
     "schema_version": 2,
     "id": "synthetic-0410u",
     "label": "[synthetic] 0410u — Marcus Thompson / (no title)",
-    "decision": "Apply",
-    "score": 93,
+    "decision": "Priority Apply",
+    "score": 97,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -37728,7 +37866,7 @@
         "kind": "deliverable",
         "strength": 8,
         "label": "drafting, documentation, and written deliverables",
-        "requiredness": "core"
+        "requiredness": "supporting"
       },
       {
         "id": "d916df471fa09040",
@@ -37744,7 +37882,7 @@
         "kind": "function",
         "strength": 10,
         "label": "consumer, market, or user research",
-        "requiredness": "core"
+        "requiredness": "supporting"
       }
     ],
     "profile_evidence_units": [
@@ -38059,8 +38197,8 @@
       },
       {
         "match_strength": "adjacent",
-        "weight": 88,
-        "coverageScore": 61,
+        "weight": 82,
+        "coverageScore": 57,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38068,8 +38206,8 @@
       },
       {
         "match_strength": "adjacent",
-        "weight": 87,
-        "coverageScore": 60,
+        "weight": 81,
+        "coverageScore": 56,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38077,8 +38215,8 @@
       },
       {
         "match_strength": "adjacent",
-        "weight": 88,
-        "coverageScore": 61,
+        "weight": 82,
+        "coverageScore": 57,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38086,8 +38224,8 @@
       },
       {
         "match_strength": "direct",
-        "weight": 108,
-        "coverageScore": 85,
+        "weight": 102,
+        "coverageScore": 81,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38095,8 +38233,8 @@
       },
       {
         "match_strength": "adjacent",
-        "weight": 88,
-        "coverageScore": 61,
+        "weight": 82,
+        "coverageScore": 57,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38104,8 +38242,8 @@
       },
       {
         "match_strength": "direct",
-        "weight": 106,
-        "coverageScore": 83,
+        "weight": 100,
+        "coverageScore": 79,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38113,8 +38251,8 @@
       },
       {
         "match_strength": "adjacent",
-        "weight": 83,
-        "coverageScore": 56,
+        "weight": 77,
+        "coverageScore": 52,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38122,8 +38260,8 @@
       },
       {
         "match_strength": "adjacent",
-        "weight": 86,
-        "coverageScore": 59,
+        "weight": 80,
+        "coverageScore": 55,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38131,8 +38269,8 @@
       },
       {
         "match_strength": "adjacent",
-        "weight": 88,
-        "coverageScore": 61,
+        "weight": 82,
+        "coverageScore": 57,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38140,8 +38278,8 @@
       },
       {
         "match_strength": "adjacent",
-        "weight": 88,
-        "coverageScore": 61,
+        "weight": 82,
+        "coverageScore": 57,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38149,8 +38287,8 @@
       },
       {
         "match_strength": "adjacent",
-        "weight": 88,
-        "coverageScore": 61,
+        "weight": 82,
+        "coverageScore": 57,
         "match_kind": "function",
         "match_key": "consumer_research",
         "job_unit_key": "consumer_research",
@@ -38158,8 +38296,8 @@
       },
       {
         "match_strength": "adjacent",
-        "weight": 83,
-        "coverageScore": 59,
+        "weight": 77,
+        "coverageScore": 55,
         "match_kind": "deliverable",
         "match_key": "drafting_documentation",
         "job_unit_key": "drafting_documentation",
@@ -38409,7 +38547,7 @@
       },
       {
         "code": "WHY_DIRECT_EXPERIENCE_PROOF",
-        "weight": 108,
+        "weight": 102,
         "match_strength": "direct",
         "match_key": "consumer_research"
       },
@@ -38444,13 +38582,7 @@
         "match_key": "sql"
       }
     ],
-    "risk_codes": [
-      {
-        "code": "RISK_MISSING_PROOF",
-        "severity": "high",
-        "weight": -3.9199999999999995
-      }
-    ],
+    "risk_codes": [],
     "scalars": {
       "job": {
         "analytics": {
@@ -38474,6 +38606,7 @@
           "data_analytics_bi",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -38507,6 +38640,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -38533,6 +38667,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -38573,26 +38708,26 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "penalty_sum",
-          "points": -4,
-          "note": "3.9199999999999995"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 93,
-      "clamped_score": 93
+      "raw_score": 97,
+      "clamped_score": 97
     }
   },
   "synthetic-0410v": {
@@ -38851,6 +38986,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -38878,6 +39014,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -38901,6 +39038,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2023,
         "languagesShown": [],
         "locationPreference": {
@@ -40008,6 +40146,7 @@
           "finance_corp",
           "software_it"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -40046,6 +40185,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -40074,6 +40214,7 @@
           "premed_clinical",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -40575,6 +40716,7 @@
           "data_analytics_bi",
           "finance_corp"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -40607,6 +40749,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -40632,6 +40775,7 @@
           "premed_clinical",
           "trades_skilled"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
@@ -41227,6 +41371,7 @@
           "finance_corp",
           "operations_general"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -41259,6 +41404,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": null,
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 1,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -41285,6 +41431,7 @@
           "premed_clinical",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [
           "spanish"
@@ -41942,6 +42089,7 @@
           "operations_general",
           "sales_bd"
         ],
+        "gradWindow": null,
         "gradYearHint": null,
         "isContentExecutionHeavy": false,
         "isContract": false,
@@ -41972,6 +42120,7 @@
         "requiresSoftCredential": false,
         "salesSubFamily": "saas_tech",
         "softCredentialDetail": null,
+        "targetsStudents": false,
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -42000,6 +42149,7 @@
           "premed_clinical",
           "sales_bd"
         ],
+        "gradDate": null,
         "gradYear": 2024,
         "languagesShown": [],
         "locationPreference": {
