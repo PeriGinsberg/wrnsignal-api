@@ -15,7 +15,7 @@ import type {
   StructuredProfileSignals,
   WhyCode,
 } from "./signals"
-import { hasRequiredDegree, jobHasNoReadableRequirements } from "./signals"
+import { hasRequiredDegree, jobHasNoReadableRequirements, statedTargetFamilies } from "./signals"
 import { GRAD_GATE_MONTHS, gradScreen, monthLabel, windowLabel } from "./gradWindow"
 import { getFinanceSubFamilyDistance, NON_DIFFERENTIATING_JOB_TOOLS } from "./extract"
 import { familyDisplayName } from "./deterministicBulletRendererV4"
@@ -877,6 +877,10 @@ function matchTargetRoleToJobTitle(
 function computeBaseScore(job: StructuredJobSignals, profile: StructuredProfileSignals, whyMatches: WhyEvidenceMatch[], coverage: RequirementCoverage[]): number {
   let base = 56
 
+  // "Other" alone states no field, so it is never a mismatch (DEF-057). It
+  // still matches a posting that is also Other: both sides unclassified is
+  // the one signal there is (leasing coordinator vs real-estate targets).
+  const targetFamilies = statedTargetFamilies(profile.targetFamilies)
   const familyMatch = profile.targetFamilies.includes(job.jobFamily)
   if (familyMatch) base += 10
 
@@ -884,7 +888,10 @@ function computeBaseScore(job: StructuredJobSignals, profile: StructuredProfileS
   const HARD_TECH = new Set(["Engineering", "IT_Software", "Healthcare", "Trades"])
   const isTechnicalJob = HARD_TECH.has(job.jobFamily)
 
-  if (!familyMatch && profile.targetFamilies.length > 0) {
+  // Hard-tech postings still penalise an Other-only profile (DEF-057 is for
+  // non-technical families: a psychology graduate vs Software Engineer stays
+  // a mismatch).
+  if (!familyMatch && (isTechnicalJob ? profile.targetFamilies.length : targetFamilies.length) > 0) {
     base -= isTechnicalJob ? 30 : 12
   }
 
@@ -1750,6 +1757,7 @@ export function scoreJobFit(
   // title match is the stronger signal and the family may have been wrongly
   // classified (common for life sciences / pharma roles that tag-based
   // inference routes to IT_Software or Marketing).
+  const statedFamilies = statedTargetFamilies(profile.targetFamilies)
   const familyMatch = profile.targetFamilies.includes(job.jobFamily)
   const targetRolesForFamily = profile.statedInterests?.targetRoles ?? []
   const titleMatchForFamily = matchTargetRoleToJobTitle(
@@ -1758,15 +1766,16 @@ export function scoreJobFit(
   )
   const strongTitleMatch = titleMatchForFamily.matched && titleMatchForFamily.overlap >= 0.5
 
-  if (!familyMatch && profile.targetFamilies.length > 0 && !strongTitleMatch) {
-    const HARD_TECH = new Set(["Engineering", "IT_Software", "Healthcare", "Trades"])
-    const isTechnicalJob = HARD_TECH.has(job.jobFamily)
+  const HARD_TECH = new Set(["Engineering", "IT_Software", "Healthcare", "Trades"])
+  const isTechnicalJob = HARD_TECH.has(job.jobFamily)
+  const familiesForRisk = isTechnicalJob ? profile.targetFamilies : statedFamilies
+  if (!familyMatch && familiesForRisk.length > 0 && !strongTitleMatch) {
     // Expose the actual hidden penalty magnitude so the user understands
     // why their score dropped. Previously weight was 0 which made this
     // risk a cosmetic label hiding a real -12/-30 penalty in base score.
     const hiddenWeight = isTechnicalJob ? -30 : -12
     const jobFamilyLabel = familyDisplayName(job.jobFamily)
-    const profileFamilyLabels = profile.targetFamilies.map(familyDisplayName)
+    const profileFamilyLabels = familiesForRisk.map(familyDisplayName)
     riskOnlyCodes.push({
       code: "RISK_FAMILY_MISMATCH",
       job_fact: `This role is in the ${jobFamilyLabel} field.`,

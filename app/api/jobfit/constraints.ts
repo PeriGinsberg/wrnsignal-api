@@ -1,7 +1,7 @@
 // FILE: app/api/jobfit/constraints.ts
 
 import type { GateTriggered, StructuredJobSignals, StructuredProfileSignals } from "./signals"
-import { hasRequiredDegree } from "./signals"
+import { hasRequiredDegree, statedTargetFamilies } from "./signals"
 import { GRAD_GATE_MONTHS, gradScreen } from "./gradWindow"
 
 /**
@@ -41,6 +41,9 @@ export function evaluateGates(job: StructuredJobSignals, profile: StructuredProf
 
   // Field mismatch: technical job vs business profile (or vice versa)
   if (HARD_TECHNICAL_FAMILIES.has(job.jobFamily)) {
+    // Hard-tech postings keep the gate for an Other-only profile: a
+    // psychology graduate vs a Software Engineer posting is still a field
+    // mismatch (DEF-057 applies to non-technical families only).
     const profileFamilies = profile.targetFamilies || []
     const profileHasTechnicalFamily = profileFamilies.some((f) => HARD_TECHNICAL_FAMILIES.has(f))
     if (!profileHasTechnicalFamily && profileFamilies.length > 0) {

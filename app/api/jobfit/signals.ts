@@ -141,6 +141,19 @@ export type JobRequirementUnit = {
   tags?: string[]
 }
 
+/**
+ * The target families a profile actually states. "Other" alone is the
+ * catch-all for targets that name no function ("Sports Internships"), so it
+ * is never a family mismatch on a non-technical posting (hard-tech postings
+ * keep the gate and the −30: scoring.ts, constraints.ts)
+ * (DEF-057, C020/C021: every posting read as off-target, −12 and a risk).
+ * A real family listed with Other is kept as is.
+ */
+export function statedTargetFamilies(families: JobFamily[] | null | undefined): JobFamily[] {
+  const list = families ?? []
+  return list.length > 0 && list.every((f) => f === "Other") ? [] : list
+}
+
 export type StructuredProfileSignals = {
   targetFamilies: JobFamily[]
   constraints: ProfileConstraints
