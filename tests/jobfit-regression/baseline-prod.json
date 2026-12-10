@@ -3373,7 +3373,7 @@
     "id": "prod-03837bd2-3c61-4882-8e6c-99d315ac9442",
     "label": "prod 03837bd2 — Operations Analyst @ RAS LaVrar (2026-05-11)",
     "decision": "Apply",
-    "score": 90,
+    "score": 95,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -3982,8 +3982,8 @@
           "note": "2"
         }
       ],
-      "raw_score": 90,
-      "clamped_score": 90
+      "raw_score": 95,
+      "clamped_score": 95
     }
   },
   "prod-03b3a2fd-3fd2-4afe-9c0a-b7ce576bd8a7": {
@@ -41204,8 +41204,8 @@
     "schema_version": 2,
     "id": "prod-1f6b7ce2-d900-4809-9711-10b2f357bab1",
     "label": "prod 1f6b7ce2 — Video Design Intern @ FIRST (2026-04-14)",
-    "decision": "Apply",
-    "score": 84,
+    "decision": "Priority Apply",
+    "score": 96,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -41957,17 +41957,17 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "penalty_sum",
@@ -41975,8 +41975,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 84,
-      "clamped_score": 84
+      "raw_score": 96,
+      "clamped_score": 96
     }
   },
   "prod-1fabb15b-4fd3-47f8-b841-99e4008c59ea": {
@@ -56159,7 +56159,7 @@
     "id": "prod-28f3a1a9-c15b-437d-a0b8-5e6d0737cbf3",
     "label": "prod 28f3a1a9 — Public Relations @ Skadden (2026-04-11)",
     "decision": "Pass",
-    "score": 45,
+    "score": 55,
     "gateType": "force_pass",
     "traceMissing": false,
     "requirement_units": [
@@ -56555,11 +56555,6 @@
         "weight": -14
       },
       {
-        "code": "RISK_FAMILY_MISMATCH",
-        "severity": "medium",
-        "weight": -12
-      },
-      {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
         "weight": -8.399999999999999
@@ -56706,8 +56701,8 @@
           "note": "22.4"
         }
       ],
-      "raw_score": 45,
-      "clamped_score": 45
+      "raw_score": 57,
+      "clamped_score": 55
     }
   },
   "prod-294bdaa1-7036-4d78-9335-edf1c7e6733b": {
@@ -62928,7 +62923,7 @@
     "id": "prod-2e5d9d97-be77-421b-8830-4508d4f8276c",
     "label": "prod 2e5d9d97 — Law Office Manager @ The Presser Law Firm, P.A. (2026-05-11)",
     "decision": "Pass",
-    "score": 40,
+    "score": 52,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -63319,11 +63314,6 @@
         "weight": -18
       },
       {
-        "code": "RISK_FAMILY_MISMATCH",
-        "severity": "medium",
-        "weight": -12
-      },
-      {
         "code": "RISK_MISSING_TOOLS",
         "severity": "medium",
         "weight": -4
@@ -63473,8 +63463,8 @@
           "note": "22"
         }
       ],
-      "raw_score": 40,
-      "clamped_score": 40
+      "raw_score": 52,
+      "clamped_score": 52
     }
   },
   "prod-2e80fb67-8754-4d7a-9710-8055f94f1fc7": {
@@ -65118,12 +65108,12 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "decision_final",
@@ -65136,7 +65126,7 @@
           "note": "0"
         }
       ],
-      "raw_score": 53,
+      "raw_score": 65,
       "clamped_score": 60
     }
   },
@@ -113624,8 +113614,8 @@
     "schema_version": 2,
     "id": "prod-508f0754-71a8-40f0-9169-72e0290c2ef6",
     "label": "prod 508f0754 — Assistant, Public Relations @ Coach (2026-06-09)",
-    "decision": "Review",
-    "score": 71,
+    "decision": "Apply",
+    "score": 83,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -114177,17 +114167,17 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "penalty_sum",
@@ -114195,8 +114185,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 71,
-      "clamped_score": 71
+      "raw_score": 83,
+      "clamped_score": 83
     }
   },
   "prod-509dd3fd-8016-41ef-a141-50e5a83187a1": {
@@ -129547,8 +129537,8 @@
     "schema_version": 2,
     "id": "prod-5aea2e6b-a7c0-40d0-9643-05458439c57f",
     "label": "prod 5aea2e6b — Seasonal Game Statistics Support @ NFL (2026-04-13)",
-    "decision": "Pass",
-    "score": 55,
+    "decision": "Review",
+    "score": 67,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -129867,11 +129857,6 @@
         "weight": 0
       },
       {
-        "code": "RISK_FAMILY_MISMATCH",
-        "severity": "medium",
-        "weight": -12
-      },
-      {
         "code": "RISK_LIMITED_MATCH_EVIDENCE",
         "severity": "medium",
         "weight": 0
@@ -129999,17 +129984,17 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "penalty_sum",
@@ -130017,8 +130002,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 55,
-      "clamped_score": 55
+      "raw_score": 67,
+      "clamped_score": 67
     }
   },
   "prod-5b5f4f89-8b96-4be5-a9f9-c28a6786f32b": {
@@ -140461,7 +140446,7 @@
     "id": "prod-6382d77d-c788-46aa-98c9-aa5aaf647d96",
     "label": "prod 6382d77d — Sports Information Assistant @ William Peace University (2026-06-01)",
     "decision": "Review",
-    "score": 62,
+    "score": 74,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -140957,8 +140942,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 62,
-      "clamped_score": 62
+      "raw_score": 74,
+      "clamped_score": 74
     }
   },
   "prod-63a69d6f-f3ff-44fb-b6e2-96c601ae51d1": {
@@ -143749,8 +143734,8 @@
     "schema_version": 2,
     "id": "prod-6570da7f-e162-45e7-b148-2b92cb17eeba",
     "label": "prod 6570da7f — User Support Specialist @ Benesch (2026-06-13)",
-    "decision": "Review",
-    "score": 67,
+    "decision": "Apply",
+    "score": 79,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -144156,17 +144141,17 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "penalty_sum",
@@ -144174,8 +144159,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 67,
-      "clamped_score": 67
+      "raw_score": 79,
+      "clamped_score": 79
     }
   },
   "prod-65abe834-16ff-4c2f-bb6a-77679240f7f0": {
@@ -150897,7 +150882,7 @@
         "kind": "function",
         "strength": 5,
         "label": "brand messaging and campaign work",
-        "requiredness": "core"
+        "requiredness": "supporting"
       },
       {
         "id": "801af077f3913fad",
@@ -150913,14 +150898,6 @@
         "kind": "function",
         "strength": 5,
         "label": "legal, policy, and regulatory research",
-        "requiredness": "supporting"
-      },
-      {
-        "id": "c5b4df2c50b45691",
-        "key": "accounting_operations",
-        "kind": "function",
-        "strength": 5,
-        "label": "accounting and financial operations work",
         "requiredness": "supporting"
       }
     ],
@@ -151172,96 +151149,6 @@
       }
     ],
     "matches": [
-      {
-        "match_strength": "adjacent",
-        "weight": 77,
-        "coverageScore": 55,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "0c3109fd3312b19f"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 79,
-        "coverageScore": 57,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "11686a28217efd59"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 79,
-        "coverageScore": 57,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "2125645c0ae51728"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 79,
-        "coverageScore": 57,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "35d19c07769daf61"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 99,
-        "coverageScore": 81,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "476dc11f438deb7b"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 99,
-        "coverageScore": 81,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "781f4a8295049948"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 79,
-        "coverageScore": 57,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "9070b2d530fac5d9"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 97,
-        "coverageScore": 79,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "9efb401286f0728a"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 99,
-        "coverageScore": 81,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "affa1bcf7e748e17"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 76,
-        "coverageScore": 54,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "ffe7ad89d27e0bd7"
-      },
       {
         "match_strength": "adjacent",
         "weight": 77,
@@ -151751,12 +151638,6 @@
         "code": "WHY_DIRECT_EXPERIENCE_PROOF",
         "weight": 99,
         "match_strength": "direct",
-        "match_key": "accounting_operations"
-      },
-      {
-        "code": "WHY_DIRECT_EXPERIENCE_PROOF",
-        "weight": 99,
-        "match_strength": "direct",
         "match_key": "analysis_reporting"
       },
       {
@@ -151777,11 +151658,6 @@
         "code": "RISK_FAMILY_MISMATCH",
         "severity": "medium",
         "weight": -12
-      },
-      {
-        "code": "RISK_MISSING_PROOF",
-        "severity": "high",
-        "weight": -8.399999999999999
       }
     ],
     "scalars": {
@@ -151797,7 +151673,6 @@
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
-          "accounting_finops",
           "brand_marketing",
           "data_analytics_bi",
           "finance_corp",
@@ -151929,8 +151804,8 @@
         },
         {
           "label": "penalty_sum",
-          "points": -8,
-          "note": "8.399999999999999"
+          "points": 0,
+          "note": "0"
         }
       ],
       "raw_score": 65,
@@ -159945,15 +159820,7 @@
         "kind": "function",
         "strength": 5,
         "label": "brand messaging and campaign work",
-        "requiredness": "core"
-      },
-      {
-        "id": "6fdd36d89c78f461",
-        "key": "accounting_operations",
-        "kind": "function",
-        "strength": 5,
-        "label": "accounting and financial operations work",
-        "requiredness": "core"
+        "requiredness": "supporting"
       },
       {
         "id": "801af077f3913fad",
@@ -160220,96 +160087,6 @@
       }
     ],
     "matches": [
-      {
-        "match_strength": "adjacent",
-        "weight": 83,
-        "coverageScore": 59,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "0c3109fd3312b19f"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 85,
-        "coverageScore": 61,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "11686a28217efd59"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 85,
-        "coverageScore": 61,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "2125645c0ae51728"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 85,
-        "coverageScore": 61,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "35d19c07769daf61"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 105,
-        "coverageScore": 85,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "476dc11f438deb7b"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 105,
-        "coverageScore": 85,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "781f4a8295049948"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 85,
-        "coverageScore": 61,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "9070b2d530fac5d9"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 103,
-        "coverageScore": 83,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "9efb401286f0728a"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 105,
-        "coverageScore": 85,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "affa1bcf7e748e17"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 82,
-        "coverageScore": 58,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "ffe7ad89d27e0bd7"
-      },
       {
         "match_strength": "adjacent",
         "weight": 77,
@@ -160797,12 +160574,6 @@
       },
       {
         "code": "WHY_DIRECT_EXPERIENCE_PROOF",
-        "weight": 105,
-        "match_strength": "direct",
-        "match_key": "accounting_operations"
-      },
-      {
-        "code": "WHY_DIRECT_EXPERIENCE_PROOF",
         "weight": 99,
         "match_strength": "direct",
         "match_key": "analysis_reporting"
@@ -160825,11 +160596,6 @@
         "code": "RISK_FAMILY_MISMATCH",
         "severity": "medium",
         "weight": -12
-      },
-      {
-        "code": "RISK_MISSING_PROOF",
-        "severity": "high",
-        "weight": -8.399999999999999
       }
     ],
     "scalars": {
@@ -160845,7 +160611,6 @@
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
-          "accounting_finops",
           "brand_marketing",
           "data_analytics_bi",
           "finance_corp",
@@ -160977,8 +160742,8 @@
         },
         {
           "label": "penalty_sum",
-          "points": -8,
-          "note": "8.399999999999999"
+          "points": 0,
+          "note": "0"
         }
       ],
       "raw_score": 65,
@@ -174619,7 +174384,7 @@
     "id": "prod-7d5149a6-ede9-440e-b5a7-567dbea00dfb",
     "label": "prod 7d5149a6 — Analyst/Associate - Advisory & Commercial Strategy (Life Sciences practice) @ Charles River Associates (2026-06-11)",
     "decision": "Apply",
-    "score": 86,
+    "score": 95,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -174992,12 +174757,12 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
@@ -175010,8 +174775,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 86,
-      "clamped_score": 86
+      "raw_score": 97,
+      "clamped_score": 95
     }
   },
   "prod-7d533ab9-72ee-4bdd-b772-040127fe844a": {
@@ -183247,7 +183012,7 @@
     "id": "prod-8480b2fa-7f62-4f93-ba48-d1227b3a1717",
     "label": "prod 8480b2fa — Graphic Design Intern @ Chef Driven Hospitality (2026-04-27)",
     "decision": "Apply",
-    "score": 77,
+    "score": 89,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -183902,8 +183667,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 77,
-      "clamped_score": 77
+      "raw_score": 89,
+      "clamped_score": 89
     }
   },
   "prod-84930f11-bc40-4dac-ba87-9c5d372550c6": {
@@ -187154,8 +186919,8 @@
     "schema_version": 2,
     "id": "prod-8676b6b9-2d17-4b18-a794-183cff60ade4",
     "label": "prod 8676b6b9 — Public Relations Coordinator @ City of Marble Falls (2026-05-17)",
-    "decision": "Review",
-    "score": 71,
+    "decision": "Apply",
+    "score": 83,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -187707,17 +187472,17 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "penalty_sum",
@@ -187725,8 +187490,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 71,
-      "clamped_score": 71
+      "raw_score": 83,
+      "clamped_score": 83
     }
   },
   "prod-86c97071-f27a-4109-9c5f-731bad27063c": {
@@ -206812,8 +206577,8 @@
     "schema_version": 2,
     "id": "prod-92cb7db7-4311-4f72-ad78-55699c0a3e56",
     "label": "prod 92cb7db7 — Technical Marketing Engineer @ KEYENCE (2026-05-23)",
-    "decision": "Pass",
-    "score": 40,
+    "decision": "Review",
+    "score": 60,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -206903,11 +206668,6 @@
     "matches": [],
     "why_codes": [],
     "risk_codes": [
-      {
-        "code": "RISK_FAMILY_MISMATCH",
-        "severity": "medium",
-        "weight": -12
-      },
       {
         "code": "RISK_LIMITED_MATCH_EVIDENCE",
         "severity": "high",
@@ -207048,7 +206808,7 @@
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "penalty_sum",
@@ -207056,8 +206816,8 @@
           "note": "4"
         }
       ],
-      "raw_score": 40,
-      "clamped_score": 40
+      "raw_score": 52,
+      "clamped_score": 60
     }
   },
   "prod-92f98db3-42af-4ec2-9d05-fc5ccc77d883": {
@@ -216312,8 +216072,8 @@
     "schema_version": 2,
     "id": "prod-99c92da4-ec25-4b08-90df-6984e7fc3cb7",
     "label": "prod 99c92da4 — Associate I, Lab Support @ ADMA Biologics, Inc. (2026-06-03)",
-    "decision": "Pass",
-    "score": 36,
+    "decision": "Review",
+    "score": 60,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -216422,11 +216182,6 @@
     "matches": [],
     "why_codes": [],
     "risk_codes": [
-      {
-        "code": "RISK_FAMILY_MISMATCH",
-        "severity": "medium",
-        "weight": -12
-      },
       {
         "code": "RISK_LIMITED_MATCH_EVIDENCE",
         "severity": "high",
@@ -216580,7 +216335,7 @@
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "penalty_sum",
@@ -216588,8 +216343,8 @@
           "note": "8.399999999999999"
         }
       ],
-      "raw_score": 36,
-      "clamped_score": 36
+      "raw_score": 48,
+      "clamped_score": 60
     }
   },
   "prod-9a69845b-bfdd-4f06-a6d6-6ca3d0328920": {
@@ -221060,8 +220815,8 @@
     "schema_version": 2,
     "id": "prod-9d926376-6c65-4a22-a38c-e6504c5a9b31",
     "label": "prod 9d926376 — Public Relations Assistant @ Alphabe Insight Inc (2026-06-05)",
-    "decision": "Review",
-    "score": 71,
+    "decision": "Apply",
+    "score": 83,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -221613,17 +221368,17 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "penalty_sum",
@@ -221631,8 +221386,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 71,
-      "clamped_score": 71
+      "raw_score": 83,
+      "clamped_score": 83
     }
   },
   "prod-9e08e402-386f-468f-b101-26c1bde48f4a": {
@@ -255037,7 +254792,7 @@
     "id": "prod-b6cd4cad-1c93-4304-bb5f-002eef1497c0",
     "label": "prod b6cd4cad — Associate, Software Engineer @ Morgan Stanley (2026-05-11)",
     "decision": "Apply",
-    "score": 86,
+    "score": 85,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -255047,14 +254802,6 @@
         "kind": "tool",
         "strength": 5,
         "label": "python tool usage",
-        "requiredness": "supporting"
-      },
-      {
-        "id": "73462702c63d0522",
-        "key": "software_engineering",
-        "kind": "function",
-        "strength": 10,
-        "label": "Software Engineering",
         "requiredness": "supporting"
       },
       {
@@ -255339,51 +255086,6 @@
       },
       {
         "match_strength": "direct",
-        "weight": 100,
-        "coverageScore": 79,
-        "match_kind": "function",
-        "match_key": "software_engineering",
-        "job_unit_key": "software_engineering",
-        "profile_unit_id": "636d3ae4b7354a71"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 100,
-        "coverageScore": 79,
-        "match_kind": "function",
-        "match_key": "software_engineering",
-        "job_unit_key": "software_engineering",
-        "profile_unit_id": "8f150aea9b118471"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 100,
-        "coverageScore": 79,
-        "match_kind": "function",
-        "match_key": "software_engineering",
-        "job_unit_key": "software_engineering",
-        "profile_unit_id": "a5b04c350656ecdb"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 100,
-        "coverageScore": 79,
-        "match_kind": "function",
-        "match_key": "software_engineering",
-        "job_unit_key": "software_engineering",
-        "profile_unit_id": "da2bafe88bec12b5"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 102,
-        "coverageScore": 81,
-        "match_kind": "function",
-        "match_key": "software_engineering",
-        "job_unit_key": "software_engineering",
-        "profile_unit_id": "deac673f40036495"
-      },
-      {
-        "match_strength": "direct",
         "weight": 92,
         "coverageScore": 78,
         "match_kind": "tool",
@@ -255420,12 +255122,6 @@
       }
     ],
     "why_codes": [
-      {
-        "code": "WHY_DIRECT_EXPERIENCE_PROOF",
-        "weight": 102,
-        "match_strength": "direct",
-        "match_key": "software_engineering"
-      },
       {
         "code": "WHY_TOOL_PROOF",
         "weight": 92,
@@ -255595,8 +255291,8 @@
           "note": "11"
         }
       ],
-      "raw_score": 86,
-      "clamped_score": 86
+      "raw_score": 85,
+      "clamped_score": 85
     }
   },
   "prod-b6cf47ba-05e7-4b29-b15c-1d128166e942": {
@@ -256574,15 +256270,7 @@
         "kind": "function",
         "strength": 5,
         "label": "brand messaging and campaign work",
-        "requiredness": "core"
-      },
-      {
-        "id": "6fdd36d89c78f461",
-        "key": "accounting_operations",
-        "kind": "function",
-        "strength": 5,
-        "label": "accounting and financial operations work",
-        "requiredness": "core"
+        "requiredness": "supporting"
       },
       {
         "id": "801af077f3913fad",
@@ -256849,96 +256537,6 @@
       }
     ],
     "matches": [
-      {
-        "match_strength": "adjacent",
-        "weight": 83,
-        "coverageScore": 59,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "0c3109fd3312b19f"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 85,
-        "coverageScore": 61,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "11686a28217efd59"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 85,
-        "coverageScore": 61,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "2125645c0ae51728"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 85,
-        "coverageScore": 61,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "35d19c07769daf61"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 105,
-        "coverageScore": 85,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "476dc11f438deb7b"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 105,
-        "coverageScore": 85,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "781f4a8295049948"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 85,
-        "coverageScore": 61,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "9070b2d530fac5d9"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 103,
-        "coverageScore": 83,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "9efb401286f0728a"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 105,
-        "coverageScore": 85,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "affa1bcf7e748e17"
-      },
-      {
-        "match_strength": "adjacent",
-        "weight": 82,
-        "coverageScore": 58,
-        "match_kind": "function",
-        "match_key": "accounting_operations",
-        "job_unit_key": "accounting_operations",
-        "profile_unit_id": "ffe7ad89d27e0bd7"
-      },
       {
         "match_strength": "adjacent",
         "weight": 77,
@@ -257246,12 +256844,6 @@
       },
       {
         "code": "WHY_DIRECT_EXPERIENCE_PROOF",
-        "weight": 105,
-        "match_strength": "direct",
-        "match_key": "accounting_operations"
-      },
-      {
-        "code": "WHY_DIRECT_EXPERIENCE_PROOF",
         "weight": 99,
         "match_strength": "direct",
         "match_key": "analysis_reporting"
@@ -257262,11 +256854,6 @@
         "code": "RISK_FAMILY_MISMATCH",
         "severity": "medium",
         "weight": -12
-      },
-      {
-        "code": "RISK_MISSING_PROOF",
-        "severity": "high",
-        "weight": -8.399999999999999
       }
     ],
     "scalars": {
@@ -257282,7 +256869,6 @@
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
-          "accounting_finops",
           "brand_marketing",
           "data_analytics_bi",
           "legal_regulatory"
@@ -257413,11 +256999,11 @@
         },
         {
           "label": "penalty_sum",
-          "points": -8,
-          "note": "8.399999999999999"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 57,
+      "raw_score": 56,
       "clamped_score": 55
     }
   },
@@ -271439,8 +271025,8 @@
     "schema_version": 2,
     "id": "prod-c18ae2b9-658d-4184-ac7d-6d19f9cc1fdb",
     "label": "prod c18ae2b9 — Legal Access Specialist @ Bureau of Prisons (2026-05-28)",
-    "decision": "Pass",
-    "score": 44,
+    "decision": "Review",
+    "score": 60,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [],
@@ -271716,11 +271302,6 @@
     "why_codes": [],
     "risk_codes": [
       {
-        "code": "RISK_FAMILY_MISMATCH",
-        "severity": "medium",
-        "weight": -12
-      },
-      {
         "code": "RISK_LIMITED_MATCH_EVIDENCE",
         "severity": "high",
         "weight": 0
@@ -271844,7 +271425,7 @@
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "penalty_sum",
@@ -271852,8 +271433,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 44,
-      "clamped_score": 44
+      "raw_score": 56,
+      "clamped_score": 60
     }
   },
   "prod-c296469d-b333-495f-a13a-077fd3b66b34": {
@@ -271861,7 +271442,7 @@
     "id": "prod-c296469d-b333-495f-a13a-077fd3b66b34",
     "label": "prod c296469d — Police Department Internship - Service Population Advocate Assistant @ City of Delray Beach (2026-04-20)",
     "decision": "Review",
-    "score": 63,
+    "score": 73,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -271993,7 +271574,7 @@
         "isSeniorRole": false,
         "isTrainingProgram": false,
         "jobArchetype": "unclear",
-        "jobFamily": "Operations",
+        "jobFamily": "Other",
         "jobIndustry": null,
         "jobTitle": "Police Department Internship - Service Population Advocate Assistant",
         "location": {
@@ -272090,8 +271671,8 @@
           "note": "3.9199999999999995"
         }
       ],
-      "raw_score": 63,
-      "clamped_score": 63
+      "raw_score": 73,
+      "clamped_score": 73
     }
   },
   "prod-c35c03cf-5625-4743-9e25-a204f27c7d90": {
@@ -276381,8 +275962,8 @@
     "schema_version": 2,
     "id": "prod-c72c6cb0-f606-4269-9d0b-055df7ec52da",
     "label": "prod c72c6cb0 — Account Coordinator @ Verve (2026-05-11)",
-    "decision": "Review",
-    "score": 63,
+    "decision": "Apply",
+    "score": 75,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -276699,17 +276280,17 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "penalty_sum",
@@ -276717,8 +276298,8 @@
           "note": "8"
         }
       ],
-      "raw_score": 63,
-      "clamped_score": 63
+      "raw_score": 75,
+      "clamped_score": 75
     }
   },
   "prod-c73415dd-8f8b-4e32-aab6-1a959cf78c99": {
@@ -288466,8 +288047,8 @@
     "schema_version": 2,
     "id": "prod-cf6d294d-0794-4a25-8e9a-88325dc85902",
     "label": "prod cf6d294d — Biotechnologist I @ Lonza (2026-06-02)",
-    "decision": "Pass",
-    "score": 44,
+    "decision": "Review",
+    "score": 60,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -288583,11 +288164,6 @@
       }
     ],
     "risk_codes": [
-      {
-        "code": "RISK_FAMILY_MISMATCH",
-        "severity": "medium",
-        "weight": -12
-      },
       {
         "code": "RISK_LIMITED_MATCH_EVIDENCE",
         "severity": "high",
@@ -288736,7 +288312,7 @@
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "penalty_sum",
@@ -288744,8 +288320,8 @@
           "note": "0"
         }
       ],
-      "raw_score": 44,
-      "clamped_score": 44
+      "raw_score": 56,
+      "clamped_score": 60
     }
   },
   "prod-cfe32452-a282-4fbe-a954-2f0d90c3355a": {
@@ -295428,12 +295004,12 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "decision_final",
@@ -295446,7 +295022,7 @@
           "note": "9.999999999999998"
         }
       ],
-      "raw_score": 52,
+      "raw_score": 64,
       "clamped_score": 60
     }
   },

@@ -32,14 +32,14 @@ Update at the end of the session.
 
 | Metric | Count |
 |---|---|
-| Cases run | 26 |
+| Cases run | 27 |
 | Verdicts CORRECT | 2 (C007: right band, wrong reason; C012: right band, wrong reason) |
-| Verdicts BUG | 24 |
+| Verdicts BUG | 25 |
 | False-fires | 36 |
 | False-clears | 11 (DEF-019, DEF-027, DEF-028, DEF-040, DEF-045, DEF-048, DEF-049, DEF-016/C009 AI-tools requirement verified; DEF-002 unverified; C021 game-night events DEF-027; C022 constituent services DEF-061) |
-| Wrong-verdicts (top-line APPLY/REVIEW/PASS wrong) | 23 |
+| Wrong-verdicts (top-line APPLY/REVIEW/PASS wrong) | 24 |
 | Known-bug repeats (family-mismatch etc.) | 3 (prod a4e1b70a Events Marketing Associate: Marketing vs Operations target, −12; C010 and C011: hospitality targets read as Sales only, −12) |
-| New defects opened | 61 (DEF-005…061; DEF-008 closed NOT-A-DEFECT) |
+| New defects opened | 63 (DEF-005…063; DEF-008 closed NOT-A-DEFECT) |
 
 **Detector fire tally** (how often each detector fired, and how often that fire was wrong):
 
@@ -139,6 +139,8 @@ Severity key: **S1** = wrong top-line verdict, user acts on bad advice. **S2** =
 | DEF-059 | `policy_regulatory_research` bare `"legislative"` jobPhrase (`extract.ts:1265`) | false-fire | S2 | 1 | C022 | "Representative Lewis's legislative office is in Boston" (Location Details) became a core legal/policy research unit. | Require a research/analysis verb or object nearby (research, analysis, bill, policy memo, testimony), or drop bare "legislative" from the job side. | fixed on jobfit-flags-3-5 cd46cd66 (requiresNearby research / bill / policy / testimony / monitoring). Not in prod. |
 | DEF-060 | `post_sale_support` bare `"follow-up"` / `"follow up"` jobPhrases (`extract.ts:1033-1034`) | false-fire | S3 | 1 | C022 | "Ability to independently follow-up and complete tasks" (a work-habit line) became a sales post-sale unit. Bare-word debt #1. | Require a customer/sale/order/account object nearby. | fixed on jobfit-flags-3-5 cd46cd66 (requiresNearby customer / client / order / account / sale). Not in prod. |
 | DEF-061 | No capability for constituent services / government office work: casework, constituent inquiries, liaison with government offices, administrative support (phones, visitors, scheduling), constituent-request database | coverage gap → wrong-verdict | **S1** | 1 | C022 | Legislative Aide: the only units were DEF-059 / DEF-060 false fires and Office tools. Dani's legislative outreach to 25+ state legislators, coalition outreach lists and Salesforce contact database match nothing, so zero WHYs: raw 72 pinned to Review/60 by the thin-read guardrail (DEF-050 rule 0b, `decision.ts`). `community_organizing_advocacy` covers the résumé but its jobPhrases are organizer vocabulary, not "liaison with constituents". | New `constituent_services` key (constituent inquiries, casework, constituent services, liaison with constituents / government offices, constituent database) with profile phrases incl. legislators, legislative outreach, tenant/constituent contacts; `administrative_support` coverage for phones / visitors / scheduling / calendar and email management. Tag to Operations or a Government family. | partly fixed on jobfit-flags-3-5 cd46cd66: new constituent_services key. Administrative support (phones, visitors, scheduling, calendar) still uncovered. Not in prod. |
+| DEF-062 | Section headers not recognised: "How You'll Make An Impact", "What You'll Bring To The Team", "Why This Role Matters", "The Company", "What's Great About Working For Us" | mis-segmented | S2 | 1 | C023 | The whole posting was one overview block: company blurb and benefits stayed in, duties were not separated from the stated asks. | Header rules added. | fixed on jobfit-flags-3-5 (Flag #7 commit). Not in prod. |
+| DEF-063 | Generalist programme family from one duty line; unclassified postings scored as a mismatch | wrong family → wrong-verdict | **S1** | 1 | C023 | "Assist in the processing of payments and the reconciliation of auction sales" made a rotational Graduate Training Programme Accounting, then −12 and RISK_FAMILY_MISMATCH against the client's targets. More broadly, every job the engine could not place ("Other") took −12 against any profile with real families. | Graduate / rotational / development programme titles are Other; a job family of Other is no mismatch (no −12, no risk). Corpus: 22 rows, 11 verdicts up (PR assistant roles for PR targets, design interns for creative targets, lab roles for a scientist). | fixed on jobfit-flags-3-5 (Flag #7 commit). Not in prod. |
 
 ---
 
@@ -1235,6 +1237,33 @@ KNOWN-BUG?:     bare-word matching (architectural debt #1). New: DEF-059, DEF-06
 CODE REF:       extract.ts:1265 (legislative), 1033-1034 (follow-up), 1300-1335 (community_organizing_advocacy job side),
                 decision.ts rule 0b
 NOT REPLAYED:   diagnosis from the flagged payload.
+```
+
+
+### CASE C023: S.Z. → Christie's, Graduate Training Programme - Americas - 2027 (JobFit Flag #7)
+
+```
+CASE ID:        C023
+DATE:           2026-12-10 (flagged), diagnosed 2026-12-10
+RUN IDS:        JobFit Flag #7, client 611a2d03.
+RÉSUMÉ:         Duke B.A. Psychology (May 2027). Brand partnerships / affiliate content (196 brands, paid collaborations),
+                social media manager, behavioral research assistant, legal intern (wrote AI use policy, presented to the
+                board). Targets: human capital / people analytics / consulting / recruitment.
+JD:             12-month rotational graduate programme across art specialist and support departments: cataloguing and
+                research, client services, auction coordination, payments reconciliation, cohort project. "What You'll
+                Bring": bachelor's by Sept 2027, commercial + art history education preferred, passion for the art
+                world, commercial acumen, communication, client focus, tech native.
+PROD RESULT:    Pass/42. Family Accounting. Units: accounting_operations/core (payments line), customer_service.
+                RISK_MISSING_PROOF high (accounting), RISK_FAMILY_MISMATCH, RISK_LIMITED_MATCH_EVIDENCE.
+COACH NOTE:     All of the responsibilities are incorrectly being listed as requirements.
+VERDICT CHECK:  BUG. The coach is right: duty lines were typed as required proof and one of them named the field.
+                Expected Review (art-world interest not shown; the stated asks are otherwise met).
+IF BUG:         DEF-062 (headers) + DEF-004 (duty list as requirements, programme variant) + DEF-063 (family)
+LAYER:          extraction-jd, scoring
+REASON:         No header matched, so nothing was segmented; the payments duty line became a core accounting requirement
+                and the job family.
+KNOWN-BUG?:     DEF-004 class. New: DEF-062, DEF-063
+FIX RESULT:     Review/60 on jobfit-flags-3-5 (thin-read floor: the "What You'll Bring" asks extract few units).
 ```
 
 ## 5. OPEN QUESTIONS / PAYLOAD GAPS
