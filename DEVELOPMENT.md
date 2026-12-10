@@ -51,13 +51,13 @@ The record of what reached prod is Vercel's deployment history (the promoted dep
 3. Runs `npx tsc --noEmit`; any error stops it.
 4. Pushes `dev`.
 5. Waits up to 20 minutes for the GitHub Actions `CI` workflow on that exact commit and stops unless it concludes `success`. A missing run, a still-running run, a missing or unauthenticated `gh`, or a timeout all stop it. Nothing is promoted in any of those cases.
-6. Takes the newest Ready **Preview** deployment from `npx vercel ls` and runs `vercel promote` on it.
+6. Finds the Preview deployment built from `dev` at that same commit (asked of `vercel ls --json` by git ref and commit SHA) and runs `vercel promote` on it. It waits while that deployment is missing or still building, and stops if it errored, was cancelled, or is not Ready within 15 minutes. A pull request branch's preview is never picked.
 7. Waits 45 seconds and prints the newest Production deployment.
 
 Before running it:
 
 - **Schema first.** Any migration the code needs must already be on prod Supabase (see below).
-- **Check which deployment step 6 will pick.** It takes the newest Ready Preview deployment of the project, and pull request branches build Preview deployments too. If a feature branch deployed after dev's latest build, that is the one it would promote. Run `npx vercel ls` first and confirm the newest Ready Preview is the dev build you tested on staging.
+- **Test what you are shipping on staging.** The script promotes dev's latest commit. If something landed on dev after you tested, it ships too.
 
 ## Schema changes (the dangerous kind)
 
