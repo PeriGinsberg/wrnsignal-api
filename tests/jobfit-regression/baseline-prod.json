@@ -21554,8 +21554,8 @@
     "schema_version": 2,
     "id": "prod-0d352f32-56f1-4091-9518-afdf9916d972",
     "label": "prod 0d352f32 — Development Coordinator, Regional Philanthropy @ Vanderbilt University (2026-06-01)",
-    "decision": "Review",
-    "score": 74,
+    "decision": "Apply",
+    "score": 75,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -21629,14 +21629,6 @@
         "kind": "execution",
         "strength": 6,
         "label": "operations, process, and workflow execution",
-        "requiredness": "core"
-      },
-      {
-        "id": "e5d780bd20de15f0",
-        "key": "constituent_services",
-        "kind": "stakeholder",
-        "strength": 6,
-        "label": "constituent services and government office liaison",
         "requiredness": "core"
       },
       {
@@ -22282,11 +22274,6 @@
         "weight": 0
       },
       {
-        "code": "RISK_MISSING_PROOF",
-        "severity": "high",
-        "weight": 0
-      },
-      {
         "code": "RISK_MISSING_TOOLS",
         "severity": "medium",
         "weight": -4
@@ -22438,7 +22425,7 @@
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "penalty_sum",
@@ -22447,7 +22434,7 @@
         }
       ],
       "raw_score": 75,
-      "clamped_score": 74
+      "clamped_score": 75
     }
   },
   "prod-0d760a13-41cc-4cf3-98f5-34bcf338c57c": {
@@ -56053,7 +56040,7 @@
         "isSeniorRole": false,
         "isTrainingProgram": false,
         "jobArchetype": "unclear",
-        "jobFamily": "Consulting",
+        "jobFamily": "HR",
         "jobIndustry": null,
         "jobTitle": "Trainee Legal Recruitment Consultant",
         "location": {
@@ -94413,14 +94400,6 @@
         "requiredness": "supporting"
       },
       {
-        "id": "a4fc3febb9085f4b",
-        "key": "constituent_services",
-        "kind": "stakeholder",
-        "strength": 8,
-        "label": "constituent services and government office liaison",
-        "requiredness": "supporting"
-      },
-      {
         "id": "b8462ca84a1807af",
         "key": "brand_messaging",
         "kind": "function",
@@ -95281,11 +95260,6 @@
         "code": "RISK_EXPERIENCE",
         "severity": "medium",
         "weight": -18
-      },
-      {
-        "code": "RISK_MISSING_PROOF",
-        "severity": "medium",
-        "weight": 0
       }
     ],
     "scalars": {
@@ -272949,7 +272923,7 @@
         "isSeniorRole": false,
         "isTrainingProgram": true,
         "jobArchetype": "mixed",
-        "jobFamily": "Consulting",
+        "jobFamily": "HR",
         "jobIndustry": null,
         "jobTitle": "Recruiting Assistant",
         "location": {
@@ -281905,7 +281879,7 @@
         "isSeniorRole": false,
         "isTrainingProgram": true,
         "jobArchetype": "mixed",
-        "jobFamily": "Consulting",
+        "jobFamily": "HR",
         "jobIndustry": null,
         "jobTitle": "Recruiting Assistant",
         "location": {
@@ -337243,14 +337217,6 @@
         "strength": 6,
         "label": "operations, process, and workflow execution",
         "requiredness": "core"
-      },
-      {
-        "id": "e5d780bd20de15f0",
-        "key": "constituent_services",
-        "kind": "stakeholder",
-        "strength": 6,
-        "label": "constituent services and government office liaison",
-        "requiredness": "core"
       }
     ],
     "profile_evidence_units": [
@@ -337875,11 +337841,6 @@
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
         "weight": -8.399999999999999
-      },
-      {
-        "code": "RISK_MISSING_PROOF",
-        "severity": "high",
-        "weight": 0
       }
     ],
     "scalars": {
