@@ -3662,7 +3662,19 @@ function extractToolRequirements(jobTextRaw: string): { required: string[]; pref
     // tool requirement.
     if (isLearningLine(line)) continue
     if (internSections && internSections[lineIdx] !== "other") continue
-    for (const tool of flaggableToolsFromLine(line, tools)) flaggable.add(tool)
+    // DEF-065 (C024): a tool named only as a bonus ("Bonus: Light coding
+    // experience (such as R)") is not a gap worth a risk. It stays in
+    // preferredTools so a candidate who has it still earns tool proof.
+    // Judged per clause, so "Excel required; Google Suite is a plus" still
+    // flags Excel. A "Bonus:" / "Nice to have:" lead-in covers the line.
+    const clauses = /^\W*(bonus|nice[- ]to[- ]haves?|pluses)\b/i.test(line) ? [line] : line.split(/;|\(|\)|\.\s+/)
+    const isBonus = (c: string) => /\b(bonus|nice[- ]to[- ]haves?|(is|are|would be|a) (big |huge |definite )?plus|not required)\b/i.test(c)
+    const plainTools = new Set(clauses.filter((c) => !isBonus(c)).flatMap((c) => extractToolMentions(c)))
+    const bonusTools = new Set(clauses.filter(isBonus).flatMap((c) => extractToolMentions(c)))
+    for (const tool of flaggableToolsFromLine(line, tools)) {
+      if (bonusTools.has(tool) && !plainTools.has(tool)) continue
+      flaggable.add(tool)
+    }
     const requiredLine = /\b(required|must have|proficient|experience with|required qualifications)\b/i.test(line)
 
     // Template / boilerplate guard: when a SINGLE line mentions 4+ tools
@@ -4822,10 +4834,16 @@ export function extractJobSignals(
   // analytical / biologist roles fall through to tag-based inference
   // and misclassify as Marketing (from "research" / "communications"
   // keywords) or IT_Software (from "technical" / "analysis" keywords).
+  const RESEARCH_LAB_BODY_RX =
+    /\b(laborator(y|ies)|wet lab|bench (science|work)|assays?|cell (culture|lines?)|tissue culture|q?pcr|pipett\w*|reagents?|microbiolog\w*|molecular|biochemi\w*|in vivo|in vitro|elisa|flow cytometry|aseptic|protein (expression|purification|science))\b/i
   const jobTitleIsLifeSciences =
-    /\b(scientist( i| ii| iii)?|chemist( i| ii| iii)?|biologist( i| ii| iii)?|biochemist|microbiologist|analytical scientist|analytical chemist|research scientist|research associate|laboratory (technician|scientist|analyst)|lab technician|lab analyst|quality control (analyst|scientist|chemist|technician)|qc analyst|qc chemist|qc scientist|qc technician|process development (scientist|engineer|associate)|formulation (scientist|chemist)|analytical development|bioinformatics|cell biologist|molecular biologist|clinical trials associate|clinical research associate|vaccines associate|pharmacology|toxicology)\b/i.test(
+    /\b(scientist( i| ii| iii)?|chemist( i| ii| iii)?|biologist( i| ii| iii)?|biochemist|microbiologist|analytical scientist|analytical chemist|research scientist|laboratory (technician|scientist|analyst)|lab technician|lab analyst|quality control (analyst|scientist|chemist|technician)|qc analyst|qc chemist|qc scientist|qc technician|process development (scientist|engineer|associate)|formulation (scientist|chemist)|analytical development|bioinformatics|cell biologist|molecular biologist|clinical trials associate|clinical research associate|vaccines associate|pharmacology|toxicology)\b/i.test(
       jobTitleSlice
-    )
+    ) ||
+    // "Research Associate" is a lab title only when the posting is lab work.
+    // Market, policy and equity research use the same title (DEF-064, C024:
+    // Morning Consult market-research RA read Engineering, forced Pass).
+    (/\bresearch associate\b/i.test(jobTitleSlice) && RESEARCH_LAB_BODY_RX.test(normalized))
 
   // Cybersecurity / InfoSec titles. Route to IT_Software family because
   // the scoring engine has no dedicated security family and cybersecurity
