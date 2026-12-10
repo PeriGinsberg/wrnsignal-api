@@ -674,6 +674,8 @@ const CAPABILITY_RULES: CapabilityRule[] = [
     profilePhrases: [
       "game day",
       "game day operations",
+      "gameday",
+      "in-game",
       "event operations",
       "event execution",
       "venue logistics",
@@ -699,6 +701,15 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       "game day execution",
       "event operations",
       "sport coordinator",
+      // DEF-027 / C021: "game night execution", "event preparation and on-site support"
+      "game night",
+      "game nights",
+      "game operations",
+      "event preparation",
+      "event execution",
+      "on-site support",
+      "on-site event",
+      "event setup",
     ],
     adjacentKeys: ["operations_execution", "stakeholder_coordination"],
   },
@@ -2714,11 +2725,24 @@ function scoreJobLine(line: string): number {
   // and are dropped from requirement extraction entirely.
   // Examples: "you will learn Excel", "gain exposure to financial modeling",
   // "training provided on Salesforce", "develop your skills in PowerPoint"
-  if (
-    /\b(you will learn|you('ll| will) (gain|develop|build|grow|be (trained|taught|introduced|exposed)|acquire)|gain exposure to|exposure to|training (will be|is) provided|training provided|we('ll| will) (train|teach)|on.the.job (training|learning)|learn (how to|to use|the tools|about)|be introduced to|build your (skills|knowledge|foundation)|develop your (skills|understanding|expertise)|develop (an |a )?(understanding|knowledge|expertise)|skills? (will be )?(taught|developed|built|gained)|will (receive|get) training|study time (for|to)|dedicated study|we (provide|offer) (training|study|licensing|certification)|no (prior )?experience (required|necessary|needed)|no (certification|license) required|will (prepare|equip) you)\b/i.test(line)
-  ) score -= 6
+  if (isLearningLine(line)) score -= 6
 
   return score
+}
+
+// Aspirational / learning language: a skill the candidate WILL GAIN, not one
+// they must already have.
+function isLearningLine(line: string): boolean {
+  return (
+    /\b(you will learn|you('ll| will) (gain|develop|build|grow|be (trained|taught|introduced|exposed)|acquire)|gain exposure to|exposure to|training (will be|is) provided|training provided|we('ll| will) (train|teach)|on.the.job (training|learning)|learn (how to|to use|the tools|about)|be introduced to|build your (skills|knowledge|foundation)|develop your (skills|understanding|expertise)|develop (an |a )?(understanding|knowledge|expertise)|skills? (will be )?(taught|developed|built|gained)|will (receive|get) training|study time (for|to)|dedicated study|we (provide|offer) (training|study|licensing|certification)|no (prior )?experience (required|necessary|needed)|no (certification|license) required|will (prepare|equip) you)\b/i.test(line) ||
+    // Imperative learning lines in a duty list (DEF-058, C020): "Gain a working
+    // knowledge of Ticketmaster and Monday CRM".
+    // A line that goes on to say how ("Gain an understanding of a client's
+    // market by reading industry publications and reporting findings") is a
+    // duty, not a learning outcome.
+    (/^\W*(gain|acquire|develop|build) (a |an )?(working |basic |solid |strong )?(knowledge|understanding|familiarity|exposure|experience) (of|with|in|to)\b/i.test(line) &&
+      !/\bby \w+ing\b/i.test(line))
+  )
 }
 
 function canonicalTool(rawTool: string): string {
@@ -3148,6 +3172,36 @@ function jobRuleStrength(
   return Math.max(1, Math.min(10, strength))
 }
 
+// DEF-004 (C020): an internship that states its own qualifications under a
+// header hires for those, not for its duty list. Duty lines ("Assist with
+// social media and content creation ideas") are what the intern will do, so
+// they are supporting, not must-have proof; lines under a "What You'll Gain"
+// header are what the intern will learn, so they are not requirements at all.
+// Returns null (no change) unless the posting is an internship AND has a
+// qualifications header.
+const INTERN_DUTIES_HEADER = /^\W*(job |key |primary |essential )?(duties|responsibilities|what you('ll| will) do|day[- ]to[- ]day)\b[^.]{0,30}:?\s*$/i
+const INTERN_GAIN_HEADER = /^\W*(what you('ll| will) (gain|learn|get)|what we offer|you('ll| will) gain|learning outcomes)\b[^.]{0,20}:?\s*$/i
+const INTERN_QUALS_HEADER = /^\W*((minimum |required |basic )?qualifications|requirements|what we('re| are) looking for|who you are|you (have|bring))\b[^.]{0,30}:?\s*$/i
+
+function internPostingSections(lines: string[]): Array<"duties" | "gain" | "other"> | null {
+  const cleaned = lines.map(cleanLine)
+  // The posting itself is an internship, not one that asks for a prior
+  // internship ("At least one prior internship experience") or has the hire
+  // supervise interns.
+  const isInternshipLine = (l: string) =>
+    /\bintern(ship)?s?\b/i.test(l) &&
+    !/\b(prior|previous|past|former|completed|relevant|one or more|at least (one|1|two|2))\b[^.]{0,25}\bintern(ship)?s?\b|\bintern(ship)?s? experience\b|\b(supervis\w*|manag\w*|mentor\w*|lead\w*|train\w*|oversee\w*|coordinat\w*)\b[^.]{0,20}\binterns\b/i.test(l)
+  if (!cleaned.some(isInternshipLine)) return null
+  if (!cleaned.some((l) => INTERN_QUALS_HEADER.test(l))) return null
+  let section: "duties" | "gain" | "other" = "other"
+  return cleaned.map((l) => {
+    if (INTERN_DUTIES_HEADER.test(l)) section = "duties"
+    else if (INTERN_GAIN_HEADER.test(l)) section = "gain"
+    else if (INTERN_QUALS_HEADER.test(l)) section = "other"
+    return section
+  })
+}
+
 function buildUnitsFromLines(
   lines: string[],
   side: "job" | "profile"
@@ -3171,8 +3225,13 @@ function buildUnitsFromLines(
   // in while the list runs: short lines with no sentence punctuation.
   let inDisciplineList = false
 
-  for (const line of lines) {
+  const internSections = side === "job" ? internPostingSections(lines) : null
+
+  for (const [lineIdx, line] of lines.entries()) {
     const cleaned = cleanLine(line)
+
+    if (internSections?.[lineIdx] === "gain") continue
+    const internDuty = internSections?.[lineIdx] === "duties"
 
     // Track required vs preferred sections
     if (/\b(required qualifications|key responsibilities|essential functions|must have)\b/i.test(cleaned)) {
@@ -3258,7 +3317,7 @@ function buildUnitsFromLines(
             rule.kind,
             cleaned,
             strength,
-            inRequiredSection ? "core" : detectRequiredness(cleaned),
+            inRequiredSection ? "core" : internDuty ? "supporting" : detectRequiredness(cleaned),
             rule.functionTag
           )
         )
@@ -3284,7 +3343,7 @@ function buildUnitsFromLines(
       if (side === "job") {
         const req: "core" | "supporting" = isBoilerplateToolList
           ? "supporting"
-          : inRequiredSection ? "core" : detectRequiredness(cleaned)
+          : inRequiredSection ? "core" : internDuty ? "supporting" : detectRequiredness(cleaned)
         jobUnits.push(
           makeJobUnit(
             tool,
@@ -3547,10 +3606,17 @@ function extractToolRequirements(jobTextRaw: string): { required: string[]; pref
   const required = new Set<string>()
   const preferred = new Set<string>()
   const flaggable = new Set<string>()
+  const internSections = internPostingSections(lines)
 
-  for (const line of lines) {
+  for (const [lineIdx, line] of lines.entries()) {
     const tools = extractToolMentions(line)
     if (!tools.length) continue
+    // DEF-058 / DEF-004 (C020): a tool the intern will be taught ("Gain a
+    // working knowledge of Ticketmaster and Monday CRM") or will use on the
+    // job, in an internship that states its own qualifications, is not a
+    // tool requirement.
+    if (isLearningLine(line)) continue
+    if (internSections && internSections[lineIdx] !== "other") continue
     for (const tool of flaggableToolsFromLine(line, tools)) flaggable.add(tool)
     const requiredLine = /\b(required|must have|proficient|experience with|required qualifications)\b/i.test(line)
 
