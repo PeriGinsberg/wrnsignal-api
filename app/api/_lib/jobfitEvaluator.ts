@@ -285,7 +285,9 @@ export async function runJobFit(args: {
   ).length
   const isHighConfidencePositive =
     directWhyCount >= 2 &&
-    scored.riskCodes.length === 0 &&
+    // Low heads-ups (preferred tools, location) never score, so they do not
+    // block the boost either.
+    scored.riskCodes.filter((r) => r.severity !== "low").length === 0 &&
     scored.penaltySum < 5
   const scoreAfterBoost =
     isHighConfidencePositive && scored.score >= 70 && scored.score < 75

@@ -131,8 +131,13 @@ export function writerRisks(out: EvalOutput): Array<Record<string, unknown> & { 
     const m = c?.code === "RISK_MISSING_PROOF" && /^(.+) tool usage$/i.exec(String(c.job_fact ?? "").trim())
     return !!m && missingTools.some((f) => f.includes(m[1].toLowerCase()))
   }
-  return codes
-    .filter((c: any) => !WRITER_SKIPPED_RISK_CODES.has(c?.code) && !sameToolTwice(c))
+  const kept = codes.filter((c: any) => !WRITER_SKIPPED_RISK_CODES.has(c?.code) && !sameToolTwice(c))
+  // The preferred-tools note (low) is a footnote, never the only thing a
+  // client reads (C024: "the only bullet we got was needing R").
+  const isPreferredToolNote = (c: any) => c?.code === "RISK_MISSING_TOOLS" && c?.severity === "low"
+  const onlyNote = !(out.why_codes ?? []).length && kept.every(isPreferredToolNote)
+  return kept
+    .filter((c: any) => !(onlyNote && isPreferredToolNote(c)))
     .map((c: any, i: number) => ({ risk_id: `R${i + 1}`, ...c }))
 }
 

@@ -295,6 +295,8 @@ credentialRequired: boolean
    * Optional: absent on payloads written before this field existed.
    */
   flaggableTools?: string[]
+  // Groups of tools any one of which meets the posting's ask (DEF-067).
+  toolAlternatives?: string[][]
   preferredTools: string[]
   reportingSignals: { strong: boolean }
   requirement_units?: JobRequirementUnit[]

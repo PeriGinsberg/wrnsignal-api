@@ -1571,50 +1571,66 @@ export function scoreJobFit(
     // (see flaggableToolsFromLine). They stay in job.requiredTools /
     // preferredTools so a candidate who lists them still earns tool proof.
     const flaggable = (t: string) => isFlaggableTool(job, t)
-    const requiredMissing = (job.requiredTools || []).filter((t) => flaggable(t) && toolMissing(profileTools, t))
-    const preferredMissing = (job.preferredTools || []).filter((t) => flaggable(t) && toolMissing(profileTools, t))
+    // Missing only if no alternative the posting accepts is held either.
+    const missing = (t: string) =>
+      toolMissing(profileTools, t) &&
+      !(job.toolAlternatives || []).some((g) => g.includes(t) && g.some((o) => o !== t && !toolMissing(profileTools, o)))
+    // One gap per ask: "CRM (e.g., Salesforce)" missing is one risk, not two.
+    const onePerAsk = (tools: string[]) => {
+      const kept: string[] = []
+      for (const t of tools) {
+        const sameAsk = (job.toolAlternatives || []).some((g) => g.includes(t) && kept.some((k) => g.includes(k)))
+        if (!sameAsk) kept.push(t)
+      }
+      return kept
+    }
+    const requiredMissing = onePerAsk((job.requiredTools || []).filter((t) => flaggable(t) && missing(t)))
+    const preferredMissing = onePerAsk((job.preferredTools || []).filter((t) => flaggable(t) && missing(t) && !requiredMissing.includes(t)))
+
+    // Name the whole ask: "crm or salesforce", not just one of them.
+    const askLabel = (t: string) => {
+      const g = (job.toolAlternatives || []).find((x) => x.includes(t))
+      return g ? [t, ...g.filter((o) => o !== t && flaggable(o))].join(" or ") : t
+    }
 
     for (const tool of requiredMissing) {
       let sev: Severity = "high"
       const hasAdjacent = hasAdjacentToolProof(profileTools, tool)
       if (hasAdjacent) sev = downgradeSeverity(sev)
 
-      // Required tools subtract from score — not just a risk flag
+      // Required tools subtract from score, in their own slot (DEF-066: they
+      // used to share one with missing-proof penalties, and the first one in
+      // hid the other). policy caps how many count.
       const toolPenaltyAmt = hasAdjacent ? 4 : 8
       penalties.push({
-        key: "missing_core_capability_direct_proof",
+        key: "missing_core_tool",
         amount: toolPenaltyAmt,
         note: `Missing required tool: ${tool}`,
         risk: {
           code: "RISK_MISSING_TOOLS",
-          job_fact: `Posting lists ${tool} as required.`,
+          job_fact: `Posting lists ${askLabel(tool)} as required.`,
           profile_fact: profileTools.length ? `Profile tools: ${profileTools.join(", ")}.` : null,
-          risk: `You have not shown ${tool} yet, and it is prioritized in the posting.`,
+          risk: `You have not shown ${askLabel(tool)} yet, and it is prioritized in the posting.`,
           severity: sev,
           weight: -toolPenaltyAmt,
         },
       })
     }
 
-    for (const tool of preferredMissing) {
-      let sev: Severity = "medium"
-      const hasAdjacent = hasAdjacentToolProof(profileTools, tool)
-      if (hasAdjacent) sev = downgradeSeverity(sev)
-
-      // Preferred tools: subtract smaller amount
-      const toolPenaltyAmt = hasAdjacent ? 2 : 4
-      penalties.push({
-        key: "missing_core_capability_direct_proof",
-        amount: toolPenaltyAmt,
-        note: `Missing preferred tool: ${tool}`,
-        risk: {
-          code: "RISK_MISSING_TOOLS",
-          job_fact: `Posting lists ${tool} as preferred.`,
-          profile_fact: profileTools.length ? `Profile tools: ${profileTools.join(", ")}.` : null,
-          risk: `You have not shown ${tool} yet, and it is called out in the posting.`,
-          severity: sev,
-          weight: -toolPenaltyAmt,
-        },
+    // A preferred tool is not a gap: it never costs points or lowers the
+    // decision (DEF-067, Peri 2026-12-10). One low note names them all, so
+    // the candidate can add any they have used.
+    if (preferredMissing.length) {
+      const list = preferredMissing.length === 1
+        ? preferredMissing[0]
+        : `${preferredMissing.slice(0, -1).join(", ")} and ${preferredMissing[preferredMissing.length - 1]}`
+      riskOnlyCodes.push({
+        code: "RISK_MISSING_TOOLS",
+        job_fact: `Posting lists ${list} as preferred.`,
+        profile_fact: profileTools.length ? `Profile tools: ${profileTools.join(", ")}.` : null,
+        risk: `Preferred, not required. If you have used ${list}, add it to your résumé.`,
+        severity: "low",
+        weight: 0,
       })
     }
   }

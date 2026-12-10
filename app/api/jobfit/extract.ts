@@ -2827,6 +2827,10 @@ function extractToolMentions(text: string): string[] {
   for (const [canonical, aliases] of Object.entries(TOOL_ALIASES)) {
     if (aliases.some((alias) => includesPhrase(t, alias))) out.add(canonical)
   }
+  // "GCP" next to ICH / clinical wording is Good Clinical Practice, not
+  // Google Cloud (C024 corpus: a Clinical Research Associate was flagged
+  // for missing Google Cloud).
+  if (out.has("gcp") && !includesPhrase(t, "google cloud") && /\b(good clinical practice|ich|clinical)\b/i.test(t)) out.delete("gcp")
 
   const core = asStringArray((POLICY as any)?.tools?.core)
   const preferred = asStringArray((POLICY as any)?.tools?.preferred)
@@ -3636,22 +3640,79 @@ function detectAnalytics(jobText: string, tags: FunctionTag[], jobUnits: JobRequ
 //   - excel: flaggable only when the line names it ("Microsoft Excel", or bare
 //     "excel" used as a noun) — not via an office-suite expansion, and not when
 //     the line is "able to excel in a fast-paced environment"
+// Apps a suite name expands to ("Google Workspace", "Adobe Creative Cloud").
+// The suite asks for the family, not each app, so an app is flaggable only
+// when the posting names it (DEF-067: "familiar with some of the Adobe
+// Creative Cloud" flagged InDesign for a Photoshop + Illustrator candidate).
+const SUITE_MEMBER_TOOLS = new Set(["google sheets", "google docs", "google slides", "photoshop", "illustrator", "indesign"])
+
 function flaggableToolsFromLine(line: string, tools: string[]): string[] {
   const t = norm(line)
   const excelNamed = /\b(?:microsoft|ms)\s+excel\b/i.test(t) || bareExcelIsTool(t)
   return tools.filter((tool) => {
     if (NON_DIFFERENTIATING_JOB_TOOLS.has(tool)) return false
     if (tool === "excel") return excelNamed
+    if (SUITE_MEMBER_TOOLS.has(tool)) return t.includes(tool)
     return true
   })
 }
 
-function extractToolRequirements(jobTextRaw: string): { required: string[]; preferred: string[]; flaggable: string[] } {
+// How a posting asks for a tool (DEF-067, Peri 2026-12-10). Only a required
+// tool is a gap that costs points; a preferred one is a low heads-up.
+//   1. A bonus clause ("Tableau is a plus", "Bonus: ... R") is never a gap.
+//   2. Clause wording decides first: "required" / "must" / "minimum" make it
+//      required; "preferred" / "ideally" / "a plus" make it preferred.
+//   3. Otherwise the section heading decides: Required / Minimum / Must-have
+//      qualifications make it required; Preferred / Nice-to-have make it
+//      preferred. "Proficient in" or "experience with" alone, under a plain
+//      "Qualifications" heading or none, is preferred.
+//   4. A tool the duties name ("Build reports in Tableau") and the
+//      qualifications also name is required, however the ask is worded.
+const TOOL_SOFT_SECTION = /preferred|nice|bonus|plus|ideal|standing out|successful|desired|additional/i
+const TOOL_HARD_SECTION = /required|requirements|minimum|basic|must/i
+const TOOL_SOFT_WORDS = /\b(preferred|preferably|ideally|desired|desirable|helpful|advantageous|an advantage|a plus|plus|nice[- ]to[- ]haves?|bonus|not required)\b/i
+const TOOL_HARD_WORDS = /\b(required|requires?|must|minimum|mandatory|essential)\b/i
+
+type ToolSection = "duties" | "hard" | "soft" | "quals" | "other"
+
+function toolSectionOfLines(jobTextRaw: string, lines: string[]): ToolSection[] {
+  const squash = (s: string) => norm(s).replace(/[^a-z0-9]+/g, " ").trim()
+  const sections = segmentJobText(jobTextRaw).map((s) => {
+    const header = s.headerText ?? ""
+    const kind: ToolSection =
+      s.kind === "responsibilities"
+        ? "duties"
+        : s.kind === "qualifications"
+          ? TOOL_SOFT_SECTION.test(header)
+            ? "soft"
+            : TOOL_HARD_SECTION.test(header)
+              ? "hard"
+              : "quals"
+          : "other"
+    return { kind, text: squash(s.lines.join("\n")) }
+  })
+  return lines.map((line) => {
+    const l = squash(line)
+    if (!l) return "other"
+    return sections.find((s) => s.text.includes(l))?.kind ?? "other"
+  })
+}
+
+function extractToolRequirements(jobTextRaw: string): { required: string[]; preferred: string[]; flaggable: string[]; alternatives: string[][] } {
   const lines = splitEvidenceLines(jobTextRaw)
   const required = new Set<string>()
   const preferred = new Set<string>()
   const flaggable = new Set<string>()
+  // Flaggable on some line if bonus wording is ignored: a duty tool that the
+  // qualifications only call "a plus" is still flagged once rule 4 applies.
+  const flaggableAnyMention = new Set<string>()
+  const dutyTools = new Set<string>()
+  const askedTools = new Set<string>()
+  // "Excel, Power BI, SQL or other database programs": any one of these
+  // meets the ask, so a candidate with SQL is not missing Excel (DEF-067).
+  const alternatives: string[][] = []
   const internSections = internPostingSections(lines)
+  const sectionOf = toolSectionOfLines(jobTextRaw, lines)
 
   for (const [lineIdx, line] of lines.entries()) {
     const tools = extractToolMentions(line)
@@ -3672,10 +3733,10 @@ function extractToolRequirements(jobTextRaw: string): { required: string[]; pref
     const plainTools = new Set(clauses.filter((c) => !isBonus(c)).flatMap((c) => extractToolMentions(c)))
     const bonusTools = new Set(clauses.filter(isBonus).flatMap((c) => extractToolMentions(c)))
     for (const tool of flaggableToolsFromLine(line, tools)) {
+      flaggableAnyMention.add(tool)
       if (bonusTools.has(tool) && !plainTools.has(tool)) continue
       flaggable.add(tool)
     }
-    const requiredLine = /\b(required|must have|proficient|experience with|required qualifications)\b/i.test(line)
 
     // Template / boilerplate guard: when a SINGLE line mentions 4+ tools
     // AND uses generic "computer skills / familiarity with / including /
@@ -3684,17 +3745,56 @@ function extractToolRequirements(jobTextRaw: string): { required: string[]; pref
     // requirements. Example: "Technologically proficient with strong
     // computer skills, including Microsoft Office Suite, Adobe Creative
     // Suite, CRM systems" (Richemont Legal Intern). A legal intern does
-    // not actually need Adobe Creative Suite or CRM — that's the
-    // company's catch-all boilerplate. Demote everything on the line
-    // from required to preferred so RISK_MISSING_TOOLS doesn't fire.
+    // not actually need Adobe Creative Suite or CRM. Everything on the
+    // line stays preferred.
     const isBoilerplateList =
       tools.length >= 4 &&
       /\b(computer skills|technologically proficient|familiarity with|such as|e\.g\.|including)\b/i.test(line)
 
+    // Grouped per sentence, keeping parentheses, so an example joins the
+    // tool it illustrates: "CRM applications (e.g., Salesforce)" is one ask.
+    for (const c of line.split(/;|\.\s+/)) {
+      const group = extractToolMentions(c)
+      if (group.length >= 2 && /\b(or|one of|any of|some of|similar|equivalent|comparable|e\.g\.?|such as|for example)(?=\W|$)/i.test(c)) alternatives.push(group)
+    }
+    // A suite named as such ("Adobe Creative Cloud") is one ask.
+    for (const c of clauses) {
+      if (/\b(adobe creative cloud|creative cloud|adobe creative suite|creative suite)\b/i.test(c)) alternatives.push(["photoshop", "illustrator", "indesign"])
+      if (/\b(google workspace|g ?suite)\b/i.test(c)) alternatives.push(["google sheets", "google docs", "google slides"])
+    }
+
+    const section = sectionOf[lineIdx]
     for (const tool of tools) {
-      if (requiredLine && !isBoilerplateList) required.add(tool)
+      if (section === "duties") {
+        dutyTools.add(tool)
+        preferred.add(tool)
+        continue
+      }
+      if (section === "hard" || section === "soft" || section === "quals") askedTools.add(tool)
+      if (isBoilerplateList || (bonusTools.has(tool) && !plainTools.has(tool))) {
+        preferred.add(tool)
+        continue
+      }
+      const clause = clauses.find((c) => extractToolMentions(c).includes(tool)) ?? line
+      const isRequired = TOOL_SOFT_WORDS.test(clause)
+        ? false
+        : TOOL_HARD_WORDS.test(clause)
+          ? true
+          : TOOL_SOFT_WORDS.test(line)
+            ? false
+            : TOOL_HARD_WORDS.test(line)
+              ? true
+              : section === "hard"
+      if (isRequired) required.add(tool)
       else preferred.add(tool)
     }
+  }
+
+  // Rule 4: named in the duties and asked for in the qualifications.
+  for (const tool of dutyTools) {
+    if (!askedTools.has(tool)) continue
+    required.add(tool)
+    if (flaggableAnyMention.has(tool)) flaggable.add(tool)
   }
 
   for (const tool of Array.from(required)) preferred.delete(tool)
@@ -3703,6 +3803,7 @@ function extractToolRequirements(jobTextRaw: string): { required: string[]; pref
     required: Array.from(required),
     preferred: Array.from(preferred),
     flaggable: Array.from(flaggable),
+    alternatives,
   }
 }
 
@@ -5517,7 +5618,7 @@ export function extractJobSignals(
   const isContract = includesAny(normalized, contractKeywords)
   const isHourly = includesAny(normalized, hourlyKeywords) || /\$\s*\d+(\.\d+)?\s*\/\s*(hr|hour)\b/i.test(jobTextRaw)
 
-  const { required, preferred, flaggable: flaggableTools } = extractToolRequirements(jobTextRaw)
+  const { required, preferred, flaggable: flaggableTools, alternatives: toolAlternatives } = extractToolRequirements(jobTextRaw)
 
   // Training program detection — if the job describes skills the candidate WILL LEARN
   // rather than skills they must already have, flag it so scoring can apply a softer posture.
@@ -5897,6 +5998,7 @@ return {
     targetsStudents,
     requiredTools: required,
     flaggableTools,
+    toolAlternatives,
     preferredTools: preferred,
     isSeniorRole: isSeniorRole,
     isTrainingProgram: isTrainingProgram,

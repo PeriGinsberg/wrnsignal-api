@@ -168,7 +168,7 @@ export const POLICY: JobFitPolicy = {
       label: "Missing core tool",
       severity: 3,
       multiplier: 2.2,
-      maxStackCount: 3,
+      maxStackCount: 2, // at most two missing required tools count (-16)
     },
     missing_preferred_tool: {
       label: "Missing preferred tool",

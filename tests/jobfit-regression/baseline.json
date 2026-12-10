@@ -265,6 +265,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 10,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -760,6 +761,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -1113,6 +1115,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -1485,6 +1488,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 1,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -1845,6 +1849,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -2579,12 +2584,12 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -3.9199999999999995
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -2638,6 +2643,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -2725,7 +2731,7 @@
         {
           "label": "penalty_sum",
           "points": -6,
-          "note": "5.6"
+          "note": "5.52"
         }
       ],
       "raw_score": 91,
@@ -3469,6 +3475,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -3567,8 +3574,8 @@
     "schema_version": 2,
     "id": "batch-40926h",
     "label": "40926h — Tatum Sperling / Public Relations Assistant",
-    "decision": "Apply",
-    "score": 93,
+    "decision": "Priority Apply",
+    "score": 97,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -4379,13 +4386,7 @@
         "match_key": "drafting_documentation"
       }
     ],
-    "risk_codes": [
-      {
-        "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
-      }
-    ],
+    "risk_codes": [],
     "scalars": {
       "job": {
         "analytics": {
@@ -4397,11 +4398,7 @@
         "credentialSponsored": false,
         "detectedDomain": null,
         "financeSubFamily": null,
-        "flaggableTools": [
-          "google docs",
-          "google sheets",
-          "google slides"
-        ],
+        "flaggableTools": [],
         "function_tags": [
           "brand_marketing",
           "communications_pr",
@@ -4443,6 +4440,13 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "google sheets",
+            "google docs",
+            "google slides"
+          ]
+        ],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -4515,26 +4519,26 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "penalty_sum",
-          "points": -4,
-          "note": "4"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 93,
-      "clamped_score": 93
+      "raw_score": 97,
+      "clamped_score": 97
     }
   },
   "batch-40926i": {
@@ -5144,6 +5148,7 @@
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -5873,6 +5878,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 1,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -6376,6 +6382,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 9,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -6746,6 +6753,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 7,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -7252,6 +7260,7 @@
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 8,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -7681,6 +7690,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -8208,6 +8218,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 8,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -8768,6 +8779,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -9506,14 +9518,14 @@
           "constrained": false,
           "mode": "unclear"
         },
-        "preferredTools": [],
-        "requiredLanguages": [],
-        "requiredLanguagesLine": null,
-        "requiredTools": [
+        "preferredTools": [
           "c++",
           "java",
           "python"
         ],
+        "requiredLanguages": [],
+        "requiredLanguagesLine": null,
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -9521,6 +9533,13 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "python",
+            "java",
+            "c++"
+          ]
+        ],
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -9951,6 +9970,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -10056,7 +10076,7 @@
     "id": "batch-40926s",
     "label": "40926s — Dimitri / Early Career Software Engineer",
     "decision": "Apply",
-    "score": 93,
+    "score": 95,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -10565,8 +10585,8 @@
     "risk_codes": [
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -10609,15 +10629,14 @@
           "mode": "hybrid"
         },
         "preferredTools": [
-          "figma"
-        ],
-        "requiredLanguages": [],
-        "requiredLanguagesLine": null,
-        "requiredTools": [
+          "figma",
           "node",
           "react",
           "typescript"
         ],
+        "requiredLanguages": [],
+        "requiredLanguagesLine": null,
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -10625,6 +10644,13 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "react",
+            "node",
+            "typescript"
+          ]
+        ],
         "yearsRequired": 1,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -10703,12 +10729,12 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
@@ -10717,12 +10743,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -4,
-          "note": "4"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 93,
-      "clamped_score": 93
+      "raw_score": 97,
+      "clamped_score": 95
     }
   },
   "batch-40926t": {
@@ -11140,6 +11166,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": true,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -11611,6 +11638,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -11716,7 +11744,7 @@
     "id": "retest-012-ryan",
     "label": "Ryan Rudnet vs Raymond James Client Service Associate",
     "decision": "Apply",
-    "score": 93,
+    "score": 89,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -12152,8 +12180,8 @@
     "risk_codes": [
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
+        "severity": "high",
+        "weight": -8
       }
     ],
     "scalars": {
@@ -12197,12 +12225,13 @@
           "mode": "in_person"
         },
         "preferredTools": [
-          "crm",
           "excel"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [],
+        "requiredTools": [
+          "crm"
+        ],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -12210,6 +12239,7 @@
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -12297,12 +12327,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -4,
-          "note": "4"
+          "points": -8,
+          "note": "8"
         }
       ],
-      "raw_score": 93,
-      "clamped_score": 93
+      "raw_score": 89,
+      "clamped_score": 89
     }
   },
   "retest-013-ryan": {
@@ -12745,6 +12775,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -13233,6 +13264,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -13338,7 +13370,7 @@
     "id": "retest-emma-01",
     "label": "Emma Stein (UF sophomore pre-law) vs Richemont Legal Intern",
     "decision": "Apply",
-    "score": 93,
+    "score": 95,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -13601,19 +13633,9 @@
         "weight": 0
       },
       {
-        "code": "RISK_MISSING_PROOF",
-        "severity": "medium",
-        "weight": 0
-      },
-      {
-        "code": "RISK_MISSING_PROOF",
-        "severity": "medium",
-        "weight": 0
-      },
-      {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -13628,10 +13650,7 @@
         "detectedDomain": null,
         "financeSubFamily": null,
         "flaggableTools": [
-          "crm",
-          "illustrator",
-          "indesign",
-          "photoshop"
+          "crm"
         ],
         "function_tags": [
           "communications_pr",
@@ -13674,6 +13693,13 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": true,
+        "toolAlternatives": [
+          [
+            "photoshop",
+            "illustrator",
+            "indesign"
+          ]
+        ],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -13742,12 +13768,12 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
@@ -13756,12 +13782,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -4,
-          "note": "4"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 93,
-      "clamped_score": 93
+      "raw_score": 97,
+      "clamped_score": 95
     }
   },
   "retest-reece-01": {
@@ -14262,6 +14288,7 @@
         "softCredentialDetail": null,
         "targetsStudents": false,
         "territoryUndisclosed": true,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -14822,8 +14849,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       },
       {
         "code": "RISK_SENIORITY_MISMATCH",
@@ -14871,15 +14898,15 @@
           "constrained": false,
           "mode": "in_person"
         },
-        "preferredTools": [],
-        "requiredLanguages": [],
-        "requiredLanguagesLine": null,
-        "requiredTools": [
+        "preferredTools": [
           "excel",
           "powerpoint",
           "salesforce",
           "word"
         ],
+        "requiredLanguages": [],
+        "requiredLanguagesLine": null,
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -14887,6 +14914,7 @@
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 4,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -14961,11 +14989,11 @@
         },
         {
           "label": "penalty_sum",
-          "points": -19,
-          "note": "19"
+          "points": -11,
+          "note": "11"
         }
       ],
-      "raw_score": 78,
+      "raw_score": 86,
       "clamped_score": 74
     }
   },
@@ -15156,12 +15184,12 @@
           "constrained": false,
           "mode": "unclear"
         },
-        "preferredTools": [
-          "excel"
-        ],
+        "preferredTools": [],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [],
+        "requiredTools": [
+          "excel"
+        ],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -15169,6 +15197,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -15902,6 +15931,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -15995,18 +16025,10 @@
     "id": "synthetic-0410aa",
     "label": "[synthetic] 0410aa — Amara Johnson / (no title)",
     "decision": "Pass",
-    "score": 35,
+    "score": 39,
     "gateType": "force_pass",
     "traceMissing": false,
     "requirement_units": [
-      {
-        "id": "789e967e02ff3690",
-        "key": "gcp",
-        "kind": "tool",
-        "strength": 5,
-        "label": "gcp tool usage",
-        "requiredness": "supporting"
-      },
       {
         "id": "a12942c1d3ceee31",
         "key": "clinical_patient_work",
@@ -16225,11 +16247,6 @@
         "code": "RISK_LIMITED_MATCH_EVIDENCE",
         "severity": "medium",
         "weight": 0
-      },
-      {
-        "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
       }
     ],
     "scalars": {
@@ -16243,9 +16260,7 @@
         "credentialSponsored": false,
         "detectedDomain": "clinical",
         "financeSubFamily": null,
-        "flaggableTools": [
-          "gcp"
-        ],
+        "flaggableTools": [],
         "function_tags": [
           "communications_pr",
           "data_analytics_bi",
@@ -16270,9 +16285,7 @@
           "constrained": false,
           "mode": "unclear"
         },
-        "preferredTools": [
-          "gcp"
-        ],
+        "preferredTools": [],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
         "requiredTools": [],
@@ -16283,6 +16296,7 @@
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -16360,12 +16374,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -4,
-          "note": "4"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 35,
-      "clamped_score": 35
+      "raw_score": 39,
+      "clamped_score": 39
     }
   },
   "synthetic-0410ab": {
@@ -16373,7 +16387,7 @@
     "id": "synthetic-0410ab",
     "label": "[synthetic] 0410ab — Nathan Chen / (no title)",
     "decision": "Pass",
-    "score": 43,
+    "score": 38,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -16808,12 +16822,12 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -16868,6 +16882,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -16953,12 +16968,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -10,
-          "note": "10"
+          "points": -14,
+          "note": "14.399999999999999"
         }
       ],
-      "raw_score": 43,
-      "clamped_score": 43
+      "raw_score": 38,
+      "clamped_score": 38
     }
   },
   "synthetic-0410ac": {
@@ -17260,6 +17275,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -17354,7 +17370,7 @@
     "id": "synthetic-0410ad",
     "label": "[synthetic] 0410ad — Devon Carter / (no title)",
     "decision": "Pass",
-    "score": 54,
+    "score": 53,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -17719,7 +17735,7 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_PROOF",
@@ -17733,8 +17749,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -17783,14 +17799,13 @@
           "mode": "unclear"
         },
         "preferredTools": [
+          "amplitude",
+          "mixpanel",
           "sql"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [
-          "amplitude",
-          "mixpanel"
-        ],
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -17798,6 +17813,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -17874,11 +17890,11 @@
         {
           "label": "penalty_sum",
           "points": -8,
-          "note": "8"
+          "note": "8.399999999999999"
         }
       ],
-      "raw_score": 54,
-      "clamped_score": 54
+      "raw_score": 53,
+      "clamped_score": 53
     }
   },
   "synthetic-0410ae": {
@@ -18521,6 +18537,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": true,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -18616,8 +18633,8 @@
     "schema_version": 2,
     "id": "synthetic-0410af",
     "label": "[synthetic] 0410af — Priya Nair / (no title)",
-    "decision": "Review",
-    "score": 74,
+    "decision": "Apply",
+    "score": 89,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -19274,7 +19291,7 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_PROOF",
@@ -19283,8 +19300,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -19333,18 +19350,18 @@
           "mode": "remote"
         },
         "preferredTools": [
-          "c++",
+          "aws",
+          "docker",
+          "gcp",
           "git",
-          "java",
-          "python"
+          "kubernetes"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
         "requiredTools": [
-          "aws",
-          "docker",
-          "gcp",
-          "kubernetes"
+          "c++",
+          "java",
+          "python"
         ],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
@@ -19353,6 +19370,18 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "python",
+            "java",
+            "c++"
+          ],
+          [
+            "python",
+            "java",
+            "c++"
+          ]
+        ],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -19436,16 +19465,16 @@
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Review"
+          "note": "Apply"
         },
         {
           "label": "penalty_sum",
           "points": -8,
-          "note": "8"
+          "note": "8.399999999999999"
         }
       ],
       "raw_score": 89,
-      "clamped_score": 74
+      "clamped_score": 89
     }
   },
   "synthetic-0410ag": {
@@ -20260,10 +20289,7 @@
         "financeSubFamily": null,
         "flaggableTools": [
           "excel",
-          "google analytics",
-          "illustrator",
-          "indesign",
-          "photoshop"
+          "google analytics"
         ],
         "function_tags": [
           "brand_marketing",
@@ -20310,6 +20336,13 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "photoshop",
+            "illustrator",
+            "indesign"
+          ]
+        ],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -20849,14 +20882,13 @@
         "preferredTools": [
           "ansys",
           "catia",
+          "matlab",
+          "python",
           "solidworks"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [
-          "matlab",
-          "python"
-        ],
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -20864,6 +20896,16 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "solidworks",
+            "catia"
+          ],
+          [
+            "python",
+            "matlab"
+          ]
+        ],
         "yearsRequired": 1,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -21739,6 +21781,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -22651,6 +22694,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": true,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -23190,6 +23234,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 7,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -23286,7 +23331,7 @@
     "id": "synthetic-0410al",
     "label": "[synthetic] 0410al — Nathan Chen / (no title)",
     "decision": "Pass",
-    "score": 15,
+    "score": 14,
     "gateType": "force_pass",
     "traceMissing": false,
     "requirement_units": [
@@ -23621,7 +23666,7 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_PROOF",
@@ -23635,8 +23680,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       },
       {
         "code": "RISK_SENIORITY_MISMATCH",
@@ -23687,17 +23732,16 @@
           "mode": "remote"
         },
         "preferredTools": [
+          "aws",
+          "azure",
+          "gcp",
           "java",
           "kubernetes",
           "python"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [
-          "aws",
-          "azure",
-          "gcp"
-        ],
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -23705,6 +23749,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 8,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -23788,11 +23833,11 @@
         {
           "label": "penalty_sum",
           "points": -22,
-          "note": "22"
+          "note": "22.4"
         }
       ],
-      "raw_score": 15,
-      "clamped_score": 15
+      "raw_score": 14,
+      "clamped_score": 14
     }
   },
   "synthetic-0410am": {
@@ -24819,14 +24864,13 @@
           "mode": "unclear"
         },
         "preferredTools": [
-          "excel"
-        ],
-        "requiredLanguages": [],
-        "requiredLanguagesLine": null,
-        "requiredTools": [
+          "excel",
           "sql",
           "tableau"
         ],
+        "requiredLanguages": [],
+        "requiredLanguagesLine": null,
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": true,
@@ -24834,6 +24878,12 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "sql",
+            "tableau"
+          ]
+        ],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -25397,6 +25447,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 5,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -25491,8 +25542,8 @@
     "schema_version": 2,
     "id": "synthetic-0410b",
     "label": "[synthetic] 0410b — Priya Nair / (no title)",
-    "decision": "Apply",
-    "score": 78,
+    "decision": "Review",
+    "score": 73,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -26256,12 +26307,12 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -26313,18 +26364,18 @@
         "preferredTools": [
           "aws",
           "azure",
-          "c++",
           "docker",
           "gcp",
           "git",
-          "java",
           "kubernetes",
-          "python"
+          "react"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
         "requiredTools": [
-          "react"
+          "c++",
+          "java",
+          "python"
         ],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
@@ -26333,6 +26384,23 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "python",
+            "java",
+            "c++"
+          ],
+          [
+            "python",
+            "java",
+            "c++"
+          ],
+          [
+            "aws",
+            "azure",
+            "gcp"
+          ]
+        ],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -26404,26 +26472,26 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Review"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Review"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Apply"
+          "note": "Review"
         },
         {
           "label": "penalty_sum",
-          "points": -4,
-          "note": "4"
+          "points": -8,
+          "note": "8.399999999999999"
         }
       ],
-      "raw_score": 78,
-      "clamped_score": 78
+      "raw_score": 73,
+      "clamped_score": 73
     }
   },
   "synthetic-0410c": {
@@ -27163,10 +27231,7 @@
         "financeSubFamily": null,
         "flaggableTools": [
           "excel",
-          "google analytics",
-          "illustrator",
-          "indesign",
-          "photoshop"
+          "google analytics"
         ],
         "function_tags": [
           "brand_marketing",
@@ -27196,16 +27261,15 @@
           "mode": "unclear"
         },
         "preferredTools": [
-          "excel"
-        ],
-        "requiredLanguages": [],
-        "requiredLanguagesLine": null,
-        "requiredTools": [
+          "excel",
           "google analytics",
           "illustrator",
           "indesign",
           "photoshop"
         ],
+        "requiredLanguages": [],
+        "requiredLanguagesLine": null,
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -27213,6 +27277,18 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "photoshop",
+            "illustrator",
+            "indesign"
+          ],
+          [
+            "photoshop",
+            "illustrator",
+            "indesign"
+          ]
+        ],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -27315,7 +27391,7 @@
     "id": "synthetic-0410d",
     "label": "[synthetic] 0410d — Aiden Park / (no title)",
     "decision": "Apply",
-    "score": 83,
+    "score": 91,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -27752,11 +27828,6 @@
         "code": "RISK_MISSING_PROOF",
         "severity": "medium",
         "weight": 0
-      },
-      {
-        "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
       }
     ],
     "scalars": {
@@ -27801,15 +27872,14 @@
           "mode": "unclear"
         },
         "preferredTools": [
+          "abaqus",
+          "ansys",
           "catia",
           "solidworks"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [
-          "abaqus",
-          "ansys"
-        ],
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -27817,6 +27887,12 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "ansys",
+            "abaqus"
+          ]
+        ],
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -27902,12 +27978,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -8,
-          "note": "8"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 83,
-      "clamped_score": 83
+      "raw_score": 91,
+      "clamped_score": 91
     }
   },
   "synthetic-0410e": {
@@ -28559,6 +28635,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -29597,6 +29674,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": true,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -29697,7 +29775,7 @@
     "id": "synthetic-0410g",
     "label": "[synthetic] 0410g — Amara Johnson / (no title)",
     "decision": "Review",
-    "score": 62,
+    "score": 66,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -29987,8 +30065,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
+        "severity": "low",
+        "weight": 0
       },
       {
         "code": "RISK_SENIORITY_MISMATCH",
@@ -30035,13 +30113,13 @@
           "constrained": false,
           "mode": "hybrid"
         },
-        "preferredTools": [],
-        "requiredLanguages": [],
-        "requiredLanguagesLine": null,
-        "requiredTools": [
+        "preferredTools": [
           "excel",
           "tableau"
         ],
+        "requiredLanguages": [],
+        "requiredLanguagesLine": null,
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -30049,6 +30127,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 4,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -30131,12 +30210,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -15,
-          "note": "15"
+          "points": -11,
+          "note": "11"
         }
       ],
-      "raw_score": 62,
-      "clamped_score": 62
+      "raw_score": 66,
+      "clamped_score": 66
     }
   },
   "synthetic-0410h": {
@@ -30144,7 +30223,7 @@
     "id": "synthetic-0410h",
     "label": "[synthetic] 0410h — Nathan Chen / (no title)",
     "decision": "Pass",
-    "score": 27,
+    "score": 22,
     "gateType": "force_pass",
     "traceMissing": false,
     "requirement_units": [
@@ -30549,7 +30628,7 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_PROOF",
@@ -30563,8 +30642,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
+        "severity": "low",
+        "weight": 0
       },
       {
         "code": "RISK_SENIORITY_MISMATCH",
@@ -30632,6 +30711,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 10,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -30714,12 +30794,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -24,
-          "note": "24"
+          "points": -28,
+          "note": "28.4"
         }
       ],
-      "raw_score": 27,
-      "clamped_score": 27
+      "raw_score": 22,
+      "clamped_score": 22
     }
   },
   "synthetic-0410i": {
@@ -30727,7 +30807,7 @@
     "id": "synthetic-0410i",
     "label": "[synthetic] 0410i — Isabella Martinez / (no title)",
     "decision": "Pass",
-    "score": 38,
+    "score": 37,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -30930,12 +31010,12 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -30981,15 +31061,14 @@
           "mode": "remote"
         },
         "preferredTools": [
+          "aws",
+          "azure",
           "react",
           "sql"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [
-          "aws",
-          "azure"
-        ],
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -30997,6 +31076,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 5,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -31079,11 +31159,11 @@
         {
           "label": "penalty_sum",
           "points": -8,
-          "note": "8"
+          "note": "8.399999999999999"
         }
       ],
-      "raw_score": 38,
-      "clamped_score": 38
+      "raw_score": 37,
+      "clamped_score": 37
     }
   },
   "synthetic-0410j": {
@@ -31091,7 +31171,7 @@
     "id": "synthetic-0410j",
     "label": "[synthetic] 0410j — Devon Carter / (no title)",
     "decision": "Pass",
-    "score": 8,
+    "score": 7,
     "gateType": "force_pass",
     "traceMissing": false,
     "requirement_units": [
@@ -31330,12 +31410,12 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       },
       {
         "code": "RISK_SENIORITY_MISMATCH",
@@ -31386,16 +31466,15 @@
           "mode": "hybrid"
         },
         "preferredTools": [
+          "aws",
+          "azure",
+          "gcp",
           "java",
           "python"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [
-          "aws",
-          "azure",
-          "gcp"
-        ],
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -31403,6 +31482,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 7,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -31480,11 +31560,11 @@
         {
           "label": "penalty_sum",
           "points": -22,
-          "note": "22"
+          "note": "22.4"
         }
       ],
-      "raw_score": 8,
-      "clamped_score": 8
+      "raw_score": 7,
+      "clamped_score": 7
     }
   },
   "synthetic-0410k": {
@@ -32162,6 +32242,7 @@
         "salesSubFamily": "saas_tech",
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -32332,14 +32413,6 @@
         "strength": 5,
         "label": "Nursing / Clinical",
         "requiredness": "supporting"
-      },
-      {
-        "id": "fc16cc3ee224358f",
-        "key": "gcp",
-        "kind": "tool",
-        "strength": 5,
-        "label": "gcp tool usage",
-        "requiredness": "supporting"
       }
     ],
     "profile_evidence_units": [
@@ -32419,13 +32492,6 @@
         "kind": "tool",
         "strength": 4,
         "label": "sql tool usage"
-      },
-      {
-        "id": "56f33521291dcff2",
-        "key": "gcp",
-        "kind": "tool",
-        "strength": 7,
-        "label": "gcp tool usage"
       },
       {
         "id": "5860c2db540231ef",
@@ -32928,15 +32994,6 @@
         "weight": 93,
         "coverageScore": 79,
         "match_kind": "tool",
-        "match_key": "gcp",
-        "job_unit_key": "gcp",
-        "profile_unit_id": "56f33521291dcff2"
-      },
-      {
-        "match_strength": "direct",
-        "weight": 93,
-        "coverageScore": 79,
-        "match_kind": "tool",
         "match_key": "python",
         "job_unit_key": "python",
         "profile_unit_id": "0465631a639c6492"
@@ -33030,7 +33087,6 @@
         "detectedDomain": "clinical",
         "financeSubFamily": null,
         "flaggableTools": [
-          "gcp",
           "python",
           "r"
         ],
@@ -33061,7 +33117,6 @@
           "mode": "unclear"
         },
         "preferredTools": [
-          "gcp",
           "python",
           "r"
         ],
@@ -33075,6 +33130,12 @@
         "salesSubFamily": "other_sales",
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "python",
+            "r"
+          ]
+        ],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -33132,7 +33193,6 @@
         "targetRolesRaw": "clinical research associate, clinical data analyst, biostatistician",
         "tools": [
           "excel",
-          "gcp",
           "java",
           "powerpoint",
           "python",
@@ -33167,7 +33227,7 @@
           "note": "0"
         }
       ],
-      "raw_score": 70,
+      "raw_score": 68,
       "clamped_score": 55
     }
   },
@@ -33731,6 +33791,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -34232,6 +34293,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 5,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -34329,7 +34391,7 @@
     "id": "synthetic-0410o",
     "label": "[synthetic] 0410o — Sofia Ramirez / (no title)",
     "decision": "Pass",
-    "score": 42,
+    "score": 41,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -34732,7 +34794,7 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_PROOF",
@@ -34746,8 +34808,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -34790,12 +34852,12 @@
           "constrained": false,
           "mode": "unclear"
         },
-        "preferredTools": [],
-        "requiredLanguages": [],
-        "requiredLanguagesLine": null,
-        "requiredTools": [
+        "preferredTools": [
           "jira"
         ],
+        "requiredLanguages": [],
+        "requiredLanguagesLine": null,
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -34803,6 +34865,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -34883,11 +34946,11 @@
         {
           "label": "penalty_sum",
           "points": -15,
-          "note": "15"
+          "note": "15.399999999999999"
         }
       ],
-      "raw_score": 42,
-      "clamped_score": 42
+      "raw_score": 41,
+      "clamped_score": 41
     }
   },
   "synthetic-0410p": {
@@ -35597,13 +35660,12 @@
           "mode": "unclear"
         },
         "preferredTools": [
-          "excel"
+          "excel",
+          "powerpoint"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [
-          "powerpoint"
-        ],
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": true,
@@ -35611,6 +35673,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -35704,7 +35767,7 @@
     "id": "synthetic-0410q",
     "label": "[synthetic] 0410q — Amara Johnson / (no title)",
     "decision": "Pass",
-    "score": 31,
+    "score": 30,
     "gateType": "force_pass",
     "traceMissing": false,
     "requirement_units": [
@@ -35969,12 +36032,12 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -36026,16 +36089,15 @@
           "aws",
           "azure",
           "c++",
+          "docker",
           "gcp",
           "java",
+          "kubernetes",
           "python"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [
-          "docker",
-          "kubernetes"
-        ],
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -36043,6 +36105,13 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "python",
+            "java",
+            "c++"
+          ]
+        ],
         "yearsRequired": 3,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -36124,11 +36193,11 @@
         {
           "label": "penalty_sum",
           "points": -8,
-          "note": "8"
+          "note": "8.399999999999999"
         }
       ],
-      "raw_score": 31,
-      "clamped_score": 31
+      "raw_score": 30,
+      "clamped_score": 30
     }
   },
   "synthetic-0410r": {
@@ -36136,7 +36205,7 @@
     "id": "synthetic-0410r",
     "label": "[synthetic] 0410r — Nathan Chen / (no title)",
     "decision": "Review",
-    "score": 61,
+    "score": 69,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -36960,8 +37029,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -37005,15 +37074,14 @@
           "mode": "unclear"
         },
         "preferredTools": [
+          "crm",
           "excel",
           "powerpoint",
           "word"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [
-          "crm"
-        ],
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -37021,6 +37089,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -37106,12 +37175,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -8,
-          "note": "8"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 61,
-      "clamped_score": 61
+      "raw_score": 69,
+      "clamped_score": 69
     }
   },
   "synthetic-0410s": {
@@ -37119,7 +37188,7 @@
     "id": "synthetic-0410s",
     "label": "[synthetic] 0410s — Isabella Martinez / (no title)",
     "decision": "Pass",
-    "score": 20,
+    "score": 19,
     "gateType": "force_pass",
     "traceMissing": false,
     "requirement_units": [
@@ -37307,7 +37376,7 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_PROOF",
@@ -37321,8 +37390,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -37366,15 +37435,14 @@
           "mode": "unclear"
         },
         "preferredTools": [
+          "abaqus",
+          "ansys",
           "catia",
           "solidworks"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [
-          "abaqus",
-          "ansys"
-        ],
+        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -37382,6 +37450,12 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "solidworks",
+            "catia"
+          ]
+        ],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -37464,11 +37538,11 @@
         {
           "label": "penalty_sum",
           "points": -8,
-          "note": "8"
+          "note": "8.399999999999999"
         }
       ],
-      "raw_score": 20,
-      "clamped_score": 20
+      "raw_score": 19,
+      "clamped_score": 19
     }
   },
   "synthetic-0410t": {
@@ -37703,6 +37777,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -38635,6 +38710,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -39004,6 +39080,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 2,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -40104,8 +40181,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "low",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -40158,14 +40235,14 @@
           "aws",
           "azure",
           "gcp",
-          "looker",
-          "python",
-          "r"
+          "git",
+          "looker"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
         "requiredTools": [
-          "git",
+          "python",
+          "r",
           "sql",
           "tableau"
         ],
@@ -40176,6 +40253,16 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "tableau",
+            "looker"
+          ],
+          [
+            "python",
+            "r"
+          ]
+        ],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -40253,7 +40340,7 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Pass"
+          "note": "Review"
         },
         {
           "label": "decision_after_gate",
@@ -40267,11 +40354,11 @@
         },
         {
           "label": "penalty_sum",
-          "points": -8,
-          "note": "8"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 59,
+      "raw_score": 67,
       "clamped_score": 55
     }
   },
@@ -40280,7 +40367,7 @@
     "id": "synthetic-0410x",
     "label": "[synthetic] 0410x — Aiden Park / (no title)",
     "decision": "Pass",
-    "score": 44,
+    "score": 31,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -40671,7 +40758,7 @@
       {
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
-        "weight": 0
+        "weight": -8.399999999999999
       },
       {
         "code": "RISK_MISSING_PROOF",
@@ -40680,8 +40767,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "medium",
-        "weight": -4
+        "severity": "high",
+        "weight": -8
       }
     ],
     "scalars": {
@@ -40696,10 +40783,7 @@
         "detectedDomain": null,
         "financeSubFamily": "asset_management",
         "flaggableTools": [
-          "figma",
-          "illustrator",
-          "indesign",
-          "photoshop"
+          "figma"
         ],
         "function_tags": [
           "consumer_insights_research",
@@ -40724,15 +40808,15 @@
           "constrained": false,
           "mode": "remote"
         },
-        "preferredTools": [
+        "preferredTools": [],
+        "requiredLanguages": [],
+        "requiredLanguagesLine": null,
+        "requiredTools": [
           "figma",
           "illustrator",
           "indesign",
           "photoshop"
         ],
-        "requiredLanguages": [],
-        "requiredLanguagesLine": null,
-        "requiredTools": [],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -40740,6 +40824,24 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [
+          [
+            "photoshop",
+            "illustrator",
+            "indesign"
+          ],
+          [
+            "figma",
+            "photoshop",
+            "illustrator",
+            "indesign"
+          ],
+          [
+            "photoshop",
+            "illustrator",
+            "indesign"
+          ]
+        ],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -40825,12 +40927,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -4,
-          "note": "4"
+          "points": -16,
+          "note": "16.4"
         }
       ],
-      "raw_score": 44,
-      "clamped_score": 44
+      "raw_score": 31,
+      "clamped_score": 31
     }
   },
   "synthetic-0410y": {
@@ -40838,7 +40940,7 @@
     "id": "synthetic-0410y",
     "label": "[synthetic] 0410y — Sofia Ramirez / (no title)",
     "decision": "Pass",
-    "score": 46,
+    "score": 48,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -41336,7 +41438,7 @@
       {
         "code": "RISK_MISSING_TOOLS",
         "severity": "low",
-        "weight": -2
+        "weight": 0
       }
     ],
     "scalars": {
@@ -41395,6 +41497,7 @@
         "salesSubFamily": null,
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 1,
         "bachelorRequired": false,
         "mbaRequired": false
@@ -41484,12 +41587,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -8,
-          "note": "8"
+          "points": -6,
+          "note": "6"
         }
       ],
-      "raw_score": 46,
-      "clamped_score": 46
+      "raw_score": 48,
+      "clamped_score": 48
     }
   },
   "synthetic-0410z": {
@@ -42098,12 +42201,13 @@
           "mode": "unclear"
         },
         "preferredTools": [
-          "crm",
           "salesforce"
         ],
         "requiredLanguages": [],
         "requiredLanguagesLine": null,
-        "requiredTools": [],
+        "requiredTools": [
+          "crm"
+        ],
         "requiresAdvisoryBackground": false,
         "requiresDomainIndustryExperience": false,
         "requiresFinancialModeling": false,
@@ -42111,6 +42215,7 @@
         "salesSubFamily": "saas_tech",
         "softCredentialDetail": null,
         "targetsStudents": false,
+        "toolAlternatives": [],
         "yearsRequired": 0,
         "bachelorRequired": false,
         "mbaRequired": false
