@@ -1041,8 +1041,12 @@ const CAPABILITY_RULES: CapabilityRule[] = [
     jobPhrases: [
       "post-sale",
       "post sale",
-      "follow-up",
-      "follow up",
+      // DEF-060 (C022): bare "follow-up" read "Ability to independently
+      // follow-up and complete tasks" as sales after-care.
+      ...["follow-up", "follow up"].map((phrase) => ({
+        phrase,
+        requiresNearby: ["customer", "customers", "client", "clients", "order", "orders", "account", "accounts", "sale", "sales", "purchase", "renewal", "buyer", "buyers"],
+      })),
       "replenishment",
       "implementation support",
       "customer support after purchase",
@@ -1273,7 +1277,9 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       "legal department",
       "legal team",
       "litigation",
-      "legislative",
+      // DEF-059 (C022): bare "legislative" read "Representative Lewis's
+      // legislative office is in Boston" as policy research.
+      { phrase: "legislative", requiresNearby: ["research", "analysis", "analyze", "bill", "bills", "policy", "policies", "testimony", "memo", "memos", "tracking", "monitor", "monitoring", "drafting"] },
       // Operational/EHS safety compliance (OSHA, DOT) is Operations work, not
       // legal/policy/regulatory practice — suppress the legal_regulatory tag.
       { phrase: "safety standards", negativeContext: ["osha", "dot", "workplace safety"] },
@@ -1347,6 +1353,29 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       negativeContext: ["about us", "our mission", "founded in", "equal opportunity", ...LEGAL_PETITION_CONTEXT],
     })),
     adjacentKeys: ["prospecting_pipeline_management", "policy_regulatory_research", "brand_messaging", "customer_service_guest_experience"],
+  },
+  {
+    // DEF-061 (C022): a legislative office's constituent work (casework,
+    // constituent inquiries, liaison with constituents and government offices)
+    // matched no capability, so a Legislative Aide posting read as empty and
+    // legislative outreach on the résumé counted for nothing.
+    key: "constituent_services",
+    label: "constituent services and government office liaison",
+    kind: "stakeholder",
+    functionTag: "operations_general",
+    profilePhrases: [
+      "constituent", "constituents", "constituent services", "casework", "caseworker",
+      "legislators", "legislator", "state senators", "state representatives", "senators and representatives",
+      "elected officials", "legislative outreach", "legislative office", "district office", "congressional office",
+      "public officials", "government officials",
+    ].map((phrase) => ({ phrase, negativeContext: ["coursework", "course"] })),
+    jobPhrases: [
+      "constituent inquiries", "constituent services", "constituent requests", "constituent casework",
+      "constituent concerns", "constituent outreach", "constituent relations", "constituent communications",
+      "casework", "liaison with constituents", "constituents",
+      "liaison with federal", "liaison with local", "government offices", "government agencies on behalf",
+    ].map((phrase) => ({ phrase, negativeContext: ["about us", "our mission", "founded in", "equal opportunity"] })),
+    adjacentKeys: ["community_organizing_advocacy", "customer_service_guest_experience", "stakeholder_coordination"],
   },
   {
     // Trademark / copyright / patent practice (C013). Without it an IP
