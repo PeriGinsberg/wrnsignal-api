@@ -2339,6 +2339,8 @@ const SECTION_HEADER_RULES: Array<{ pattern: RegExp; kind: SectionKind }> = [
   { pattern: /^job (duties|responsibilities|functions)$/, kind: "responsibilities" },
   { pattern: /^(role and responsibilities|duties and responsibilities)$/, kind: "responsibilities" },
   { pattern: /^what you('ll| will) achieve$/, kind: "responsibilities" },
+  // DEF-062 (C023, Christie's): "How You'll Make An Impact"
+  { pattern: /^how you('ll| will) make (an|your) impact$/, kind: "responsibilities" },
 
   // QUALIFICATIONS
   { pattern: /^(qualifications|requirements)$/, kind: "qualifications" },
@@ -2351,7 +2353,7 @@ const SECTION_HEADER_RULES: Array<{ pattern: RegExp; kind: SectionKind }> = [
   { pattern: /^(must have|nice to have|nice.to.have|must.have|must haves|nice.to.haves)$/, kind: "qualifications" },
   { pattern: /^(education|work experience|education\/previous experience|education\/experience|experience)$/, kind: "qualifications" },
   { pattern: /^(skill in|knowledge of|ability to)$/, kind: "qualifications" },
-  { pattern: /^what you('ll| will) bring$/, kind: "qualifications" },
+  { pattern: /^what you('ll| will) bring( to (the|our) (team|role|table))?$/, kind: "qualifications" },
   { pattern: /^what you need$/, kind: "qualifications" },
   // Internship programs (FOX, prod run 378022a7): the asks sit under
   // eligibility and "standing out" headers.
@@ -2368,6 +2370,7 @@ const SECTION_HEADER_RULES: Array<{ pattern: RegExp; kind: SectionKind }> = [
   { pattern: /^(your (internship|role) experience|internship experience)$/, kind: "overview" },
   { pattern: /^(opportunity|what we do)$/, kind: "overview" },
   { pattern: /^(areas|area) of (placement|focus)$/, kind: "overview" },
+  { pattern: /^why this (role|position|job|opportunity|programme|program) matters$/, kind: "overview" },
 
   // COMPANY — corporate-marketing headers that don't match the canonical
   // "About Us" / "Our Story" shape. Placed LAST so the specific rules
@@ -2381,6 +2384,8 @@ const SECTION_HEADER_RULES: Array<{ pattern: RegExp; kind: SectionKind }> = [
   // "being part of the team" rule below catches the most common offender
   // without the generic-rule blast radius.
   { pattern: /^being part of (the )?(team|company|family|crew)$/, kind: "company" },
+  { pattern: /^the company$/, kind: "company" },
+  { pattern: /^what('s| is) great about working (for|with|at|here)( us)?$/, kind: "benefits" },
 ]
 
 /**
@@ -3213,11 +3218,11 @@ function jobRuleStrength(
 // social media and content creation ideas") are what the intern will do, so
 // they are supporting, not must-have proof; lines under a "What You'll Gain"
 // header are what the intern will learn, so they are not requirements at all.
-// Returns null (no change) unless the posting is an internship AND has a
-// qualifications header.
-const INTERN_DUTIES_HEADER = /^\W*(job |key |primary |essential )?(duties|responsibilities|what you('ll| will) do|day[- ]to[- ]day)\b[^.]{0,30}:?\s*$/i
+// Returns null (no change) unless the posting is an internship or graduate /
+// training programme AND has a qualifications header.
+const INTERN_DUTIES_HEADER = /^\W*((job |key |primary |essential )?(duties|responsibilities|what you('ll| will) do|day[- ]to[- ]day)\b[^.]{0,30}|how you('ll| will) make (an|your) impact\b[^.]{0,20}):?\s*$/i
 const INTERN_GAIN_HEADER = /^\W*(what you('ll| will) (gain|learn|get)|what we offer|you('ll| will) gain|learning outcomes)\b[^.]{0,20}:?\s*$/i
-const INTERN_QUALS_HEADER = /^\W*((minimum |required |basic )?qualifications|requirements|what we('re| are) looking for|who you are|you (have|bring))\b[^.]{0,30}:?\s*$/i
+const INTERN_QUALS_HEADER = /^\W*((minimum |required |basic )?qualifications|requirements|what we('re| are) looking for|who you are|you (have|bring)|what you('ll| will) bring)\b[^.]{0,30}:?\s*$/i
 
 function internPostingSections(lines: string[]): Array<"duties" | "gain" | "other"> | null {
   const cleaned = lines.map(cleanLine)
@@ -3227,7 +3232,11 @@ function internPostingSections(lines: string[]): Array<"duties" | "gain" | "othe
   const isInternshipLine = (l: string) =>
     /\bintern(ship)?s?\b/i.test(l) &&
     !/\b(prior|previous|past|former|completed|relevant|one or more|at least (one|1|two|2))\b[^.]{0,25}\bintern(ship)?s?\b|\bintern(ship)?s? experience\b|\b(supervis\w*|manag\w*|mentor\w*|lead\w*|train\w*|oversee\w*|coordinat\w*)\b[^.]{0,20}\binterns\b/i.test(l)
-  if (!cleaned.some(isInternshipLine)) return null
+  // Graduate / training / rotational programmes hire the same way: the
+  // duties are what the trainee will be taught to do (C023, Christie's).
+  const isProgrammeLine = (l: string) =>
+    /\b(graduate (training )?(programme|program|scheme)|(training|rotational|development|leadership) (programme|program)|graduate trainees?)\b/i.test(l)
+  if (!cleaned.some(isInternshipLine) && !cleaned.some(isProgrammeLine)) return null
   if (!cleaned.some((l) => INTERN_QUALS_HEADER.test(l))) return null
   let section: "duties" | "gain" | "other" = "other"
   return cleaned.map((l) => {
@@ -5042,6 +5051,14 @@ export function extractJobSignals(
   const tagAggregate = familyAggregateFromFunctionTags(functionTags)
   const jobFamilyFromTags = tagAggregate.family
 
+  // A rotational / graduate programme spans departments, so one duty line
+  // ("Assist in the processing of payments") must not name its field
+  // (DEF-063, C023: Christie's Graduate Training Programme read Accounting).
+  // A programme title that names a field ("Finance Graduate Programme") is
+  // caught by that field's title rule first.
+  const jobTitleIsGeneralistProgramme =
+    /\b(graduate (training )?(programme|program|scheme)|rotational (programme|program)|(leadership|management) (development|training) (programme|program)|graduate trainee)\b/i.test(jobTitleSlice)
+
   // Family assignment cascade — title overrides beat tag-based inference.
   // Priority order: hard-field titles first, then business-field titles,
   // then tag-based fallback.
@@ -5083,7 +5100,9 @@ export function extractJobSignals(
                               ? "Operations"
                               : jobTitleIsSales
                                 ? "Sales"
-                                : jobFamilyFromTags
+                                : jobTitleIsGeneralistProgramme
+                                  ? "Other"
+                                  : jobFamilyFromTags
 
   // Fix C — family-distance override. Trust the body (tags) over a
   // misclassifying title when the confident tag family is a non-adjacent

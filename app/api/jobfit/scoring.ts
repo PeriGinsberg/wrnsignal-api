@@ -891,7 +891,10 @@ function computeBaseScore(job: StructuredJobSignals, profile: StructuredProfileS
   // Hard-tech postings still penalise an Other-only profile (DEF-057 is for
   // non-technical families: a psychology graduate vs Software Engineer stays
   // a mismatch).
-  if (!familyMatch && (isTechnicalJob ? profile.targetFamilies.length : targetFamilies.length) > 0) {
+  // A posting the engine could not place ("Other") states no field either,
+  // so it is no evidence of a mismatch (DEF-063, C023). It can still match
+  // an Other-only profile above.
+  if (!familyMatch && job.jobFamily !== "Other" && (isTechnicalJob ? profile.targetFamilies.length : targetFamilies.length) > 0) {
     base -= isTechnicalJob ? 30 : 12
   }
 
@@ -1769,7 +1772,7 @@ export function scoreJobFit(
   const HARD_TECH = new Set(["Engineering", "IT_Software", "Healthcare", "Trades"])
   const isTechnicalJob = HARD_TECH.has(job.jobFamily)
   const familiesForRisk = isTechnicalJob ? profile.targetFamilies : statedFamilies
-  if (!familyMatch && familiesForRisk.length > 0 && !strongTitleMatch) {
+  if (!familyMatch && job.jobFamily !== "Other" && familiesForRisk.length > 0 && !strongTitleMatch) {
     // Expose the actual hidden penalty magnitude so the user understands
     // why their score dropped. Previously weight was 0 which made this
     // risk a cosmetic label hiding a real -12/-30 penalty in base score.
