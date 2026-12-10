@@ -84,13 +84,36 @@ export const FILL_AT_SEND_VARIABLES = new Set([
   "ARTICLE / NEWS ABOUT THEIR FIRM",
 ])
 
-/** Resolve from the contact record. */
-export const CONTACT_VARIABLES = new Set(["NAME", "FIRM", "ADDITIONAL_INFO"])
+/** Resolve from the contact record. IN_COMMON is network_contacts.in_common;
+ *  ORIGINAL_SUBJECT is the subject of the contact's sent email Touch 1. */
+export const CONTACT_VARIABLES = new Set(["NAME", "FIRM", "ADDITIONAL_INFO", "IN_COMMON", "ORIGINAL_SUBJECT"])
+
+/**
+ * The client networking workbook's spelling of contact variables. Its library
+ * is written for people, so it says [First Name] where the v3 templates say
+ * [NAME]. Without these, the space in "First Name" would send it down the
+ * fill-at-send backstop below and it would never resolve.
+ *
+ * Matched case-insensitively with whitespace collapsed, so "[first  name]" in a
+ * coach's edit still works. Bodies stay literal in storage; this is render-time.
+ */
+const CONTACT_ALIASES: Record<string, string> = {
+  "first name": "NAME",
+  "company": "FIRM",
+  "something in common": "IN_COMMON",
+  "original subject": "ORIGINAL_SUBJECT",
+}
+
+/** The canonical token for a bracket's text: an alias's target, else itself. */
+export function canonicalVariable(token: string): string {
+  return CONTACT_ALIASES[token.trim().toLowerCase().replace(/\s+/g, " ")] ?? token
+}
 
 /** Everything else that is a single UPPER_SNAKE token resolves from
  *  network_client_profile — [CURRENT_ROLE] → current_role_title, and so on. The
  *  mapping itself belongs to the 8b renderer. */
-export function classifyVariable(token: string): "fill" | "contact" | "profile" {
+export function classifyVariable(raw: string): "fill" | "contact" | "profile" {
+  const token = canonicalVariable(raw)
   if (FILL_AT_SEND_VARIABLES.has(token)) return "fill"
   if (CONTACT_VARIABLES.has(token)) return "contact"
   // Heuristic backstop for a fill-at-send prompt nobody added to the set: every
@@ -138,6 +161,8 @@ export type RenderContact = {
   first_name?: string | null
   company_name?: string | null
   additional_info?: string | null
+  in_common?: string | null
+  original_subject?: string | null
 }
 
 /**
@@ -190,12 +215,15 @@ export function renderTemplate(
   const p = profile ?? {}
   const c = contact ?? {}
 
-  const value = (token: string): string | null => {
+  const value = (raw: string): string | null => {
+    const token = canonicalVariable(raw)
     if (classifyVariable(token) === "contact") {
       const v =
         token === "NAME" ? c.first_name :
         token === "FIRM" ? c.company_name :
         token === "ADDITIONAL_INFO" ? c.additional_info :
+        token === "IN_COMMON" ? c.in_common :
+        token === "ORIGINAL_SUBJECT" ? c.original_subject :
         null
       return v && v.trim() ? v.trim() : null
     }

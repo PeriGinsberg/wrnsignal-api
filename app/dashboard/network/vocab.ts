@@ -320,6 +320,7 @@ export const ACTION_TYPE_OPTIONS: { key: string; label: string }[] = [
   { key: "chat_scheduled", label: "Chat scheduled" },
   { key: "chat_done", label: "Chat done" },
   { key: "ask", label: "Ask" },
+  { key: "application_note", label: "Recruiter note" },
   // NOT "Note". The Notes drawer writes the INERT `note` type, and this writes
   // `note_logged`, which is pipeline activity: it resets the clock and consumes
   // a reminder override. Two controls called "Note" that behave oppositely is a

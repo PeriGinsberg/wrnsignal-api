@@ -12,11 +12,23 @@
 // SIGNAL SENDS NOTHING. "I sent this" is the user saying they sent it, in
 // their own mail client or on LinkedIn. The button says so and so does the
 // line under it.
+//
+// PREFILLED FROM THE CLIENT'S MESSAGE LIBRARY when the board has one (the
+// client networking workbook's Messages tab). A fresh draft opens on the step
+// that is due, on the contact's preferred channel, with that message already
+// merged: [First Name], [Company], [Something in Common], [original subject].
+// Prompts like [Role title] stay bracketed for the writer. Changing Kind or
+// Channel swaps the text only while it is untouched; once someone has edited
+// it, it is theirs. See docs/network-tracker/client-workbook-import.md.
 
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { LIGHT as S, action as actionStyle } from "../../../../../lib/theme/surfaces"
 import { authFetch, subjectId } from "../../authFetch"
 import { ACTION_TYPE_OPTIONS } from "../../vocab"
+import {
+  defaultKindFor, prefillFrom, resolveLibraryMessage,
+  type LibraryMessage, type MatchedOn, type Prefill, type ResolvedMessage, type SegmentDefault,
+} from "../../../../../lib/network-tracker/message-library"
 
 export type Message = {
   id: string
@@ -31,13 +43,32 @@ export type Message = {
 
 type AppOption = { id: string; job_title: string | null; company_name: string | null; application_status: string | null }
 
+/** What the composer needs to pick and fill a library message for this contact. */
+export type LibraryContext = {
+  messageSet: string | null
+  segment: string | null
+  inCommon: string | null
+  preferredChannel: string | null
+  nextDueReason: string | null
+  /** Subject of the contact's sent email Touch 1, for [original subject]. */
+  originalSubject: string | null
+}
+
+type Seed = (Prefill & { hit: ResolvedMessage }) | null
+
+const MATCHED_ON: Record<MatchedOn, string> = {
+  message_set: "their message set",
+  segment_default: "their segment's default",
+  all: "the fallback set",
+}
+
 const CHANNELS = [
   { key: "email", label: "Email" },
   { key: "linkedin", label: "LinkedIn" },
 ] as const
 
 export function MessageComposer({
-  contactId, companyId, companyName, firstName, draft, onSaved,
+  contactId, companyId, companyName, firstName, draft, onSaved, library: ctx = null,
 }: {
   contactId: string
   /** The contact's company, or null. Drives the application dropdown entirely. */
@@ -47,25 +78,99 @@ export function MessageComposer({
   /** The existing draft, if this contact has one. Editing overwrites it. */
   draft: Message | null
   onSaved: () => void
+  /** The contact's library fields. Omitted, nothing is prefilled. */
+  library?: LibraryContext | null
 }) {
+  const kind0 = defaultKindFor(ctx?.nextDueReason)
+  const channel0 = ctx?.preferredChannel === "linkedin" ? "linkedin" : "email"
   const [body, setBody] = useState(draft?.body ?? "")
-  const [channel, setChannel] = useState(draft?.channel ?? "email")
+  const [channel, setChannel] = useState(draft?.channel ?? channel0)
   const [subject, setSubject] = useState(draft?.subject ?? "")
-  const [type, setType] = useState(draft?.type ?? "touch_1")
+  const [type, setType] = useState(draft?.type ?? kind0)
   const [applicationId, setApplicationId] = useState(draft?.application_id ?? "")
   const [apps, setApps] = useState<AppOption[] | null>(null)
   const [busy, setBusy] = useState<"" | "draft" | "sent" | "discard">("")
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Re-seed when a different draft arrives; the record refetches after a save.
+  // The board's library. Fetched once per contact; most boards have none, and
+  // an empty or failed fetch just means nothing is prefilled.
+  const [lib, setLib] = useState<{ segments: SegmentDefault[]; library: LibraryMessage[] } | null>(null)
   useEffect(() => {
-    setBody(draft?.body ?? "")
-    setChannel(draft?.channel ?? "email")
-    setSubject(draft?.subject ?? "")
-    setType(draft?.type ?? "touch_1")
-    setApplicationId(draft?.application_id ?? "")
-  }, [draft?.id])
+    if (!ctx) return
+    let alive = true
+    authFetch(`/api/network/contacts/${contactId}/library`)
+      .then((r) => r.json())
+      .then((j) => { if (alive && j?.ok) setLib({ segments: j.segments ?? [], library: j.library ?? [] }) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [contactId, !!ctx])
+
+  const fromLibrary = useCallback((kind: string, ch: string): Seed => {
+    if (!ctx || !lib?.library.length) return null
+    const hit = resolveLibraryMessage({
+      library: lib.library, segments: lib.segments,
+      contact: { message_set: ctx.messageSet, segment: ctx.segment },
+      channel: ch, kind,
+    })
+    if (!hit) return null
+    return {
+      hit,
+      ...prefillFrom(hit.message, {
+        first_name: firstName, company_name: companyName,
+        in_common: ctx.inCommon, original_subject: ctx.originalSubject,
+      }),
+    }
+    // Primitives, not ctx: the page passes a fresh object every render, and
+    // depending on it would re-run the seed effect below on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!ctx, ctx?.messageSet, ctx?.segment, ctx?.inCommon, ctx?.originalSubject, lib, firstName, companyName])
+
+  // The text as last prefilled. Body and subject still equal to it (or empty)
+  // means nobody has written anything, so the library may replace it.
+  const seeded = useRef({ subject: "", body: "" })
+  const [seed, setSeed] = useState<Seed>(null)
+  const untouched = (b: string, s: string) =>
+    (b === seeded.current.body || !b.trim()) && (s === seeded.current.subject || !s.trim())
+  const applySeed = (r: Seed) => {
+    setBody(r?.body ?? "")
+    setSubject(r?.subject ?? "")
+    seeded.current = { subject: r?.subject ?? "", body: r?.body ?? "" }
+    setSeed(r)
+  }
+
+  // Re-seed when a different draft arrives; the record refetches after a save.
+  // With no draft: open on the due step, from the library, unless the writer
+  // has already started (the library can land after they begin typing).
+  const lastDraftId = useRef(draft?.id)
+  useEffect(() => {
+    const draftChanged = lastDraftId.current !== draft?.id
+    lastDraftId.current = draft?.id
+    if (draft) {
+      setBody(draft.body ?? "")
+      setChannel(draft.channel ?? "email")
+      setSubject(draft.subject ?? "")
+      setType(draft.type ?? "touch_1")
+      setApplicationId(draft.application_id ?? "")
+      setSeed(null)
+      return
+    }
+    if (!draftChanged && !untouched(body, subject)) return
+    setType(kind0)
+    setChannel(channel0)
+    setApplicationId("")
+    applySeed(fromLibrary(kind0, channel0))
+    // body/subject are read, not watched: typing must not re-run this.
+  }, [draft?.id, fromLibrary, kind0, channel0])
+
+  const pickKind = (k: string) => {
+    setType(k)
+    if (!draft && untouched(body, subject)) applySeed(fromLibrary(k, channel))
+  }
+  const pickChannel = (ch: string) => {
+    setChannel(ch)
+    if (!draft && untouched(body, subject)) applySeed(fromLibrary(type, ch))
+  }
 
   // THE APPLICATION DROPDOWN, and the honest thing about it.
   //
@@ -190,19 +295,37 @@ export function MessageComposer({
       <div style={row}>
         <label style={lbl}>
           Channel
-          <select value={channel} onChange={(e) => setChannel(e.target.value)} style={sel} data-testid="composer-channel">
+          <select value={channel} onChange={(e) => pickChannel(e.target.value)} style={sel} data-testid="composer-channel">
             {CHANNELS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </select>
         </label>
         <label style={lbl}>
           Kind
-          <select value={type} onChange={(e) => setType(e.target.value)} style={sel} data-testid="composer-type">
+          <select value={type} onChange={(e) => pickKind(e.target.value)} style={sel} data-testid="composer-type">
             {ACTION_TYPE_OPTIONS.map((t) => (
               <option key={t.key} value={t.key}>{t.label}</option>
             ))}
           </select>
         </label>
       </div>
+
+      {seed && (
+        <div style={libraryNote} data-testid="composer-library">
+          <div>
+            From the <strong>{seed.hit.set}</strong> messages ({MATCHED_ON[seed.hit.matchedOn]})
+            {seed.hit.message.when_label ? ` · ${seed.hit.message.when_label}` : ""}
+          </div>
+          {seed.hit.message.how_to_use && <div>{seed.hit.message.how_to_use}</div>}
+          {seed.toFill.length > 0 && (
+            <div data-testid="composer-to-fill">Fill in before sending: {seed.toFill.map((t) => `[${t}]`).join(", ")}</div>
+          )}
+          {seed.unresolved.length > 0 && (
+            <div style={{ color: S.meaning.error.ink }} data-testid="composer-unresolved">
+              Nothing on this contact for {seed.unresolved.map((t) => `[${t}]`).join(", ")}, shown as _____.
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Email only. A LinkedIn message has no subject line, and a disabled one
           would be a field that exists to be ignored. */}
@@ -317,6 +440,12 @@ const quiet: React.CSSProperties = {
 }
 const note: React.CSSProperties = {
   margin: 0, fontSize: 12.5, color: S.text.muted, lineHeight: "18px",
+}
+
+const libraryNote: React.CSSProperties = {
+  display: "flex", flexDirection: "column", gap: 4, fontSize: 12.5, lineHeight: "18px",
+  color: S.text.secondary, background: S.pageFlat, border: `1px solid ${S.borderSoft}`,
+  borderRadius: 10, padding: "9px 12px",
 }
 
 // Small print, and deliberately not a warning: nothing has gone wrong, this is

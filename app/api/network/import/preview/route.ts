@@ -17,7 +17,12 @@
 // REQUIRED.write is `full`, so `view` and `annotate` coaches are refused.
 //
 // Response: { ok, subject, sheets, sheet, headerRow, headers, sampleRows,
-//             guessedMapping, totalRows, dryRun? }
+//             guessedMapping, totalRows, dryRun?, workbook? }
+//
+// workbook: present when the file is a client networking workbook (Contacts,
+// Segments and Messages tabs) and the Contacts tab is the one selected. Counts
+// what its Segments and Messages tabs would load, and lists the problems:
+// rows that will not load, and contacts whose drafts would open empty.
 
 import { type NextRequest } from "next/server"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
@@ -27,7 +32,9 @@ import { resolveRequestScope } from "@/lib/collab/scope"
 import { parseFile, detectHeaderRow, dataRows, MAX_ROWS } from "@/lib/network-tracker/import-parse"
 import { guessMapping, type ImportField } from "@/lib/network-tracker/import-fields"
 import { buildSourceRows, loadBoardState, loadSubjectName } from "@/lib/network-tracker/import-load"
-import { resolveImport } from "@/lib/network-tracker/import-resolve"
+import { preferredChannelFor, resolveImport } from "@/lib/network-tracker/import-resolve"
+import { readClientWorkbook } from "@/lib/network-tracker/client-workbook-load"
+import { validateWorkbook } from "@/lib/network-tracker/client-workbook"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -95,8 +102,8 @@ export async function POST(req: NextRequest) {
     // ── dry run, when a mapping is supplied ──
     let dryRun: unknown = null
     const mappingRaw = form.get("mapping") as string | null
+    let mapping: (ImportField | null)[] = guessedMapping
     if (mappingRaw) {
-      let mapping: (ImportField | null)[]
       try {
         mapping = JSON.parse(mappingRaw)
       } catch {
@@ -121,12 +128,38 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // ── the workbook's library, when this is a client networking workbook ──
+    let workbook: unknown = null
+    const lib = await readClientWorkbook(buffer, name, sheets).catch((e) => {
+      console.error("[import/preview] workbook tabs unreadable:", e?.stack || e?.message)
+      return null
+    })
+    if (lib && lib.sheets.contacts === sheet) {
+      const contacts = buildSourceRows(rows, mapping, headerRow).map((r) => ({
+        rowNum: r.rowNum,
+        display: `${r.first} ${r.last}`.trim() || `Row ${r.rowNum}`,
+        segment: r.segment,
+        messageSet: r.messageSet ?? "",
+        preferredChannel: preferredChannelFor(r.preferredChannel),
+      }))
+      const v = validateWorkbook({ contacts, segments: lib.segments, library: lib.messages })
+      workbook = {
+        segments: lib.segments.length,
+        messages: lib.messages.length,
+        messageSets: [...new Set(lib.messages.map((m) => m.message_set))],
+        touch1Ready: v.touch1Ready,
+        touch1Missing: v.touch1Missing,
+        issues: [...lib.issues, ...v.issues],
+      }
+    }
+
     return withCorsJson(req, {
       ok: true,
       subject,
       sheets, sheet, headerRow, headers, sampleRows,
       guessedMapping, totalRows: rows.length,
       dryRun,
+      workbook,
     }, 200)
   } catch (err: any) {
     const msg = err?.message || String(err)

@@ -32,6 +32,7 @@ import { WhereThingsStand } from "./WhereThingsStand"
 import { Collapsible } from "./Collapsible"
 import { ActionLog } from "./ActionLog"
 import { MessageComposer, type Message } from "./MessageComposer"
+import { originalSubjectFrom } from "../../../../../lib/network-tracker/message-library"
 import { NotesLog } from "./NotesLog"
 import { AppliedHere } from "./AppliedHere"
 import { readBackTarget, DEFAULT_BACK } from "../../backTarget"
@@ -54,6 +55,11 @@ type Contact = {
   priority: string | null
   segment: string | null
   additional_info: string | null
+  // From the client networking workbook (client-workbook-import.md).
+  message_set?: string | null
+  in_common?: string | null
+  preferred_channel?: string | null
+  email_status?: string | null
   next_due_at: string | null
   next_due_reason: string | null
   reminder_override: string | null
@@ -297,6 +303,14 @@ export default function ContactRecordPage({ params }: { params: Promise<{ contac
         companyName={contact.network_companies?.name ?? null}
         firstName={contact.first_name}
         draft={draft}
+        library={{
+          messageSet: contact.message_set ?? null,
+          segment: contact.segment,
+          inCommon: contact.in_common ?? null,
+          preferredChannel: contact.preferred_channel ?? null,
+          nextDueReason: contact.next_due_reason,
+          originalSubject: originalSubjectFrom(actions as unknown as Message[]),
+        }}
         onSaved={load}
       />
 
@@ -540,13 +554,17 @@ function DetailsEditor({ contact, onSaved }: { contact: Contact; onSaved: () => 
   const [relationship, setRelationship] = useState(contact.relationship ?? "")
   const [priority, setPriority] = useState(contact.priority ?? "")
   const [segment, setSegment] = useState(contact.segment ?? "")
+  const [inCommon, setInCommon] = useState(contact.in_common ?? "")
+  const [messageSet, setMessageSet] = useState(contact.message_set ?? "")
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const [savedTick, setSavedTick] = useState(false)
   const dirty =
     relationship !== (contact.relationship ?? "") ||
     priority !== (contact.priority ?? "") ||
-    segment !== (contact.segment ?? "")
+    segment !== (contact.segment ?? "") ||
+    inCommon !== (contact.in_common ?? "") ||
+    messageSet !== (contact.message_set ?? "")
 
   async function save() {
     setBusy(true)
@@ -555,7 +573,7 @@ function DetailsEditor({ contact, onSaved }: { contact: Contact; onSaved: () => 
       const res = await authFetch(`/api/network/contacts/${contact.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ relationship, priority, segment }),
+        body: JSON.stringify({ relationship, priority, segment, in_common: inCommon, message_set: messageSet }),
       })
       const j = await res.json().catch(() => ({}))
       if (!res.ok || !j?.ok) throw new Error(j?.error || `Save failed (${res.status})`)
@@ -593,6 +611,14 @@ function DetailsEditor({ contact, onSaved }: { contact: Contact; onSaved: () => 
         <label style={{ display: "flex", flexDirection: "column", gap: 6, flex: "1 1 180px" }}>
           <span style={factLabel}>Segment (target list)</span>
           <input value={segment} onChange={(e) => setSegment(e.target.value)} placeholder="e.g. Spring PM alumni" style={control} />
+        </label>
+        <label style={{ display: "flex", flexDirection: "column", gap: 6, flex: "1 1 180px" }}>
+          <span style={factLabel}>Something in common</span>
+          <input value={inCommon} onChange={(e) => setInCommon(e.target.value)} placeholder="e.g. Duke" style={control} />
+        </label>
+        <label style={{ display: "flex", flexDirection: "column", gap: 6, flex: "1 1 180px" }}>
+          <span style={factLabel}>Message set</span>
+          <input value={messageSet} onChange={(e) => setMessageSet(e.target.value)} placeholder="e.g. Beauty Leader" style={control} />
         </label>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 14 }}>

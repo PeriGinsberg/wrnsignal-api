@@ -29,6 +29,7 @@ import { matchOrCreateCompany } from "@/lib/network-tracker/company"
 import { buildSourceRows, loadBoardState, loadSubjectName } from "@/lib/network-tracker/import-load"
 import { resolveImport } from "@/lib/network-tracker/import-resolve"
 import type { ImportField } from "@/lib/network-tracker/import-fields"
+import { readClientWorkbook, saveClientWorkbookLibrary } from "@/lib/network-tracker/client-workbook-load"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -218,6 +219,25 @@ export async function POST(req: NextRequest) {
       console.error("[import/commit] plan source not saved:", e?.message ?? e)
     })
 
+    // ── The client networking workbook's Segments and Messages tabs ─────
+    //
+    // Only when the tab just imported IS the workbook's Contacts tab, so a
+    // coach who deliberately imported some other tab does not also replace
+    // the library. After the contacts, and reported rather than thrown: the
+    // contacts are in, and a library problem is fixed by re-importing.
+    let library: { segments: number; messages: number; segmentsRemoved: number; messagesRemoved: number } | { error: string } | null = null
+    try {
+      const sheets = (await parseFile(buffer, filename)).sheets
+      const parsed = await readClientWorkbook(buffer, filename, sheets)
+      const importedSheet = sheet ?? sheets[0]
+      if (parsed && parsed.sheets.contacts === importedSheet) {
+        library = await saveClientWorkbookLibrary(supabase, String(scope.subjectId), parsed, filename)
+      }
+    } catch (e: any) {
+      console.error("[import/commit] message library not saved:", e?.stack || e?.message)
+      library = { error: "The contacts imported, but the Segments and Messages tabs did not save. Import the file again to retry." }
+    }
+
     return withCorsJson(req, {
       ok: true,
       subject: { id: String(scope.subjectId), name: subjectName, isCoachView: scope.actorRole === "coach" },
@@ -230,6 +250,7 @@ export async function POST(req: NextRequest) {
         .map((r) => ({ rowNum: r.rowNum, display: r.display, disposition: r.disposition, detail: r.detail })),
       insertFailures,
       notesLogged,
+      library,
       defaultsApplied: [
         "relationship = cold when the file does not map one",
         "stage = identified",
