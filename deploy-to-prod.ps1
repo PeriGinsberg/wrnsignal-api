@@ -144,19 +144,61 @@ if ($ciRun.conclusion -ne "success") {
 }
 Write-Host "CI passed for $shaShort ($($ciRun.url))." -ForegroundColor Green
 
-# 6. Find the latest successful dev Preview deployment
-Write-Host "`nFinding latest successful dev deployment..." -ForegroundColor Yellow
-$deployments = npx vercel ls 2>&1
-$devReady = ($deployments | Select-String "wrnsignal-api\s+" | Select-String "Ready" | Select-String "Preview" | Select-Object -First 1).ToString()
+# 6. Find the deployment built from dev at THIS commit, and only that one.
+#
+#    It used to take the newest Ready Preview deployment from `vercel ls`. Pull
+#    request branches build Preview deployments too, so that could be a feature
+#    branch's build: code CI never gated and nobody tested on staging.
+#
+#    Now: Preview, git ref "dev", git commit = the SHA CI just passed. Asked of
+#    Vercel as JSON, not scraped from the table. FAIL CLOSED, same as the CI
+#    gate: no matching deployment yet -> wait; build failed or was cancelled
+#    -> abort; timeout -> abort. Nothing is promoted in any of those cases.
+$DeployTimeoutMinutes = 15
+$DeployPollSeconds = 15
+Write-Host "`nFinding the dev deployment built from $shaShort ..." -ForegroundColor Yellow
 
-if (-not $devReady) {
-    Write-Host "ERROR: No successful dev Preview deployment found. Wait for Vercel to build dev, then retry." -ForegroundColor Red
-    exit 1
+$url = $null
+$deployDeadline = (Get-Date).AddMinutes($DeployTimeoutMinutes)
+while ($true) {
+    $raw = npx vercel ls --json --environment preview --meta githubCommitRef=dev --meta "githubCommitSha=$sha"
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "ERROR: 'vercel ls' failed. Nothing was promoted." -ForegroundColor Red
+        exit 1
+    }
+    $rawText = ($raw | Out-String).Trim()
+    $found = @()
+    if ($rawText) {
+        $parsed = $rawText | ConvertFrom-Json
+        if ($null -ne $parsed -and ($parsed.PSObject.Properties.Name -contains "deployments")) {
+            $found = @($parsed.deployments | Where-Object {
+                $null -ne $_ -and $null -ne $_.meta -and
+                $_.meta.githubCommitRef -eq "dev" -and $_.meta.githubCommitSha -eq $sha
+            })
+        }
+    }
+
+    if ($found.Count -eq 0) {
+        Write-Host "  no dev deployment for $shaShort yet - waiting" -ForegroundColor DarkGray
+    } else {
+        $dep = $found[0]   # newest first
+        if ($dep.state -eq "READY") { $url = "https://$($dep.url)"; break }
+        if ($dep.state -eq "ERROR" -or $dep.state -eq "CANCELED") {
+            Write-Host "ERROR: the dev deployment for $shaShort is $($dep.state). Nothing was promoted." -ForegroundColor Red
+            exit 1
+        }
+        Write-Host "  dev deployment for $shaShort is $($dep.state) - waiting" -ForegroundColor DarkGray
+    }
+
+    if ((Get-Date) -gt $deployDeadline) {
+        Write-Host "`nERROR: TIMED OUT after $DeployTimeoutMinutes minute(s) waiting for a Ready dev deployment of $shaShort." -ForegroundColor Red
+        Write-Host "       NOTHING WAS PROMOTED. Production is unchanged." -ForegroundColor Red
+        exit 1
+    }
+    Start-Sleep -Seconds $DeployPollSeconds
 }
 
-# Extract the deployment URL
-$url = ($devReady | Select-String -Pattern "https://\S+").Matches[0].Value
-Write-Host "Promoting: $url" -ForegroundColor Yellow
+Write-Host "Promoting: $url (dev @ $shaShort)" -ForegroundColor Yellow
 
 # 7. Promote to production
 echo "y" | npx vercel promote $url
