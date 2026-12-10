@@ -1594,6 +1594,19 @@ export function scoreJobFit(
     }
 
     for (const tool of requiredMissing) {
+      // Excel, or a tool asked for only as "familiarity with": a risk
+      // bullet, no points (Peri, 2026-12-10).
+      if (tool === "excel" || (job.familiarityTools || []).includes(tool)) {
+        riskOnlyCodes.push({
+          code: "RISK_MISSING_TOOLS",
+          job_fact: `Posting lists ${askLabel(tool)} as required.`,
+          profile_fact: profileTools.length ? `Profile tools: ${profileTools.join(", ")}.` : null,
+          risk: `You have not shown ${askLabel(tool)} yet. If you have used it, add it to your résumé.`,
+          severity: "medium",
+          weight: 0,
+        })
+        continue
+      }
       let sev: Severity = "high"
       const hasAdjacent = hasAdjacentToolProof(profileTools, tool)
       if (hasAdjacent) sev = downgradeSeverity(sev)

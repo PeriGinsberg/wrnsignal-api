@@ -3698,7 +3698,7 @@ function toolSectionOfLines(jobTextRaw: string, lines: string[]): ToolSection[] 
   })
 }
 
-function extractToolRequirements(jobTextRaw: string): { required: string[]; preferred: string[]; flaggable: string[]; alternatives: string[][] } {
+function extractToolRequirements(jobTextRaw: string): { required: string[]; preferred: string[]; flaggable: string[]; alternatives: string[][]; familiarityOnly: string[] } {
   const lines = splitEvidenceLines(jobTextRaw)
   const required = new Set<string>()
   const preferred = new Set<string>()
@@ -3711,6 +3711,9 @@ function extractToolRequirements(jobTextRaw: string): { required: string[]; pref
   // "Excel, Power BI, SQL or other database programs": any one of these
   // meets the ask, so a candidate with SQL is not missing Excel (DEF-067).
   const alternatives: string[][] = []
+  // How the qualifications word each tool. Asked only as "familiarity
+  // with" means a heads-up, not a penalty (Peri, 2026-12-10).
+  const askWording = new Map<string, { familiar: number; firm: number }>()
   const internSections = internPostingSections(lines)
   const sectionOf = toolSectionOfLines(jobTextRaw, lines)
 
@@ -3771,6 +3774,13 @@ function extractToolRequirements(jobTextRaw: string): { required: string[]; pref
         continue
       }
       if (section === "hard" || section === "soft" || section === "quals") askedTools.add(tool)
+      {
+        const c = clauses.find((x) => extractToolMentions(x).includes(tool)) ?? line
+        const w = askWording.get(tool) ?? { familiar: 0, firm: 0 }
+        if (/\bfamiliar(ity)?\b/i.test(c)) w.familiar++
+        else w.firm++
+        askWording.set(tool, w)
+      }
       if (isBoilerplateList || (bonusTools.has(tool) && !plainTools.has(tool))) {
         preferred.add(tool)
         continue
@@ -3804,6 +3814,7 @@ function extractToolRequirements(jobTextRaw: string): { required: string[]; pref
     preferred: Array.from(preferred),
     flaggable: Array.from(flaggable),
     alternatives,
+    familiarityOnly: Array.from(askWording).filter(([, w]) => w.familiar > 0 && w.firm === 0).map(([t]) => t),
   }
 }
 
@@ -5618,7 +5629,7 @@ export function extractJobSignals(
   const isContract = includesAny(normalized, contractKeywords)
   const isHourly = includesAny(normalized, hourlyKeywords) || /\$\s*\d+(\.\d+)?\s*\/\s*(hr|hour)\b/i.test(jobTextRaw)
 
-  const { required, preferred, flaggable: flaggableTools, alternatives: toolAlternatives } = extractToolRequirements(jobTextRaw)
+  const { required, preferred, flaggable: flaggableTools, alternatives: toolAlternatives, familiarityOnly: familiarityTools } = extractToolRequirements(jobTextRaw)
 
   // Training program detection — if the job describes skills the candidate WILL LEARN
   // rather than skills they must already have, flag it so scoring can apply a softer posture.
@@ -5999,6 +6010,7 @@ return {
     requiredTools: required,
     flaggableTools,
     toolAlternatives,
+    familiarityTools,
     preferredTools: preferred,
     isSeniorRole: isSeniorRole,
     isTrainingProgram: isTrainingProgram,

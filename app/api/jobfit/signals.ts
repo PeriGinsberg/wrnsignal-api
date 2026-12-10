@@ -297,6 +297,8 @@ credentialRequired: boolean
   flaggableTools?: string[]
   // Groups of tools any one of which meets the posting's ask (DEF-067).
   toolAlternatives?: string[][]
+  // Tools the posting asks for only as "familiarity with" (no penalty).
+  familiarityTools?: string[]
   preferredTools: string[]
   reportingSignals: { strong: boolean }
   requirement_units?: JobRequirementUnit[]

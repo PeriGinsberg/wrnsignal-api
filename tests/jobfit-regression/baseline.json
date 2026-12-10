@@ -230,6 +230,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -717,6 +718,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "r"
@@ -1080,6 +1082,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -1449,6 +1452,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "r"
@@ -1814,6 +1818,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -2602,6 +2607,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "figma"
@@ -3438,6 +3444,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -4397,6 +4404,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -5107,6 +5115,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel"
@@ -5842,6 +5851,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -6343,6 +6353,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -6719,6 +6730,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -7221,6 +7233,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -7652,6 +7665,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -8180,6 +8194,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -8742,6 +8757,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -9491,6 +9507,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "c++",
@@ -9936,6 +9953,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -10599,6 +10617,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "figma",
@@ -10756,7 +10775,7 @@
     "id": "batch-40926t",
     "label": "40926t — Dimitri / Cyber Security Associate",
     "decision": "Apply",
-    "score": 85,
+    "score": 93,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -11110,8 +11129,8 @@
       },
       {
         "code": "RISK_MISSING_TOOLS",
-        "severity": "high",
-        "weight": -8
+        "severity": "medium",
+        "weight": 0
       }
     ],
     "scalars": {
@@ -11124,6 +11143,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel"
@@ -11259,12 +11279,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -8,
-          "note": "8"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 85,
-      "clamped_score": 85
+      "raw_score": 93,
+      "clamped_score": 93
     }
   },
   "batch-40926u": {
@@ -11603,6 +11623,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -12194,6 +12215,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "asset_management",
         "flaggableTools": [
           "crm",
@@ -12740,6 +12762,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "asset_management",
         "flaggableTools": [],
         "function_tags": [
@@ -13223,6 +13246,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel"
@@ -13648,6 +13672,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "crm"
@@ -14252,6 +14277,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -14868,6 +14894,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel",
@@ -15158,6 +15185,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel"
@@ -15890,6 +15918,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "ib",
         "flaggableTools": [
           "excel"
@@ -16259,6 +16288,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": "clinical",
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -16840,6 +16870,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "asset_management",
         "flaggableTools": [
           "excel"
@@ -17239,6 +17270,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -17763,6 +17795,9 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [
+          "sql"
+        ],
         "financeSubFamily": null,
         "flaggableTools": [
           "amplitude",
@@ -18495,6 +18530,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "ib",
         "flaggableTools": [
           "excel"
@@ -19314,6 +19350,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "aws",
@@ -20286,6 +20323,12 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [
+          "google analytics",
+          "illustrator",
+          "indesign",
+          "photoshop"
+        ],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel",
@@ -20848,6 +20891,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "ansys",
@@ -21743,6 +21787,7 @@
         "credentialRequired": true,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -22653,6 +22698,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel"
@@ -23197,6 +23243,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -23699,6 +23746,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "aws",
@@ -24833,6 +24881,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "asset_management",
         "flaggableTools": [
           "excel",
@@ -25411,6 +25460,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -26325,6 +26375,11 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [
+          "aws",
+          "azure",
+          "gcp"
+        ],
         "financeSubFamily": "fpa",
         "flaggableTools": [
           "aws",
@@ -27228,6 +27283,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel",
@@ -27840,6 +27896,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "abaqus",
@@ -28599,6 +28656,7 @@
         "credentialRequired": true,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -29626,6 +29684,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel",
@@ -30084,6 +30143,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel",
@@ -30661,6 +30721,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "aws",
@@ -31028,6 +31089,9 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [
+          "sql"
+        ],
         "financeSubFamily": "asset_management",
         "flaggableTools": [
           "aws",
@@ -31433,6 +31497,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "aws",
@@ -32201,6 +32266,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "asset_management",
         "flaggableTools": [
           "crm",
@@ -33085,6 +33151,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": "clinical",
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "python",
@@ -33749,6 +33816,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "ib",
         "flaggableTools": [
           "excel"
@@ -34258,6 +34326,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -34822,6 +34891,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "jira"
@@ -35632,6 +35702,9 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [
+          "excel"
+        ],
         "financeSubFamily": "ib",
         "flaggableTools": [
           "excel"
@@ -36050,6 +36123,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "aws",
@@ -37043,6 +37117,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "crm"
@@ -37404,6 +37479,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "abaqus",
@@ -37739,6 +37815,7 @@
         "credentialRequired": true,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -38662,6 +38739,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "excel",
@@ -39044,6 +39122,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [],
         "function_tags": [
@@ -40195,6 +40274,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": null,
         "flaggableTools": [
           "aws",
@@ -40781,6 +40861,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "asset_management",
         "flaggableTools": [
           "figma"
@@ -41451,6 +41532,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "asset_management",
         "flaggableTools": [
           "excel",
@@ -42172,6 +42254,7 @@
         "credentialRequired": false,
         "credentialSponsored": false,
         "detectedDomain": null,
+        "familiarityTools": [],
         "financeSubFamily": "asset_management",
         "flaggableTools": [
           "crm",
