@@ -27,6 +27,7 @@ import { ApplicationCard, type Application } from "./ApplicationCard"
 import { AddJobForm } from "./AddJobForm"
 import { SuggestedStrip, type Suggestion } from "./SuggestedStrip"
 import { sortForNeed } from "./applicationOrder"
+import { isHiddenStatus } from "../../_lib/applicationStatuses"
 import { STATUS_FILTERS, statusLabel, statusMeaning } from "./vocab"
 import {
   COACH_SOURCED_FILTER, COACH_SOURCED_LABEL, COACH_SOURCED_MEANING,
@@ -48,7 +49,7 @@ function timeOf(a: Application): number {
 }
 
 export function ApplicationsView({
-  applications, nextInterviewFor, unanswered, coachLabel, coachSourcedIds, suggestions = [], onCreated,
+  applications: allApplications, nextInterviewFor, unanswered, coachLabel, coachSourcedIds, suggestions = [], onCreated, onSetStatus,
 }: {
   applications: Application[]
   nextInterviewFor: (a: Application) => string | null
@@ -70,11 +71,19 @@ export function ApplicationsView({
   /** Jobs a supporter suggested, waiting on the client. */
   suggestions?: Suggestion[]
   onCreated: () => void
+  /** One click from a card: Closed, Not interested, or Restore. */
+  onSetStatus?: (a: Application, status: string) => void
 }) {
   const [query, setQuery] = useState("")
   const [sort, setSort] = useState<SortKey>("need")
   const [statusFilter, setStatusFilter] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
+  const [showHidden, setShowHidden] = useState(false)
+
+  // Closed and Not Interested jobs leave the list, the chips and every count.
+  // "Show hidden (N)" lists them after the rest; Restore brings one back.
+  const applications = useMemo(() => allApplications.filter((a) => !isHiddenStatus(a.application_status)), [allApplications])
+  const hiddenApps = useMemo(() => allApplications.filter((a) => isHiddenStatus(a.application_status)), [allApplications])
 
   // Counts come from the UNFILTERED list, so a chip always says how many exist
   // rather than how many survive the current chip.
@@ -288,11 +297,32 @@ export function ApplicationsView({
             application={a}
             nextInterviewAt={nextInterviewFor(a)}
             fromCoach={coachSourcedIds.has(a.id)}
+            onSetStatus={onSetStatus ? (s) => onSetStatus(a, s) : undefined}
           />
         ))}
       </div>
 
-      {applications.length === 0 && !adding && (
+      {hiddenApps.length > 0 && (
+        <div style={{ marginTop: 16 }}>
+          <button data-testid="toggle-hidden" onClick={() => setShowHidden((v) => !v)} style={{ ...linkBtn, fontSize: 14 }}>
+            {showHidden ? `Hide closed and not interested (${hiddenApps.length})` : `Show hidden (${hiddenApps.length})`}
+          </button>
+          {showHidden && (
+            <div data-testid="hidden-list" style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 10 }}>
+              {hiddenApps.map((a) => (
+                <ApplicationCard
+                  key={a.id}
+                  application={a}
+                  fromCoach={coachSourcedIds.has(a.id)}
+                  onSetStatus={onSetStatus ? (s) => onSetStatus(a, s) : undefined}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {allApplications.length === 0 && !adding && (
         <div
           style={{
             textAlign: "center", padding: "44px 24px", marginTop: 18, borderRadius: 14,

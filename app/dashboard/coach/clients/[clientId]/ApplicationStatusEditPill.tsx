@@ -122,7 +122,7 @@ export function ApplicationStatusEditPill({
           letterSpacing: 0.2,
         }}
       >
-        {value} ▾
+        {value.replace(/_/g, " ")} ▾
       </button>
       {error && (
         <div
@@ -202,7 +202,7 @@ export function ApplicationStatusEditPill({
                     border: `1px solid ${s.color}`,
                   }}
                 />
-                {opt}
+                {opt.replace(/_/g, " ")}
                 {isCurrent && (
                   <span style={{ marginLeft: "auto", color: T.MUTED }}>
                     ✓

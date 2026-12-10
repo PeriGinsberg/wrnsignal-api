@@ -75,6 +75,16 @@ function Tracker() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // One click from a card: Closed, Not interested, or Restore. The row moves
+  // at once; the reload brings back who and when (status history).
+  const setStatus = useCallback(async (app: Application, status: string) => {
+    setApplications((cur) => cur.map((x) => (x.id === app.id ? { ...x, application_status: status, hidden: undefined } : x)))
+    const res = await authFetch(`/api/applications/${app.id}`, { method: "PUT", body: JSON.stringify({ application_status: status }) })
+    if (!res.ok) setError("That change did not save. Refresh to try again.")
+    void load()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const load = useCallback(async () => {
     setError(null)
     // INDEPENDENT reads. A failure in any one leaves that section empty
@@ -221,6 +231,7 @@ function Tracker() {
           coachSourcedIds={coachSourcedIds}
           suggestions={suggestions}
           onCreated={load}
+          onSetStatus={setStatus}
         />
       )}
 

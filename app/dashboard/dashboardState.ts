@@ -198,7 +198,8 @@ export function buildDashboard(input: {
   const stale = staleApplications(apps, now)
   const saved = savedNotApplied(apps)
   const interview = nextInterview(interviews, now)
-  const liveApplications = apps.filter((a) => a.application_status && a.application_status !== "saved")
+  // Closed and Not Interested jobs are hidden: not live, not counted.
+  const liveApplications = apps.filter((a) => a.application_status && a.application_status !== "saved" && a.application_status !== "closed" && a.application_status !== "not_interested")
 
   const weekAgo = now.getTime() - 7 * DAY
   const appliedThisWeek = apps.filter((a) => {

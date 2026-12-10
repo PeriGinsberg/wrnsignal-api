@@ -36,6 +36,8 @@ import { ClientHeaderStrip } from "./dashboard/ClientHeaderStrip"
 import { LanesPanel } from "../../../lanes/LanesPanel"
 import type { LifecycleStatus } from "../../LifecycleStatusPill"
 import { ApplicationStatusEditPill } from "./ApplicationStatusEditPill"
+import { isHiddenStatus } from "../../../../_lib/applicationStatuses"
+import { hiddenByLine, type HiddenInfo } from "../../../tracker/ApplicationCard"
 import type { ApplicationStatus } from "../../../../_lib/applicationStatuses"
 import { SavingSpinner } from "../../SavingSpinner"
 import { NoteVisibilityIcon } from "../../NoteVisibilityIcon"
@@ -105,6 +107,13 @@ type ClientApplication = {
   /** The networking-board company this job is linked to, or null. */
   linked_company?: { id: string; name: string } | null
   coach_annotations: any[]
+  /** Closed / Not Interested: who set it (client or coach), when, what Restore puts back. */
+  hidden?: HiddenInfo
+}
+
+const rowQuietBtn: React.CSSProperties = {
+  background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit",
+  fontSize: TYPE.micro, fontWeight: 800, color: T.INK_LINK, whiteSpace: "nowrap",
 }
 
 async function getToken() {
@@ -1064,20 +1073,43 @@ export default function CoachClientPage() {
   )
   const appById = useMemo(() => new Map(clientApps.map((a) => [a.id, a])), [clientApps])
 
+  // Closed and Not Interested jobs are hidden from both lists until "Show
+  // hidden" is on; the coach sees who hid each one (client or coach).
+  const [showHidden, setShowHidden] = useState(false)
+  const hiddenCount = useMemo(() => clientApps.filter((a) => isHiddenStatus(a.application_status)).length, [clientApps])
+  const shown = useCallback((a: ClientApplication | undefined) => !a || showHidden || !isHiddenStatus(a.application_status), [showHidden])
+
   const filteredApps = useMemo(() => {
-    const theirApps = clientApps.filter((a) => !recAppIds.has(a.id))
+    const theirApps = clientApps.filter((a) => !recAppIds.has(a.id) && shown(a))
     if (statusFilter === "all") return theirApps
     return theirApps.filter((a) => a.application_status === statusFilter)
-  }, [clientApps, recAppIds, statusFilter])
+  }, [clientApps, recAppIds, statusFilter, shown])
 
   // A status tile counts every job, so its filter applies to From You too.
   const visibleRecs = useMemo(() => {
-    if (statusFilter === "all") return coachRecs
-    return coachRecs.filter((r) => {
+    const recs = coachRecs.filter((r) => shown(r.application_id ? appById.get(r.application_id) : undefined))
+    if (statusFilter === "all") return recs
+    return recs.filter((r) => {
       const app = r.application_id ? appById.get(r.application_id) : undefined
       return app?.application_status === statusFilter
     })
-  }, [coachRecs, appById, statusFilter])
+  }, [coachRecs, appById, statusFilter, shown])
+
+  // One click from a row: Closed, Not interested, or Restore. Same endpoint
+  // as the status pill, so the history records the coach as the one who set it.
+  async function quickStatus(app: ClientApplication, next: string) {
+    const prev = app.application_status
+    setClientApps((cur) => cur.map((a) => (a.id === app.id ? { ...a, application_status: next as ApplicationStatus, hidden: undefined } : a)))
+    const res = await authFetch(`/api/coach/clients/${clientId}/applications/${app.id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: next }),
+    })
+    if (!res.ok) {
+      setClientApps((cur) => cur.map((a) => (a.id === app.id ? { ...a, application_status: prev as ApplicationStatus } : a)))
+      return
+    }
+    void loadAll({ silent: true })
+  }
 
   function handleTileClick(filterStatus: StatusFilter) {
     setStatusFilter(filterStatus)
@@ -1570,7 +1602,18 @@ export default function CoachClientPage() {
           {/* Section B: Their Applications */}
           <div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, flexWrap: "wrap", gap: 10 }}>
-              <div style={{ ...eyebrow, color: T.INK_LINK }}>THEIR APPLICATIONS</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                <div style={{ ...eyebrow, color: T.INK_LINK }}>THEIR APPLICATIONS</div>
+                {hiddenCount > 0 && (
+                  <button
+                    data-testid="coach-toggle-hidden"
+                    onClick={() => setShowHidden((v) => !v)}
+                    style={{ background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit", fontSize: TYPE.micro, fontWeight: 800, color: T.INK_LINK, textDecoration: "underline" }}
+                  >
+                    {showHidden ? `Hide closed and not interested (${hiddenCount})` : `Show hidden (${hiddenCount})`}
+                  </button>
+                )}
+              </div>
               {statusFilter !== "all" && (
                 <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: TYPE.micro }}>
                   <span style={{ color: T.DIM }}>Filtered:</span>
@@ -1670,7 +1713,24 @@ export default function CoachClientPage() {
                         {app.signal_score !== null && (
                           <span style={{ fontSize: TYPE.micro, color: T.DIM }}>Score: {app.signal_score}</span>
                         )}
-                        <span style={{ marginLeft: "auto", fontSize: TYPE.secondary, color: T.DIM }}>{isOpen ? "▲" : "▼"}</span>
+                        {isHiddenStatus(app.application_status) && app.hidden && (
+                          <span data-testid="coach-hidden-by" style={{ fontSize: TYPE.micro, color: T.DIM }}>
+                            {app.application_status === "not_interested" ? "Not interested" : "Closed"} {hiddenByLine(app.hidden, "coach")}
+                          </span>
+                        )}
+                        <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }} onClick={(e) => e.stopPropagation()}>
+                          {isHiddenStatus(app.application_status) ? (
+                            <button data-testid="coach-restore-job" onClick={() => void quickStatus(app, app.hidden?.restore_to || "saved")} style={rowQuietBtn}>
+                              Restore
+                            </button>
+                          ) : (
+                            <>
+                              <button data-testid="coach-mark-closed" onClick={() => void quickStatus(app, "closed")} style={rowQuietBtn}>Closed</button>
+                              <button data-testid="coach-mark-not-interested" onClick={() => void quickStatus(app, "not_interested")} style={rowQuietBtn}>Not interested</button>
+                            </>
+                          )}
+                        </span>
+                        <span style={{ fontSize: TYPE.secondary, color: T.DIM }}>{isOpen ? "▲" : "▼"}</span>
                       </div>
 
                       {/* Expanded content (shared with the From You card) */}

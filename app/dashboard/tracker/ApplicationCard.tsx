@@ -36,6 +36,12 @@ import { formatShort } from "../../../lib/localDate"
 import { statusLabel, statusMeaning, NEED_LABELS } from "./vocab"
 import { COACH_SOURCED_LABEL, COACH_SOURCED_MEANING } from "../../../lib/coachRecommendations"
 import { needOf, type TrackedApp } from "./applicationOrder"
+import { isHiddenStatus } from "../../_lib/applicationStatuses"
+
+const quietBtn: React.CSSProperties = {
+  background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit",
+  fontSize: 12.5, fontWeight: 700, color: S.action.quietInk, whiteSpace: "nowrap",
+}
 
 export type Application = TrackedApp & {
   company_name: string
@@ -51,6 +57,21 @@ export type Application = TrackedApp & {
   /** 'supporter' when a supporter suggested it and the client accepted it. */
   added_by_role?: string
   added_by_name?: string | null
+  /** Closed / Not Interested: who set it, when, and the status Restore puts back. */
+  hidden?: HiddenInfo
+}
+
+export type HiddenInfo = { at: string | null; by_role: "client" | "coach" | null; by_name: string | null; restore_to: string }
+
+/** "You, Dec 9" or "Coach Erin, Dec 9": who hid the job, for the hidden row. */
+export function hiddenByLine(h: HiddenInfo | undefined, viewer: "client" | "coach"): string {
+  if (!h) return ""
+  const who =
+    h.by_role === "client" ? (viewer === "client" ? "you" : "the client")
+    : h.by_role === "coach" ? (viewer === "coach" && h.by_name ? h.by_name : `coach${h.by_name ? ` ${h.by_name}` : ""}`)
+    : ""
+  const when = formatShort(h.at) || ""
+  return [who && `by ${who}`, when].filter(Boolean).join(", ")
 }
 
 function initials(name: string): string {
@@ -80,6 +101,7 @@ export function ApplicationCard({
   application: a,
   nextInterviewAt = null,
   fromCoach = false,
+  onSetStatus,
 }: {
   application: Application
   /** The soonest upcoming interview for this job, if any. Drives Prep. */
@@ -90,8 +112,11 @@ export function ApplicationCard({
    * tracker page already holds in memory for the banner.
    */
   fromCoach?: boolean
+  /** One click: "closed", "not_interested", or the status to restore. */
+  onSetStatus?: (status: string) => void
 }) {
   const [hover, setHover] = useState(false)
+  const hiddenJob = isHiddenStatus(a.application_status)
 
   const meaning = statusMeaning(a.application_status)
   // Two different reasons to recede, one appearance. A SAVED job has not
@@ -99,7 +124,7 @@ export function ApplicationCard({
   // dead job that still lifts off the page and carries a coloured rail competes
   // with the interview on Thursday, which is the exact failure this ordering
   // exists to fix.
-  const closed = a.application_status === "rejected" || a.application_status === "withdrawn"
+  const closed = a.application_status === "rejected" || a.application_status === "withdrawn" || isHiddenStatus(a.application_status)
   const idle = a.application_status === "saved" || closed
   const st = statusStyle(S, meaning)
   const coachSt = statusStyle(S, COACH_SOURCED_MEANING)
@@ -286,6 +311,36 @@ export function ApplicationCard({
           )
         )}
       </span>
+
+      {onSetStatus && (
+        <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
+          {hiddenJob ? (
+            <>
+              <button
+                data-testid="restore-job"
+                onClick={() => onSetStatus(a.hidden?.restore_to || "saved")}
+                style={quietBtn}
+              >
+                Restore
+              </button>
+              {a.hidden && (
+                <span data-testid="hidden-by" style={{ fontSize: 12, color: S.text.dim, whiteSpace: "nowrap" }}>
+                  {hiddenByLine(a.hidden, "client")}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <button data-testid="mark-closed" onClick={() => onSetStatus("closed")} style={quietBtn} title="The posting is closed. Hides this job.">
+                Closed
+              </button>
+              <button data-testid="mark-not-interested" onClick={() => onSetStatus("not_interested")} style={quietBtn} title="Hides this job.">
+                Not interested
+              </button>
+            </>
+          )}
+        </span>
+      )}
     </div>
   )
 }

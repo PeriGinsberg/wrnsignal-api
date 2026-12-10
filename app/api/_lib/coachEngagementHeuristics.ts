@@ -316,7 +316,8 @@ export async function runHeuristics(
       .not("signal_score", "is", null)
       .lt("signal_score", 60)
       .lt("created_at", daysAgoIso(5))
-      .not("application_status", "in", "(rejected,withdrawn)")
+      // Closed and Not Interested jobs are hidden from every next-action queue.
+      .not("application_status", "in", "(rejected,withdrawn,closed,not_interested)")
 
     const { data: coachRecs } = await supabase
       .from("coach_job_recommendations")

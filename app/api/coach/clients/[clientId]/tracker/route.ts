@@ -1,4 +1,5 @@
 // app/api/coach/clients/[clientId]/tracker/route.ts
+import { withHiddenInfo } from "../../../../_lib/hiddenStatus"
 import { type NextRequest } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { corsOptionsResponse, withCorsJson } from "../../../../_lib/cors"
@@ -174,7 +175,9 @@ export async function GET(
 
     return withCorsJson(req, {
       ok: true,
-      applications: enrichedApps,
+      // Closed / Not Interested rows carry who (client or coach), when, and
+      // the status to restore.
+      applications: await withHiddenInfo(supabase, enrichedApps),
       recommendations: recommendations || [],
       history: historyRuns,
       supporter_suggestions: (suggestions || []).map((s: any) => ({

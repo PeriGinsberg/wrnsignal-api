@@ -8,7 +8,7 @@
 //   - app/api/coach/clients/[clientId]/applications/[applicationId]/status
 //                                                  server validation
 //
-// These six are the whole of the DB CHECK constraint on
+// These eight are the whole of the DB CHECK constraint on
 // signal_applications.application_status
 // (supabase/migrations/20261115_client_supporters.sql). It used to accept a
 // seventh, 'coach_recommended', which nothing ever wrote: recommend-job saves
@@ -21,7 +21,19 @@ export const APP_STATUSES = [
   "offer",
   "rejected",
   "withdrawn",
+  // Hidden statuses (20261223_tracker_hidden_statuses.sql): the job leaves
+  // the default tracker view and every next-action count. "Show hidden"
+  // brings it back; any other status restores it.
+  "closed",
+  "not_interested",
 ] as const
+
+/** Closed (the posting is gone) and Not Interested: off the active view. */
+export const HIDDEN_STATUSES = ["closed", "not_interested"] as const
+
+export function isHiddenStatus(s: unknown): boolean {
+  return s === "closed" || s === "not_interested"
+}
 
 export type ApplicationStatus = (typeof APP_STATUSES)[number]
 
@@ -62,4 +74,6 @@ export const APP_STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   offer: { bg: "#D6EFEC", color: "#00757A" },
   rejected: { bg: "#FBE3E2", color: "#C0322F" },
   withdrawn: { bg: "#E9EEF4", color: "#3D5878" },
+  closed: { bg: "#EEF0F3", color: "#4A5568" },
+  not_interested: { bg: "#EEF0F3", color: "#4A5568" },
 }

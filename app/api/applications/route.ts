@@ -3,6 +3,7 @@ import { type NextRequest } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { corsOptionsResponse, withCorsJson } from "../_lib/cors"
 import { logStatusChange } from "../_lib/applicationStatusHistory"
+import { withHiddenInfo } from "../_lib/hiddenStatus"
 import { getHistoryBoundary, applyHistoryBoundary } from "../_lib/clientHistoryBoundary"
 import { errorStatus } from "../_lib/routeError"
 import { resolveRequestScope } from "@/lib/collab/scope"
@@ -217,7 +218,8 @@ export async function GET(req: NextRequest) {
       coach_annotations: annotationsByApp[app.id] || [],
     }))
 
-    return withCorsJson(req, { ok: true, applications: apps })
+    // Closed / Not Interested rows carry who, when and the status to restore.
+    return withCorsJson(req, { ok: true, applications: await withHiddenInfo(supabase, apps) })
   } catch (err: any) {
     const msg = err?.message || String(err)
     // errorStatus matches ForbiddenError by type, so a coach without access

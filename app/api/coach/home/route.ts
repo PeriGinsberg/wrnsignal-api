@@ -448,7 +448,8 @@ export async function GET(req: NextRequest) {
       // (API surface). attention_level is recomputed below from the same
       // pending-recommendation count, no longer surfaced in stats.
       const stats = {
-        applications: apps.length,
+        // Closed and Not Interested jobs are hidden from the active count.
+        applications: apps.filter((a) => a.application_status !== "closed" && a.application_status !== "not_interested").length,
         interviewing: apps.filter((a) => a.application_status === "interviewing").length,
         // offers + rejected added 2026-05-08 for the redesigned coach
         // landing's per-client mini-cells + top-level metrics aggregation.

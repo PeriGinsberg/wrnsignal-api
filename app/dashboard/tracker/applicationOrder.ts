@@ -42,7 +42,8 @@ export type AppNeed = "prep" | "followup" | "apply" | "none"
 export const FOLLOW_UP_AFTER_DAYS = 14
 
 /** Closed. Nothing is ever due on these, and they sort to the bottom. */
-const CLOSED = new Set(["rejected", "withdrawn"])
+// Closed and Not Interested are hidden from the tracker and need nothing.
+const CLOSED = new Set(["rejected", "withdrawn", "closed", "not_interested"])
 
 /**
  * Whole days since the application went out.

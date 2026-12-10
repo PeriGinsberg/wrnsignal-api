@@ -38,6 +38,8 @@ export const STATUS_LABELS: Record<string, string> = {
   offer: "Offer",
   rejected: "No offer",
   withdrawn: "Withdrawn",
+  closed: "Closed",
+  not_interested: "Not interested",
 }
 
 /**
@@ -53,6 +55,8 @@ export const STATUS_MEANING: Record<string, MeaningKey> = {
   offer: "done",
   rejected: "dormant",
   withdrawn: "dormant",
+  closed: "dormant",
+  not_interested: "dormant",
 }
 
 export function statusLabel(s: string | null | undefined): string {
