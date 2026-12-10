@@ -110,6 +110,14 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ co
     if ("notes" in body) patch.notes = clean(body.notes)
     if ("segment" in body) patch.segment = clean(body.segment)
     if ("additional_info" in body) patch.additional_info = clean(body.additional_info)
+    // The client networking workbook's fields (client-workbook-import.md).
+    if ("in_common" in body) patch.in_common = clean(body.in_common)
+    if ("message_set" in body) patch.message_set = clean(body.message_set)
+    if ("preferred_channel" in body) {
+      const ch = clean(body.preferred_channel)
+      if (ch && ch !== "email" && ch !== "linkedin") return withCorsJson(req, { ok: false, error: "invalid preferred channel" }, 400)
+      patch.preferred_channel = ch
+    }
     if ("relationship" in body) {
       const rel = clean(body.relationship)
       if (rel && !RELATIONSHIPS.has(rel)) return withCorsJson(req, { ok: false, error: "invalid relationship" }, 400)

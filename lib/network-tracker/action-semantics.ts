@@ -25,6 +25,10 @@ export const ACTION_TYPES = new Set([
   "touch_1", "touch_2", "touch_3", "intro_request", "thank_you",
   "connection_request", "engage_on_post", "chat_scheduled", "chat_done",
   "ask", "note_logged", "note", "other",
+  // A note to a recruiter about a role the client applied for. Pipeline
+  // activity (it is working the contact), but it implies no stage and is not
+  // one of the counted touches. See 20261224_client_workbook_import.sql.
+  "application_note",
 ])
 
 const INERT_TYPES = new Set(["note"])
@@ -99,7 +103,7 @@ export function stageIndex(stage: string): number {
  * logged at all — so the stage stays a fact you ASSERT. This table only lets the
  * record notice the gap and offer to close it.
  *
- * SIX ACTIONS IMPLY NOTHING, and each for a reason:
+ * SEVEN ACTIONS IMPLY NOTHING, and each for a reason:
  *   thank_you           it is the due action AT chat_done — you are already there
  *   connection_request  connecting is not outreach
  *   engage_on_post      warming, not contact
@@ -107,6 +111,8 @@ export function stageIndex(stage: string): number {
  *                       ask-followup, manual); it cannot imply one stage
  *   note                inert, never reaches the engine at all
  *   other               unknown by definition
+ *   application_note    about a posted role, sent at whatever stage the
+ *                       contact is at; not part of the touch sequence
  *
  * FIVE STAGES ARE NOT IMPLIED BY ANYTHING: replied, nurture, outcome, and both
  * dormant stages. `replied` is the notable one — a reply is something THEY do,

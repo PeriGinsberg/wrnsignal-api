@@ -47,6 +47,12 @@ export function buildSourceRows(
       priority: cell(row, col("priority")),
       relationship: cell(row, col("relationship")),
       additionalInfo: cell(row, col("additional_info")),
+      // The client networking workbook's columns (client-workbook-import.md).
+      messageSet: cell(row, col("message_set")),
+      inCommon: cell(row, col("in_common")),
+      alum: cell(row, col("alum")),
+      preferredChannel: cell(row, col("preferred_channel")),
+      emailStatus: cell(row, col("email_status")),
     }
   })
 }

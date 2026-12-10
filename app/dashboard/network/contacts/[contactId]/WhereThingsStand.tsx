@@ -62,6 +62,7 @@ const DID: Record<string, string> = {
   chat_scheduled: "booked a chat",
   chat_done: "had the chat",
   ask: "made the ask",
+  application_note: "sent a recruiter note",
   note_logged: "logged activity",
   note: "left a note",
   other: "logged something",

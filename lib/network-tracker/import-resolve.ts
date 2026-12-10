@@ -40,6 +40,13 @@ export type SourceRow = {
   priority: string
   relationship: string
   additionalInfo: string
+  // The client networking workbook's columns. Optional so a plain contact list
+  // (and every existing caller) is unaffected. See client-workbook-import.md.
+  messageSet?: string
+  inCommon?: string
+  alum?: string
+  preferredChannel?: string
+  emailStatus?: string
 }
 
 // Only these reach the column; anything else is left blank rather than guessed.
@@ -48,6 +55,44 @@ const PRIORITIES = new Set(["A", "B", "C"])
 
 /** The locked default when a file does not say. */
 export const DEFAULT_RELATIONSHIP = "cold"
+
+const YES = new Set(["yes", "y", "true", "x", "1"])
+
+/**
+ * The relationship a row gets. An explicit Relationship column wins; then the
+ * workbook's own signals: Alum = Yes is an affinity tie, and the "Recruiter"
+ * message set is written for recruiters. Alum is checked first because a
+ * shared tie is the stronger fact about the person. Else the locked default.
+ */
+export function relationshipFor(row: Pick<SourceRow, "relationship" | "alum" | "messageSet">): string {
+  const explicit = lc(row.relationship)
+  if (RELATIONSHIPS.has(explicit)) return explicit
+  if (YES.has(lc(row.alum ?? ""))) return "affinity"
+  if (lc(row.messageSet ?? "").replace(/\s+/g, " ") === "recruiter") return "recruiter"
+  return DEFAULT_RELATIONSHIP
+}
+
+/** The workbook columns that have a value on this row, and only those. */
+function workbookColumns(row: SourceRow): {
+  message_set?: string; in_common?: string; preferred_channel?: "email" | "linkedin"; email_status?: string
+} {
+  const out: ReturnType<typeof workbookColumns> = {}
+  const set = (row.messageSet ?? "").trim()
+  const common = (row.inCommon ?? "").trim()
+  const channel = preferredChannelFor(row.preferredChannel)
+  const status = lc(row.emailStatus ?? "")
+  if (set) out.message_set = set
+  if (common) out.in_common = common
+  if (channel) out.preferred_channel = channel
+  if (status) out.email_status = status
+  return out
+}
+
+/** "Email" / "LinkedIn" → the column's vocabulary, or null. */
+export function preferredChannelFor(raw: string | undefined): "email" | "linkedin" | null {
+  const s = lc(raw ?? "").replace(/[^a-z]/g, "")
+  return s === "email" ? "email" : s === "linkedin" ? "linkedin" : null
+}
 
 /** How a row's company was resolved. `ref` is an existing id, or `new:<key>`
  *  for a company this import will create — commit swaps it for the real id. */
@@ -86,6 +131,12 @@ export type ResolvedRow = {
     priority: string | null
     relationship: string
     additional_info: string | null
+    // Present only when the file supplies a value, so a plain list writes
+    // exactly the columns it always did.
+    message_set?: string
+    in_common?: string
+    preferred_channel?: "email" | "linkedin"
+    email_status?: string
   }
 }
 
@@ -351,8 +402,9 @@ export function resolveImport(args: {
         // Mapped when the file says so, locked default when it does not.
         segment: row.segment.trim() || null,
         priority: PRIORITIES.has(row.priority.trim().toUpperCase()) ? row.priority.trim().toUpperCase() : null,
-        relationship: RELATIONSHIPS.has(lc(row.relationship)) ? lc(row.relationship) : DEFAULT_RELATIONSHIP,
+        relationship: relationshipFor(row),
         additional_info: row.additionalInfo.trim() || null,
+        ...workbookColumns(row),
       },
     })
   }

@@ -44,6 +44,17 @@ type Preview = {
   guessedMapping: (ImportField | null)[]
   totalRows: number
   dryRun: DryRun | null
+  /** Present for a client networking workbook (Contacts + Segments + Messages). */
+  workbook?: WorkbookPreview | null
+}
+type WorkbookIssue = { tab: string; row: number | null; level: "error" | "warning"; message: string }
+type WorkbookPreview = {
+  segments: number
+  messages: number
+  messageSets: string[]
+  touch1Ready: number
+  touch1Missing: number
+  issues: WorkbookIssue[]
 }
 type PlanJob = {
   id: string
@@ -70,6 +81,7 @@ type Result = {
   skipped: { rowNum: number; display: string; disposition: Disposition; detail: string | null }[]
   insertFailures: { display: string; reason: string }[]
   defaultsApplied: string[]
+  library?: { segments: number; messages: number; segmentsRemoved: number; messagesRemoved: number } | { error: string } | null
 }
 
 const DISPOSITION_LABEL: Record<Disposition, string> = {
@@ -351,6 +363,13 @@ export default function ImportPage() {
             {result.domainBackfills.length > 0 && <li>Domains filled in on existing companies: {result.domainBackfills.map((b) => `${b.name} → ${b.domain}`).join(", ")}</li>}
             {result.skipped.length > 0 && <li>Skipped: {result.skipped.length}</li>}
             {result.insertFailures.length > 0 && <li style={{ color: T.WRN_ORANGE }}>Could not be written: {result.insertFailures.map((f) => `${f.display} (${f.reason})`).join("; ")}</li>}
+            {result.library && "error" in result.library && <li style={{ color: T.WRN_ORANGE }}>{result.library.error}</li>}
+            {result.library && "messages" in result.library && (
+              <li>
+                Message library saved: {result.library.messages} message{result.library.messages === 1 ? "" : "s"}, {result.library.segments} segment{result.library.segments === 1 ? "" : "s"}
+                {result.library.messagesRemoved + result.library.segmentsRemoved > 0 ? ` (${result.library.messagesRemoved + result.library.segmentsRemoved} no longer in the file removed)` : ""}. Drafts now open prefilled.
+              </li>
+            )}
             <li>Defaults applied: {result.defaultsApplied.join("; ")}</li>
           </ul>
           <a href={withSubject("/dashboard/network/contacts")} style={{ ...primaryBtn, display: "inline-block", marginTop: 14, textDecoration: "none" }}>
@@ -555,7 +574,9 @@ export default function ImportPage() {
                   {dry.summary.skip_conflict > 0 && <li style={{ color: T.WRN_ORANGE }}>Domain and company name disagree: {dry.summary.skip_conflict}</li>}
                   {dry.summary.skip_invalid > 0 && <li>Not enough to file: {dry.summary.skip_invalid}</li>}
                   {dry.summary.emailDropped > 0 && <li>Created with the email left blank (the cell was not an address): {dry.summary.emailDropped}</li>}
-                  <li>Every new contact gets relationship <strong>cold</strong>, stage <strong>identified</strong>, priority blank.</li>
+                  {preview?.workbook
+                    ? <li>Relationship: <strong>affinity</strong> for alums, <strong>recruiter</strong> for the Recruiter message set, otherwise <strong>cold</strong>. Stage <strong>identified</strong>.</li>
+                    : <li>Every new contact gets relationship <strong>cold</strong>, stage <strong>identified</strong>, priority blank.</li>}
                 </ul>
                 {dry.companiesToCreate.length > 0 && (
                   <div style={{ color: T.MUTED, fontSize: 12.5, marginTop: 8 }}>
@@ -563,6 +584,7 @@ export default function ImportPage() {
                   </div>
                 )}
               </div>
+              {preview?.workbook && <WorkbookSummary wb={preview.workbook} />}
 
               <div style={{ overflowX: "auto", border: `1px solid ${T.BORDER_SOFT}`, borderRadius: 12, marginTop: 12, maxHeight: 420, overflowY: "auto" }}>
                 <table style={{ borderCollapse: "collapse", width: "100%", minWidth: 720, fontSize: 12.5 }}>
@@ -640,3 +662,28 @@ const th: React.CSSProperties = {
   textTransform: "uppercase", color: T.DIM, background: T.NAV_DEFAULT_BG, whiteSpace: "nowrap",
 }
 const td: React.CSSProperties = { padding: "8px 12px", color: T.TEXT, verticalAlign: "middle" }
+
+// The client networking workbook's Segments and Messages tabs: what the import
+// will save alongside the contacts, and anything that will not load. Errors
+// are rows dropped; warnings are contacts whose drafts would open empty.
+function WorkbookSummary({ wb }: { wb: WorkbookPreview }) {
+  const errors = wb.issues.filter((i) => i.level === "error")
+  const warnings = wb.issues.filter((i) => i.level === "warning")
+  return (
+    <div style={{ ...card, padding: 16, marginTop: 12 }} data-testid="workbook-summary">
+      <div style={{ fontSize: 15, fontWeight: 900, color: T.TEXT }}>
+        Message library: {wb.messages} message{wb.messages === 1 ? "" : "s"} in {wb.messageSets.length} set{wb.messageSets.length === 1 ? "" : "s"}, {wb.segments} segment{wb.segments === 1 ? "" : "s"}.
+      </div>
+      <ul style={{ color: T.MUTED, fontSize: 13, marginTop: 10, lineHeight: "22px", paddingLeft: 18 }}>
+        <li>Touch 1 ready for {wb.touch1Ready} contact{wb.touch1Ready === 1 ? "" : "s"}{wb.touch1Missing ? `, missing for ${wb.touch1Missing}` : ""}.</li>
+        <li>Importing replaces this board's message library and segments with the file's.</li>
+        {[...errors, ...warnings].slice(0, 12).map((i, n) => (
+          <li key={n} style={{ color: i.level === "error" ? T.WRN_ORANGE : T.MUTED }}>
+            {i.tab}{i.row ? ` row ${i.row}` : ""}: {i.message}
+          </li>
+        ))}
+        {errors.length + warnings.length > 12 && <li>…and {errors.length + warnings.length - 12} more.</li>}
+      </ul>
+    </div>
+  )
+}

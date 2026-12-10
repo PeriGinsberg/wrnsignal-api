@@ -6,6 +6,8 @@
 export type ImportField =
   | "name" | "first_name" | "last_name" | "company" | "title" | "email"
   | "linkedin_url" | "company_domain" | "segment" | "priority" | "relationship" | "additional_info"
+  // The client networking workbook's columns (client-workbook-import.md).
+  | "message_set" | "in_common" | "alum" | "preferred_channel" | "email_status"
 
 // Order + labels for the mapping dropdown.
 export const IMPORT_FIELDS: { field: ImportField; label: string }[] = [
@@ -21,6 +23,11 @@ export const IMPORT_FIELDS: { field: ImportField; label: string }[] = [
   { field: "priority", label: "Priority (A/B/C)" },
   { field: "relationship", label: "Relationship" },
   { field: "additional_info", label: "Additional info" },
+  { field: "message_set", label: "Message set" },
+  { field: "in_common", label: "Something in common" },
+  { field: "alum", label: "Alum (Yes = affinity)" },
+  { field: "preferred_channel", label: "Preferred channel" },
+  { field: "email_status", label: "Email status" },
 ]
 
 // Header synonyms (§3) — a starting set, not exhaustive. Matched on normalised text.
@@ -37,6 +44,11 @@ const SYNONYMS: { field: ImportField; terms: string[] }[] = [
   { field: "priority", terms: ["priority", "rank", "tier"] },
   { field: "relationship", terms: ["relationship", "type", "connection", "warmth"] },
   { field: "additional_info", terms: ["personalization", "personalisation", "opener", "hook", "why", "angle", "additional info", "notes about", "personalization sentence"] },
+  { field: "message_set", terms: ["message set", "messages set", "template set"] },
+  { field: "in_common", terms: ["something in common", "in common", "shared tie", "affinity"] },
+  { field: "alum", terms: ["alum", "alumni", "alumnus", "alumna"] },
+  { field: "preferred_channel", terms: ["preferred channel", "channel"] },
+  { field: "email_status", terms: ["email status", "zb status", "zerobounce status", "verification"] },
 ]
 
 // lowercase, collapse punctuation/spacing to single spaces.
