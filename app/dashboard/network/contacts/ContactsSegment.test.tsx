@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { render, screen, waitFor, cleanup, fireEvent } from "@testing-library/react"
 import { NetworkLanding } from "../NetworkLanding"
-import { sortBySegment } from "./contactOrder"
+import { sortBySegment, segmentOptions } from "./contactOrder"
 import type { Contact } from "./ContactRow"
 
 let params = new URLSearchParams()
@@ -87,6 +87,33 @@ describe("Segment filter", () => {
     await renderWith("segment=Alumni&stage=replied")
     expect(shows("Ada")).toBe(true)
     expect(shows("Bea")).toBe(false)
+  })
+})
+
+describe("Segment filter merges spellings", () => {
+  it("one option for segments that differ only by capitals or spacing", () => {
+    expect(segmentOptions(["Vandy alum", "Vandy Alum", " vandy  alum ", "Vandy alum", "Duke", null, ""])).toEqual([
+      { key: "duke", label: "Duke" },
+      { key: "vandy alum", label: "Vandy alum" },
+    ])
+  })
+
+  it("picking the merged option shows every spelling, and an old link in another spelling still works", async () => {
+    authFetchMock.mockImplementation(() =>
+      Promise.resolve({ ok: true, status: 200, json: async () => ({ ok: true, contacts: [
+        c({ first_name: "Vic", segment: "Vandy alum" }),
+        c({ first_name: "Val", segment: "Vandy  Alum" }),
+        c({ first_name: "Dee", segment: "Duke" }),
+      ] }) } as unknown as Response),
+    )
+    await renderWith("segment=VANDY%20ALUM")
+    const select = screen.getByTestId("contacts-segment-filter") as HTMLSelectElement
+    expect([...select.options].map((o) => o.textContent)).toEqual(["All segments", "Duke", "Vandy Alum"])
+    // A tie (one contact each): the first spelling A to Z, capitals first.
+    expect(select.value).toBe("Vandy Alum")
+    expect(shows("Vic")).toBe(true)
+    expect(shows("Val")).toBe(true)
+    expect(shows("Dee")).toBe(false)
   })
 })
 

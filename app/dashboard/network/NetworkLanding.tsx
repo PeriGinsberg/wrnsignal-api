@@ -30,7 +30,7 @@ import { safeReturn, safeReturnLabel } from "../../../lib/network-tracker/safeRe
 import { STAGE_LABELS, VIEW_LABELS } from "./vocab"
 import { dueOf, type Contact } from "./contacts/ContactRow"
 import { ContactCard } from "./contacts/ContactCard"
-import { sortForAttention, attentionRank, BAND_LABELS, sortBySegment, compareSegments, NO_SEGMENT_LABEL, type AttentionRank } from "./contacts/contactOrder"
+import { sortForAttention, attentionRank, BAND_LABELS, sortBySegment, segmentKey, segmentOptions, NO_SEGMENT_LABEL, type AttentionRank } from "./contacts/contactOrder"
 import { matchesQuery } from "./contacts/search"
 import { inActivityWindow, ACTIVITY_LABELS, type ActivityWindow } from "./contacts/activityWindow"
 import { EmptyCompanyStrip, type EmptyCompany } from "./EmptyCompanyStrip"
@@ -245,15 +245,18 @@ function ContactsInner() {
     return Array.from(m, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
   }, [contacts])
 
-  // This board's own segments, A to Z. Free text, so every distinct value is
-  // its own option; a value in the URL that no contact has is kept, so the
+  // This board's own segments, A to Z. Free text, so spellings that differ
+  // only by capitals or spacing are ONE option (display only; stored values
+  // are untouched). A value in the URL that no contact has is kept, so the
   // dropdown never shows something other than what is filtering.
   const segments = useMemo(() => {
-    const set = new Set<string>()
-    for (const c of contacts) if (c.segment?.trim()) set.add(c.segment.trim())
-    if (fSegment) set.add(fSegment)
-    return [...set].sort(compareSegments)
+    const opts = segmentOptions(contacts.map((c) => c.segment))
+    // The URL's value only adds an option when no contact has it; it never
+    // picks the label of a segment that exists.
+    return fSegment && !opts.some((o) => o.key === segmentKey(fSegment)) ? segmentOptions([...contacts.map((c) => c.segment), fSegment]) : opts
   }, [contacts, fSegment])
+  // The option the URL's value belongs to (an old ?segment= link may use any spelling).
+  const segmentSelected = segments.find((o) => o.key === segmentKey(fSegment))?.label ?? ""
 
   const filtered = useMemo(() => {
     return contacts.filter((c) => {
@@ -268,7 +271,7 @@ function ContactsInner() {
       // means "all", so "none" needs its own sentinel to be expressible at all.
       if (fRelationship === NO_RELATIONSHIP) { if (c.relationship) return false }
       else if (fRelationship && c.relationship !== fRelationship) return false
-      if (fSegment && (c.segment ?? "").trim() !== fSegment) return false
+      if (fSegment && segmentKey(c.segment) !== segmentKey(fSegment)) return false
       if (fPriority && c.priority !== fPriority) return false
       if (fCompany === STANDALONE && c.company_id) return false
       if (fCompany && fCompany !== STANDALONE && c.company_id !== fCompany) return false
@@ -584,14 +587,14 @@ function ContactsInner() {
             {Object.entries(ACTIVITY_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <select
-            value={fSegment}
+            value={segmentSelected}
             onChange={(e) => setFSegment(e.target.value)}
             aria-label="Filter by segment"
             data-testid="contacts-segment-filter"
             style={selectStyle}
           >
             <option value="">All segments</option>
-            {segments.map((v) => <option key={v} value={v}>{v}</option>)}
+            {segments.map((o) => <option key={o.key} value={o.label}>{o.label}</option>)}
           </select>
           <select
             value={fSort}

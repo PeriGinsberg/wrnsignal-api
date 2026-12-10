@@ -157,3 +157,30 @@ export function sortBySegment(rows: Contact[]): Contact[] {
     })
     .map((x) => x.c)
 }
+
+/** One key for segments that differ only by capitals or spacing ("Vandy alum" / "Vandy  Alum"). Display only. */
+export function segmentKey(s: string | null | undefined): string {
+  return String(s ?? "").trim().replace(/\s+/g, " ").toLowerCase()
+}
+
+/**
+ * The Segment filter's options: one per segmentKey, labelled with the spelling
+ * most contacts use (ties: A to Z), sorted A to Z. Stored values are untouched.
+ */
+export function segmentOptions(values: Array<string | null | undefined>): Array<{ key: string; label: string }> {
+  const groups = new Map<string, Map<string, number>>()
+  for (const v of values) {
+    const key = segmentKey(v)
+    if (!key) continue
+    const spelling = String(v).trim().replace(/\s+/g, " ")
+    const g = groups.get(key) ?? new Map<string, number>()
+    g.set(spelling, (g.get(spelling) ?? 0) + 1)
+    groups.set(key, g)
+  }
+  return [...groups]
+    .map(([key, g]) => ({
+      key,
+      label: [...g].sort((a, b) => b[1] - a[1] || compareSegments(a[0], b[0]))[0][0],
+    }))
+    .sort((a, b) => compareSegments(a.label, b.label))
+}
