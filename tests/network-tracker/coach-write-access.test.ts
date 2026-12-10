@@ -104,8 +104,14 @@ for (const [file, verb] of [
   ["contacts/route.ts", "POST"],
   ["companies/route.ts", "POST"],
 ] as const) {
+  // Either spelling: inline, or bound once and spread. contacts/route.ts binds
+  // it (`const by = createdBy(scope)`) because the coach-only shared-contact
+  // check and the give record need it too. What matters is that the insert
+  // spreads the attribution, not how it is spelled.
+  const body = handler(read(file), verb)
   ok(`${verb} ${file} stamps created_by on the insert`,
-    handler(read(file), verb).includes("...createdBy(scope)"))
+    body.includes("...createdBy(scope)") ||
+      (body.includes("const by = createdBy(scope)") && /\.insert\(\{[^}]*\.\.\.by,/.test(body)))
 }
 
 // link-application creates a company only on its by-name path, inside the lib,

@@ -5,7 +5,7 @@
 // surviving the client view, the reserved checklist keys, and the validator
 // refusing a file that would render half a workbook.
 
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import {
   CHECKLIST_PREFIX, allFieldKeys, anchorError, answerText, applyTemplate, isFilled, isWritableKey,
@@ -214,40 +214,49 @@ ok("...but a filled cell is still an answer", answerText({ "leads.1.city": "Boca
 
 // Harry, IT Accel recruiter screen: hints, practice mode, word count, a
 // day-of checklist and the print-only answers summary.
-const iRaw = JSON.parse(readFileSync(join(__dirname, "../../docs/workbooks-v1/workbooks-v1/harry_itaccel-property-manager.json"), "utf8"))
-const iParsed = validateContent(iRaw)
-ok("Harry's IT Accel workbook is valid", iParsed.ok)
-if (!iParsed.ok) console.error(iParsed.errors)
-{
-  const w = (iParsed as { ok: true; content: WorkbookContent }).content
-  ok("14 steps, 8 of them questions", w.sections.length === 14 && w.sections.filter((s) => s.id.startsWith("q")).length === 8)
-  ok("Q5 has four parts, Q8 four slots", ["situation", "what_i_did", "outcome", "what_i_learned"].every((k) => isWritableKey(w, `q5.${k}`)) && isWritableKey(w, "q8.question_4"))
-  ok("the 4th question slot and the checklist stay out of progress", progress(w, {}).total === 6 + 4 + 3)
-  ok("a checklist tick is writable", isWritableKey(w, "dayof.1") && isWritableKey(w, "dayof.10") && !isWritableKey(w, "dayof.11"))
-  ok("a tick is 1 or empty", validateAnswerValue(w, "dayof.3", "1") === null && validateAnswerValue(w, "dayof.3", "") === null && validateAnswerValue(w, "dayof.3", "yes") !== null)
-  const q1 = { "q1.answer": "Hi" }
-  ok("Q1 alone marks Q1 done", progress(w, q1).sectionsDone.has("q1") && progress(w, q1).filled === 1)
-  ok("the summary lists every answer box", JSON.stringify(w.summary).split('"field"').length - 1 === 6 + 4 + 4)
-  ok("practice mode and print are on", w.practice_mode === true && w.summary.print === true)
-  const all = JSON.stringify(iRaw)
-  ok("no em dashes", !all.includes("—"))
+//
+// LOCAL ONLY. docs/workbooks-v1/ is gitignored (real client content), and this
+// file was added after that rule, so it exists only where the workbook was
+// built, never in CI. Skipped when absent rather than failing every run.
+const iPath = join(__dirname, "../../docs/workbooks-v1/workbooks-v1/harry_itaccel-property-manager.json")
+if (!existsSync(iPath)) {
+  console.log("  skip  Harry's IT Accel workbook: not on this machine (docs/workbooks-v1 is gitignored)")
+} else {
+  const iRaw = JSON.parse(readFileSync(iPath, "utf8"))
+  const iParsed = validateContent(iRaw)
+  ok("Harry's IT Accel workbook is valid", iParsed.ok)
+  if (!iParsed.ok) console.error(iParsed.errors)
+  {
+    const w = (iParsed as { ok: true; content: WorkbookContent }).content
+    ok("14 steps, 8 of them questions", w.sections.length === 14 && w.sections.filter((s) => s.id.startsWith("q")).length === 8)
+    ok("Q5 has four parts, Q8 four slots", ["situation", "what_i_did", "outcome", "what_i_learned"].every((k) => isWritableKey(w, `q5.${k}`)) && isWritableKey(w, "q8.question_4"))
+    ok("the 4th question slot and the checklist stay out of progress", progress(w, {}).total === 6 + 4 + 3)
+    ok("a checklist tick is writable", isWritableKey(w, "dayof.1") && isWritableKey(w, "dayof.10") && !isWritableKey(w, "dayof.11"))
+    ok("a tick is 1 or empty", validateAnswerValue(w, "dayof.3", "1") === null && validateAnswerValue(w, "dayof.3", "") === null && validateAnswerValue(w, "dayof.3", "yes") !== null)
+    const q1 = { "q1.answer": "Hi" }
+    ok("Q1 alone marks Q1 done", progress(w, q1).sectionsDone.has("q1") && progress(w, q1).filled === 1)
+    ok("the summary lists every answer box", JSON.stringify(w.summary).split('"field"').length - 1 === 6 + 4 + 4)
+    ok("practice mode and print are on", w.practice_mode === true && w.summary.print === true)
+    const all = JSON.stringify(iRaw)
+    ok("no em dashes", !all.includes("—"))
+  }
+  {
+    const bad = JSON.parse(JSON.stringify(iRaw))
+    bad.sections[0].blocks.push({ type: "field", key: "x", input: "short", label: "X", suggested: true })
+    ok("suggested on a field is refused", !validateContent(bad).ok)
+  }
+  {
+    const bad = JSON.parse(JSON.stringify(iRaw))
+    bad.summary.blocks[0].items[0].fields[0].field = "nope"
+    ok("an answers row pointing at no field is refused", !validateContent(bad).ok)
+  }
+  {
+    const bad = JSON.parse(JSON.stringify(iRaw))
+    bad.sections[11].blocks[0].items = []
+    ok("an empty checklist is refused", !validateContent(bad).ok)
+  }
 }
 ok("word count", wordCount("  one two\nthree ") === 3 && wordCount("") === 0 && wordCount(undefined) === 0)
-{
-  const bad = JSON.parse(JSON.stringify(iRaw))
-  bad.sections[0].blocks.push({ type: "field", key: "x", input: "short", label: "X", suggested: true })
-  ok("suggested on a field is refused", !validateContent(bad).ok)
-}
-{
-  const bad = JSON.parse(JSON.stringify(iRaw))
-  bad.summary.blocks[0].items[0].fields[0].field = "nope"
-  ok("an answers row pointing at no field is refused", !validateContent(bad).ok)
-}
-{
-  const bad = JSON.parse(JSON.stringify(iRaw))
-  bad.sections[11].blocks[0].items = []
-  ok("an empty checklist is refused", !validateContent(bad).ok)
-}
 
 if (failures) { console.error(`\n${failures} failure(s)`); process.exit(1) }
 console.log("\nall passed")
