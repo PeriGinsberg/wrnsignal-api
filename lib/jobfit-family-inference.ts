@@ -163,6 +163,15 @@ export function inferTargetFamilies(
   // still pushed above so strategy/CoS roles continue to match.
   if (targetsHR) {
     out.push("Other")
+    out.push("HR")
+  }
+
+  // ── HR (recruiting) ────────────────────────────────────────────────────
+  // "Recruiter, Recruiting Coordinator" mapped to nothing and fell to
+  // ["Other"] (DEF-057 follow-up), so recruiter postings, which the JD side
+  // classifies as HR, never matched the roles the candidate asked for.
+  if (/\b(recruit(er|ers|ing|ment)|talent acquisition|talent sourcer|sourcer|staffing (coordinator|specialist|consultant|recruiter))\b/.test(roles)) {
+    out.push("HR")
   }
 
   // ── Operations (IC / coordinator / supply-chain / logistics) ────────────
@@ -307,6 +316,9 @@ export function inferTargetFamilies(
     roles.includes("legal assistant") ||
     roles.includes("legal intern") ||
     roles.includes("legal research") ||
+    // "internships in a legal setting or in a court" (DEF-057 follow-up).
+    /\blegal\b/.test(roles) ||
+    /\b(court|courts|courthouse|law clerk|judicial)\b/.test(roles) ||
     roles.includes("law firm") ||
     roles.includes("pre-law") ||
     roles.includes("prelaw") ||

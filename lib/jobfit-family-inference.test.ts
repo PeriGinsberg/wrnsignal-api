@@ -45,6 +45,21 @@ expect("Hotel Management Trainee", ["Operations"])
 // "front office" alone is sports team management, not a hotel desk.
 expect("I want to grow into a front office role with an MLB team", ["Other"])
 
+// DEF-057 follow-up: targets that fell to ["Other"] though their field exists.
+expect("Recruiter, Recruiting Coordinator, Associate Recruiter, Account Coordinator", ["HR"])
+expect("Talent Acquisition", ["HR"])
+// Left unmapped on purpose: the JD side has no single family for these
+// (Account Director postings read Operations or Marketing; leasing postings
+// read Accounting, Sales, Finance, Marketing or Other), so mapping them made
+// clients mismatch their own target titles. DEF-057 keeps "Other" harmless.
+expect("Account Director", ["Other"])
+expect("Property Manager, Lease Administrator, Real Estate", ["Other"])
+expect("Internships in a legal setting or in a court", ["Legal"])
+expect("HR Business Partner", ["Consulting", "Other", "HR"])
+// Industry-only targets still name no function.
+expect("Sports Internships", ["Other"])
+expect("I want a job with the MLB and I am willing to take any position", ["Other"])
+
 // Nothing stated at all → [] (unknown), not ["Other"]. 69 of 175 prod profiles
 // had empty target_roles and were taking a family-mismatch penalty for it.
 expect("", [])

@@ -707,7 +707,8 @@ const CAPABILITY_RULES: CapabilityRule[] = [
       "game operations",
       "event preparation",
       "event execution",
-      "on-site support",
+      // "on-site support" alone is also IT / field-service language.
+      { phrase: "on-site support", requiresNearby: ["event", "events", "game", "games", "fan", "fans", "guest", "guests", "venue", "attendees"] },
       "on-site event",
       "event setup",
     ],
@@ -1372,9 +1373,15 @@ const CAPABILITY_RULES: CapabilityRule[] = [
     jobPhrases: [
       "constituent inquiries", "constituent services", "constituent requests", "constituent casework",
       "constituent concerns", "constituent outreach", "constituent relations", "constituent communications",
-      "casework", "liaison with constituents", "constituents",
+      "casework", "liaison with constituents",
+      // Bare "constituents" is also corporate for stakeholders ("internal
+      // constituents"); it counts only in a government / district context.
+      { phrase: "constituents", requiresNearby: ["district", "representative", "senator", "legislator", "legislative", "elected", "office of", "councilmember", "council member", "congressman", "congresswoman", "state house", "city council", "inquiries", "casework"] },
       "liaison with federal", "liaison with local", "government offices", "government agencies on behalf",
-    ].map((phrase) => ({ phrase, negativeContext: ["about us", "our mission", "founded in", "equal opportunity"] })),
+    ].map((spec) => ({
+      ...(typeof spec === "string" ? { phrase: spec } : spec),
+      negativeContext: ["about us", "our mission", "founded in", "equal opportunity"],
+    })),
     adjacentKeys: ["community_organizing_advocacy", "customer_service_guest_experience", "stakeholder_coordination"],
   },
   {
@@ -4841,7 +4848,7 @@ export function extractJobSignals(
   // a "Director of Human Resources" JD matches any Consulting candidate
   // just because its body uses the word "operations".
   const jobTitleIsHR =
-    /\b(human resources|hr director|hr manager|hr coordinator|hr associate|hr generalist|hr specialist|hr analyst|hr intern|hrbp|hr business partner|director of (people|hr|human resources)|head of (people|hr|human resources)|chief (people|human resources) officer|people operations|people ops|talent acquisition|talent coordinator|talent development|recruiter|recruiting coordinator|compensation and benefits|compensation analyst|benefits coordinator|labor relations|employee relations|dei coordinator|learning and development|l&d coordinator|onboarding specialist)\b/i.test(
+    /\b(human resources|hr director|hr manager|hr coordinator|hr associate|hr generalist|hr specialist|hr analyst|hr intern|hrbp|hr business partner|director of (people|hr|human resources)|head of (people|hr|human resources)|chief (people|human resources) officer|people operations|people ops|talent acquisition|talent coordinator|talent development|recruiter|recruiting coordinator|recruitment consultant|recruitment coordinator|recruiting consultant|recruitment specialist|compensation and benefits|compensation analyst|benefits coordinator|labor relations|employee relations|dei coordinator|learning and development|l&d coordinator|onboarding specialist)\b/i.test(
       jobTitleSlice
     )
 
