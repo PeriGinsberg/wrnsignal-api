@@ -10,12 +10,14 @@ We have two parallel environments: dev and prod. Each has four pieces:
 
 | Piece | dev | prod |
 |---|---|---|
-| Git branch | dev | main |
-| Vercel deploy | staging URL | production URL |
+| Git branch | dev | dev (a tested dev deploy, promoted) |
+| Vercel deploy | staging URL | production URL, via `deploy-to-prod.ps1` |
 | Supabase project | SIGNAL DEV (zydrqckpwidipwbhrfgd) | WRNSignal (ejhnokcnahauvrcbcmic) |
 | Framer project | dev project (genuine-times-909123.framer.app) | prod project (custom domain) |
 
 Code flows in one direction: dev → prod. Never the other way. Anything you do in prod that doesn't first pass through dev is technical debt that will hurt later.
+
+**`main` is not part of the release flow.** Prod is a dev deployment promoted by `deploy-to-prod.ps1`. `main` has not moved since 4 Aug 2026. Do not merge dev into it to ship, and do not push to it: Vercel may still treat it as the production branch, so a push could start a production deploy outside the CI gate.
 
 The goal of dev is to be a place where you can break things without consequences. If dev isn't broken sometimes, you're not using it.
 
@@ -27,19 +29,35 @@ A typical change goes like this:
 2. **Make your code changes.** Commit to dev. Push to GitHub.
 3. **Vercel auto-deploys the dev branch to the staging URL.** Wait for the deploy to finish (you'll get a notification or you can watch it in the Vercel dashboard).
 4. **Test against staging.** Open the staging URL. Try the feature you changed and a couple of unrelated flows to make sure you didn't break something else. The staging URL is connected to SIGNAL DEV Supabase, so any data you create there lands in dev.
-5. **If it works, promote to prod.** Open a pull request from dev to main on GitHub. Even with one author, the PR gives you a moment of "do I really want to ship this." Merge it.
-6. **Vercel auto-deploys main to production.** Watch the deploy. Visit the production URL. Verify the feature works.
+5. **If it works, promote to prod.** From the repo root run `.\deploy-to-prod.ps1` (see below). Nothing is merged to `main`.
+6. **Verify prod.** Visit the production URL and check the feature works.
 
 That's the happy path. Most changes follow exactly this pattern.
 
+For larger work, use a feature branch and a pull request **into dev** instead of committing to dev directly. The PR runs CI and builds a Vercel preview.
+
 ### What the PR step is for
 
-A PR with one author seems silly. It exists for two reasons:
+A PR with one author seems silly. It exists because the diff view forces you to look at every file you changed. You will catch things — debug logs left in, hardcoded test values, an env var renamed in one place but not another. Don't skip it.
 
-- The diff view forces you to look at every file you changed. You will catch things — debug logs left in, hardcoded test values, an env var renamed in one place but not another.
-- It creates a permanent record of every prod release. Six months from now when you're trying to figure out when a bug was introduced, the merge commits on main are your release history.
+The record of what reached prod is Vercel's deployment history (the promoted deployments), not merge commits on `main`.
 
-Don't skip it.
+### deploy-to-prod.ps1
+
+`.\deploy-to-prod.ps1` promotes the latest successful dev deployment to production. In order, it:
+
+1. Refuses to run if a tracked file has uncommitted changes (untracked files are ignored; they cannot reach a deployment).
+2. Checks out `dev` and pulls.
+3. Runs `npx tsc --noEmit`; any error stops it.
+4. Pushes `dev`.
+5. Waits up to 20 minutes for the GitHub Actions `CI` workflow on that exact commit and stops unless it concludes `success`. A missing run, a still-running run, a missing or unauthenticated `gh`, or a timeout all stop it. Nothing is promoted in any of those cases.
+6. Takes the newest Ready **Preview** deployment from `npx vercel ls` and runs `vercel promote` on it.
+7. Waits 45 seconds and prints the newest Production deployment.
+
+Before running it:
+
+- **Schema first.** Any migration the code needs must already be on prod Supabase (see below).
+- **Check which deployment step 6 will pick.** It takes the newest Ready Preview deployment of the project, and pull request branches build Preview deployments too. If a feature branch deployed after dev's latest build, that is the one it would promote. Run `npx vercel ls` first and confirm the newest Ready Preview is the dev build you tested on staging.
 
 ## Schema changes (the dangerous kind)
 
@@ -52,7 +70,7 @@ The order is strict:
 3. **Verify dev.** Run a `SELECT` or check the Database → Tables view to confirm the change took effect.
 4. **Now make your code changes that depend on the new schema.** Commit, push, test on staging. The staging URL hits SIGNAL DEV which now has the new schema, so your code can use it.
 5. **Once everything works on staging, repeat steps 2–3 against prod Supabase (WRNSignal).** Same SQL, same dashboard, different project.
-6. **Then merge the PR to main.** Vercel deploys the code to prod, which now has the prod schema it expects.
+6. **Then run `.\deploy-to-prod.ps1`.** The promoted code reaches prod, which now has the schema it expects.
 
 Note the order in step 5–6: schema goes to prod **before** code does. Code that references a column that doesn't exist yet errors immediately. Schema that has a column the code doesn't use yet is harmless.
 
@@ -210,8 +228,8 @@ The repo also has `.env.example` documenting which variables are required. Keep 
 
 Each Vercel deploy environment has its own set of env variables.
 
-- **Production deploys** (from `main` branch) point at WRNSignal Supabase. Configured under Vercel → Settings → Environment Variables → "Production."
-- **Preview deploys** (from `dev` branch and any other non-main branches) point at SIGNAL DEV Supabase. Configured under Vercel → Settings → Environment Variables → "Preview."
+- **Production deploys** (dev deployments promoted by `deploy-to-prod.ps1`) point at WRNSignal Supabase. Configured under Vercel → Settings → Environment Variables → "Production."
+- **Preview deploys** (from `dev` and any other branch) point at SIGNAL DEV Supabase. Configured under Vercel → Settings → Environment Variables → "Preview."
 
 When you add or rotate a Supabase key, you have to update both. Check both lists when setting up a new env variable. Forgetting to set the Preview values is the most common cause of "it works locally but staging is broken" reports.
 
@@ -228,7 +246,7 @@ If something just shipped to prod and is broken:
 
 This rolls back **code only**, not schema. If the broken deploy included a destructive schema change, the rollback won't undo that — see the schema rollback section above.
 
-After a rollback, fix forward on dev and re-promote when ready. Don't try to commit-revert on main; just go through the normal dev → main flow.
+After a rollback, fix forward on dev and re-promote with `deploy-to-prod.ps1` when ready. Don't revert anything on `main`; it is not part of the release flow.
 
 ## Things that have bitten us before
 
