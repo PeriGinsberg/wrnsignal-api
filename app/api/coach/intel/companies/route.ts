@@ -7,7 +7,7 @@
 // normalized spelling we hold, so "Tapestry, Inc." finds Tapestry.
 // `savedJobs` carries each saved job's role tag, regions, metros and date for the
 // filters (lib/intel/filters.ts); regions come from lib/intel/regions.ts.
-// `metro` and `byCoach`: a company a coach added in Intel (20261222) carries its
+// `metro` and `byCoach`: a company a coach added in Intel (20261225) carries its
 // own metro for the Metro filter, and shows the "Added by coach" chip.
 import { type NextRequest } from "next/server"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
@@ -15,6 +15,7 @@ import { all } from "@/lib/intel/plan"
 import { jobMetros, jobRegions } from "@/lib/intel/regions"
 import { filterRole, type FilterJob } from "@/lib/intel/filters"
 import { fail, intelCaller } from "../_shared"
+import { readOnlyPreview } from "@/lib/readOnlyPreview"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -76,7 +77,7 @@ export async function GET(req: NextRequest) {
         }
       })
       .sort((a, b) => b.jobs - a.jobs || b.contacts - a.contacts || a.name.localeCompare(b.name))
-    return withCorsJson(req, { ok: true, companies })
+    return withCorsJson(req, { ok: true, companies, readOnly: readOnlyPreview() })
   } catch (err) {
     return fail(req, err)
   }

@@ -11,7 +11,7 @@
 // describe the company.
 //
 // A company a coach added in Intel can carry its own metro (coach_metro,
-// 20261222). The Metro filter matches a saved job's metro OR that one, so the
+// 20261225). The Metro filter matches a saved job's metro OR that one, so the
 // company shows under its metro even before any job is saved there.
 
 import type { Metro, Region } from "./regions"

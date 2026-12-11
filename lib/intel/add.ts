@@ -2,7 +2,7 @@
 //
 // Intel "Add without a client": a coach adds a company, a contact or a job
 // straight into Intel, kept for future clients. Used by POST
-// /api/coach/intel/add. Columns from 20261222_intel_add_without_client.sql.
+// /api/coach/intel/add. Columns from 20261225_intel_add_without_client.sql.
 //
 // COMPANY LOOKUP IS THE SYNC'S. A typed name is compared the way the nightly
 // sync compares names (lib/intel/plan.ts norm + clean, then employer_aliases):

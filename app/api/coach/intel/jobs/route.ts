@@ -7,7 +7,7 @@
 // per save; industry and contacts from the company) and whether a coach marked
 // the posting Closed (intel_job_closed), and the names of the clients who saved
 // each job (clientNames, for the Client filter). A job a coach added in Intel
-// (source 'coach', 20261222) has its own link (url) and no client: byCoach. One response; the page filters, sorts
+// (source 'coach', 20261225) has its own link (url) and no client: byCoach. One response; the page filters, sorts
 // and pages in the browser. Same allowlist as Company Intel.
 import { type NextRequest } from "next/server"
 import type { SupabaseClient } from "@supabase/supabase-js"

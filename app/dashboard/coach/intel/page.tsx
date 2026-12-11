@@ -35,6 +35,7 @@ export default function CompanyIntelPage() {
   const [sort, setSort] = useState<SortKey>("most")
   const [multiClients, setMultiClients] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [readOnly, setReadOnly] = useState(false) // read-only preview: no "+ Add", as on the Jobs tab
   const [added, setAdded] = useState<Added | null>(null)
   const [reload, setReload] = useState(0)
   const [exporting, setExporting] = useState(false)
@@ -50,6 +51,7 @@ export default function CompanyIntelPage() {
         if (res.status === 403) { setError("Company Intel is not open to this account."); return }
         if (!res.ok || !j?.ok) { setError(j?.error ?? `HTTP ${res.status}`); return }
         setCompanies(j.companies)
+        setReadOnly(!!j.readOnly)
       } catch (e: any) {
         if (live) setError(e?.message ?? String(e))
       }
@@ -110,8 +112,8 @@ export default function CompanyIntelPage() {
         ${rowCss("ci-row")}`}</style>
       <BackToDashboard />
       <IntelHeader active="companies" blurb="Every company SIGNAL has proof of, with the saved jobs and contacts behind it. Updated nightly."
-        action={<button type="button" style={{ ...btnPrimary, background: WRN.navy, color: "#FFFFFF", border: "none", minHeight: 34, padding: "0 16px", fontSize: TYPE.secondary }} onClick={() => setAdding(true)}>+ Add</button>} />
-      <AddPanel open={adding} onClose={() => setAdding(false)} onAdded={(a) => { setAdding(false); setAdded(a); setReload((n) => n + 1) }} />
+        action={readOnly ? undefined : <button type="button" style={{ ...btnPrimary, background: WRN.navy, color: "#FFFFFF", border: "none", minHeight: 34, padding: "0 16px", fontSize: TYPE.secondary }} onClick={() => setAdding(true)}>+ Add</button>} />
+      <AddPanel open={adding && !readOnly} onClose={() => setAdding(false)} onAdded={(a) => { setAdding(false); setAdded(a); setReload((n) => n + 1) }} />
       {added && (
         <div role="status" style={{ ...callout, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <span style={{ flex: 1 }}>{added.note}</span>

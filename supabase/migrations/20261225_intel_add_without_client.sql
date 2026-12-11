@@ -1,4 +1,4 @@
--- 20261222_intel_add_without_client.sql
+-- 20261225_intel_add_without_client.sql
 -- Intel "Add without a client": a coach adds a company or a job straight into
 -- Intel, with no client attached (lib/intel/add.ts, /api/coach/intel/add).
 --

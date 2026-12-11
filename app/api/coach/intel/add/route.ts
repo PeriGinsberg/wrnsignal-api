@@ -9,11 +9,14 @@
 //       -> { status: "added", id } | { status: "exists", contact }
 //   { kind: "job", companyId, title, url, location?, description? } -> { status: "added", id }
 // A bad entry (junk company name, not a domain, no title...) is a 400 with the reason.
+// Off in the read-only preview (lib/readOnlyPreview.ts): 403, before sign-in is checked,
+// the same rule the Jobs tab uses to grey out its buttons (proxy.ts also refuses it).
 import { type NextRequest } from "next/server"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
 import { HttpError } from "@/lib/match/jobQueue"
 import { AddError, addContact, addJob, createCompany, findCompanies } from "@/lib/intel/add"
 import { fail, intelCaller } from "../_shared"
+import { readOnlyPreview } from "@/lib/readOnlyPreview"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -29,6 +32,7 @@ export async function OPTIONS(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    if (readOnlyPreview()) throw new HttpError(403, "Read-only preview: adding is turned off here.")
     const { sb, profileId } = await intelCaller(req)
     const b = await req.json().catch(() => null)
     const companyId = () => { const id = str(b?.companyId); if (!UUID.test(id)) throw new AddError("Pick a company"); return id }
