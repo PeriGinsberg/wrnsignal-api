@@ -40,6 +40,7 @@ import { isHiddenStatus } from "../../../../_lib/applicationStatuses"
 import { hiddenByLine, type HiddenInfo } from "../../../tracker/ApplicationCard"
 import type { ApplicationStatus } from "../../../../_lib/applicationStatuses"
 import { SavingSpinner } from "../../SavingSpinner"
+import { BlockedPostingPopup, PastePostingBox } from "../../PostingPaste"
 import { NoteVisibilityIcon } from "../../NoteVisibilityIcon"
 import { LoadingShell } from "../../LoadingShell"
 import { InfoCard, type InfoGroup } from "../../InfoCard"
@@ -1857,78 +1858,11 @@ export default function CoachClientPage() {
                 cut/paste workaround, offers to open the posting in a new window
                 (window.open stays on the button click so popup blockers allow
                 it), then reveals the paste helper below once dismissed. */}
-            {showBlockedPopup && (
-              <div
-                style={{
-                  position: "fixed",
-                  inset: 0,
-                  zIndex: 1000,
-                  background: "rgba(0,0,0,0.6)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  padding: 20,
-                }}
-              >
-                <div style={{ ...card, padding: 28, maxWidth: 460, width: "100%", textAlign: "center" }}>
-                  <div style={{ ...eyebrow, color: T.INK_EMPHASIS, fontSize: TYPE.micro, marginBottom: 10 }}>PASTE THE POSTING</div>
-                  <div style={{ fontSize: 18, fontWeight: 900, color: T.TEXT, marginBottom: 12 }}>
-                    We couldn't read this job posting
-                  </div>
-                  <p style={{ fontSize: TYPE.secondary, color: T.MUTED, lineHeight: "20px", marginBottom: 20, textAlign: "left" }}>
-                    This site blocks automated access to its job postings. To continue, open the
-                    posting, copy the whole page, and paste it below.
-                  </p>
-                  <div style={{ display: "flex", gap: 10 }}>
-                    <button
-                      onClick={() => { window.open(sourceUrl.trim(), "_blank"); setShowBlockedPopup(false) }}
-                      style={{ ...btnPrimary, flex: 1, fontSize: TYPE.secondary, padding: "11px 16px" }}
-                    >
-                      Open Job Posting
-                    </button>
-                    <button
-                      onClick={() => setShowBlockedPopup(false)}
-                      style={{ ...btnSecondary, flex: 1, fontSize: TYPE.secondary, padding: "11px 16px" }}
-                    >
-                      Close
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+            {showBlockedPopup && <BlockedPostingPopup url={sourceUrl} onClose={() => setShowBlockedPopup(false)} />}
 
             {/* Paste helper: any site we couldn't read */}
             {showLinkedInHelper && !showBlockedPopup && (
-              <div style={{
-                background: "rgba(253,186,40,0.08)", border: "1px solid rgba(253,186,40,0.3)",
-                borderRadius: 14, padding: 20, marginBottom: 20,
-              }}>
-                <div style={{ ...eyebrow, color: T.INK_EMPHASIS, fontSize: TYPE.micro, marginBottom: 8 }}>PASTE MANUALLY</div>
-                <p style={{ fontSize: TYPE.secondary, color: T.MUTED, marginBottom: 12, lineHeight: "18px" }}>
-                  This site blocks automated access. Open the job posting in your browser, select all the text (Ctrl+A / Cmd+A), copy it, and paste it below.
-                </p>
-                <textarea
-                  style={{
-                    ...textarea,
-                    minHeight: 120,
-                    marginBottom: 10,
-                    opacity: fetchingUrl ? 0.5 : 1,
-                    pointerEvents: fetchingUrl ? "none" : "auto",
-                    transition: "opacity 120ms ease",
-                  }}
-                  placeholder="Paste the full job page text here..."
-                  value={linkedInPasteText}
-                  onChange={(e) => setLinkedInPasteText(e.target.value)}
-                />
-                <button
-                  onClick={parseLinkedInPaste}
-                  disabled={fetchingUrl || !linkedInPasteText.trim()}
-                  style={{ ...btnSecondary, fontSize: TYPE.secondary, padding: "8px 18px", opacity: fetchingUrl || !linkedInPasteText.trim() ? 0.5 : 1, display: "inline-flex", alignItems: "center", gap: 6 }}
-                >
-                  {fetchingUrl && <SavingSpinner />}
-                  {fetchingUrl ? "Parsing..." : "Parse Text →"}
-                </button>
-              </div>
+              <PastePostingBox text={linkedInPasteText} onText={setLinkedInPasteText} busy={fetchingUrl} onParse={parseLinkedInPaste} />
             )}
 
             {/* Error from fetch/parse */}

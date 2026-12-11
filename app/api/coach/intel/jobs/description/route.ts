@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
     const ids = (req.nextUrl.searchParams.get("saves") ?? "").split(",").map((s) => s.trim()).filter(Boolean).slice(0, 50)
     if (!ids.length || !ids.every((x) => UUID.test(x))) throw new HttpError(400, "saves: comma-separated save ids")
     const { data, error } = await sb.from("intel_job_evidence")
-      .select("id, signal_application_id, client_profile_id, saved_at, location, role_tag, title_only, board_description").in("id", ids)
+      .select("id, signal_application_id, client_profile_id, saved_at, location, role_tag, title_only, board_description, source").in("id", ids)
     if (error) throw new Error(`intel_job_evidence: ${error.message}`)
     const all = (data ?? []).sort((a, b) => b.saved_at.localeCompare(a.saved_at))
     const rows = all.filter((r) => r.signal_application_id)
@@ -43,7 +43,8 @@ export async function GET(req: NextRequest) {
     const hit = rows.map((r) => desc.get(r.signal_application_id!)).find(Boolean)
       ?? all.map((r) => r.board_description && htmlToText(r.board_description)).find(Boolean) ?? null
     const saves: IntelJobSaveDetail[] = all.map((r) => ({
-      id: r.id, client: (r.client_profile_id && names.get(r.client_profile_id)) || "Former client",
+      // a job a coach added in Intel has no client by design: never "Former client"
+      id: r.id, client: r.source === "coach" ? "Added by coach" : (r.client_profile_id && names.get(r.client_profile_id)) || "Former client",
       saved_at: r.saved_at, location: r.location, role_tag: r.role_tag, title_only: r.title_only === true,
     }))
     return withCorsJson(req, { ok: true, description: hit, saves })

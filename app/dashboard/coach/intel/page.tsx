@@ -10,13 +10,14 @@
 // Decisions: docs/intel-database-decisions.md.
 
 import { useEffect, useMemo, useState } from "react"
-import { T, btnSecondary, card, fieldWrap, input, selectDark, selectDarkOption } from "../../../../lib/dashboard-theme"
+import { T, btnPrimary, btnSecondary, card, fieldWrap, input, selectDark, selectDarkOption } from "../../../../lib/dashboard-theme"
 import { TYPE } from "../../../../lib/theme/surfaces"
 import { authFetch } from "../_tasks/taskClient"
 import { BackToDashboard } from "../BackToDashboard"
 import type { IntelListCompany } from "../../../api/coach/intel/companies/route"
 import { displayName, shortDate } from "../../../../lib/intel/view"
-import { blueLabel, callout, chip, frame, IconBuilding, IconFilter, IntelCard, IntelHeader, QuickPill, RangeSwitch, rowCss, WRN } from "./ui"
+import { AddPanel, type Added } from "./AddPanel"
+import { blueLabel, callout, chip, chipPeach, frame, IconBuilding, IconFilter, IntelCard, IntelHeader, QuickPill, RangeSwitch, rowCss, WRN } from "./ui"
 import { INDUSTRY_TAGS, ROLE_TAG_NAMES } from "../../../../lib/intel/roles"
 import { METROS, REGIONS } from "../../../../lib/intel/regions"
 import { NO_FILTERS, SORTS, anyFilterOn, companyMatches, jobFiltersOn, matchingJobs, sortRows, type IntelFilters, type SinceKey, type SortKey } from "../../../../lib/intel/filters"
@@ -33,6 +34,10 @@ export default function CompanyIntelPage() {
   const set = (patch: Partial<IntelFilters>) => setF((cur) => ({ ...cur, ...patch }))
   const [sort, setSort] = useState<SortKey>("most")
   const [multiClients, setMultiClients] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [readOnly, setReadOnly] = useState(false) // read-only preview: no "+ Add", as on the Jobs tab
+  const [added, setAdded] = useState<Added | null>(null)
+  const [reload, setReload] = useState(0)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
 
@@ -46,12 +51,13 @@ export default function CompanyIntelPage() {
         if (res.status === 403) { setError("Company Intel is not open to this account."); return }
         if (!res.ok || !j?.ok) { setError(j?.error ?? `HTTP ${res.status}`); return }
         setCompanies(j.companies)
+        setReadOnly(!!j.readOnly)
       } catch (e: any) {
         if (live) setError(e?.message ?? String(e))
       }
     })()
     return () => { live = false }
-  }, [])
+  }, [reload])
 
   // How many companies each option would find on its own, for the option labels.
   const optionCounts = useMemo(() => {
@@ -60,7 +66,7 @@ export default function CompanyIntelPage() {
     for (const c of companies ?? []) {
       for (const r of new Set(c.savedJobs.map((j) => j.role).filter((x): x is string => !!x))) bump(role, r)
       for (const r of new Set(c.savedJobs.flatMap((j) => j.regions))) bump(region, r)
-      for (const m of new Set(c.savedJobs.flatMap((j) => j.metros))) bump(metro, m)
+      for (const m of new Set<string>([...c.savedJobs.flatMap((j) => j.metros), ...(c.metro ? [c.metro] : [])])) bump(metro, m)
       for (const t of c.industry) bump(industry, t)
     }
     return { role, region, metro, industry }
@@ -105,7 +111,16 @@ export default function CompanyIntelPage() {
       <style>{`.ci-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 16px; color: ${WRN.navy}; text-decoration: none; }
         ${rowCss("ci-row")}`}</style>
       <BackToDashboard />
-      <IntelHeader active="companies" blurb="Every company SIGNAL has proof of, with the saved jobs and contacts behind it. Updated nightly." />
+      <IntelHeader active="companies" blurb="Every company SIGNAL has proof of, with the saved jobs and contacts behind it. Updated nightly."
+        action={readOnly ? undefined : <button type="button" style={{ ...btnPrimary, background: WRN.navy, color: "#FFFFFF", border: "none", minHeight: 34, padding: "0 16px", fontSize: TYPE.secondary }} onClick={() => setAdding(true)}>+ Add</button>} />
+      <AddPanel open={adding && !readOnly} onClose={() => setAdding(false)} onAdded={(a) => { setAdding(false); setAdded(a); setReload((n) => n + 1) }} />
+      {added && (
+        <div role="status" style={{ ...callout, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <span style={{ flex: 1 }}>{added.note}</span>
+          {added.href && <a href={added.href} style={{ color: WRN.blue, fontWeight: 700, textDecoration: "none" }}>Open</a>}
+          <button type="button" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", font: "inherit", color: WRN.muted }} onClick={() => setAdded(null)} aria-label="Dismiss">✕</button>
+        </div>
+      )}
 
       <IntelCard icon={<IconFilter />} title="Filters" color={WRN.blue}
         headerRight={filtered ? <button type="button" style={{ ...btnSecondary, minHeight: 32, padding: "0 12px", fontSize: TYPE.secondary }} onClick={() => { setF(NO_FILTERS); setMultiClients(false); setQ("") }}>Reset</button> : undefined}>
@@ -164,11 +179,12 @@ export default function CompanyIntelPage() {
                     <span style={{ flex: "1 1 240px", minWidth: 0, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                       <b style={{ fontSize: TYPE.body }}>{displayName(c.name)}</b>
                       {c.industry.map((t) => <span key={t} style={chip}>{t}</span>)}
+                      {c.byCoach && <span style={chipPeach}>Added by coach</span>}
                     </span>
                     {jobOn ? <Stat n={matching} word="matching job" width={130} /> : <Stat n={c.jobs} word="saved job" />}
                     <Stat n={c.clients} word="client" />
                     <span style={{ width: 96 }}>{c.contacts > 0 && <Stat n={c.contacts} word="contact" />}</span>
-                    <span style={{ width: 150, whiteSpace: "nowrap", color: WRN.muted, fontSize: TYPE.secondary }}>{c.lastSeen ? `Last seen ${shortDate(c.lastSeen)}` : "Networking only"}</span>
+                    <span style={{ width: 150, whiteSpace: "nowrap", color: WRN.muted, fontSize: TYPE.secondary }}>{c.lastSeen ? `Last seen ${shortDate(c.lastSeen)}` : c.byCoach ? "No saved jobs yet" : "Networking only"}</span>
                   </a>
                 ))}
               </div>

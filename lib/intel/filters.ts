@@ -9,6 +9,10 @@
 // with a Brand marketing job in the Northeast saved since September, not one
 // company that has each of those on different jobs. Industry and has contacts
 // describe the company.
+//
+// A company a coach added in Intel can carry its own metro (coach_metro,
+// 20261225). The Metro filter matches a saved job's metro OR that one, so the
+// company shows under its metro even before any job is saved there.
 
 import type { Metro, Region } from "./regions"
 
@@ -21,7 +25,7 @@ export type FilterJob = { role: string | null; regions: Region[]; metros: Metro[
  * the job totals and the company page, where it shows the Title only chip.
  */
 export const filterRole = (j: { role_tag: string | null; title_only: boolean | null }) => (j.title_only === true ? null : j.role_tag)
-export type FilterCompany = { industry: string[]; contacts: number; savedJobs: FilterJob[] }
+export type FilterCompany = { industry: string[]; contacts: number; savedJobs: FilterJob[]; metro?: string | null }
 
 export const SINCE = [
   { key: "any", label: "Any time", days: null },
@@ -47,14 +51,16 @@ export function matchingJobs(c: FilterCompany, f: IntelFilters, now = Date.now()
   return c.savedJobs.filter((j) =>
     (!f.role || j.role === f.role) &&
     (!f.region || j.regions.includes(f.region as Region)) &&
-    (!f.metro || j.metros.includes(f.metro as Metro)) &&
+    (!f.metro || j.metros.includes(f.metro as Metro) || c.metro === f.metro) &&
     (!from || j.saved >= from)).length
 }
 
 export function companyMatches(c: FilterCompany, f: IntelFilters, now = Date.now()): boolean {
   if (f.industry && !c.industry.includes(f.industry)) return false
   if (f.hasContacts && c.contacts === 0) return false
-  return !jobFiltersOn(f) || matchingJobs(c, f, now) > 0
+  if (!jobFiltersOn(f) || matchingJobs(c, f, now) > 0) return true
+  // only Metro is on and the coach set this company's metro: it shows with no saved job
+  return !!f.metro && c.metro === f.metro && !f.role && !f.region && f.since === "any"
 }
 
 // ── sort ──────────────────────────────────────────────────────────────────────

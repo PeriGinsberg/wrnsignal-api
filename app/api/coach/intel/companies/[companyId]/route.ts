@@ -14,7 +14,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 export type IntelCompanyPage = {
-  company: { id: string; name: string; domain: string | null; board_source: string | null; board_slug: string | null; industry: string[] }
+  company: { id: string; name: string; domain: string | null; board_source: string | null; board_slug: string | null; industry: string[]; metro: string | null; byCoach: boolean }
   spellings: string[]
   evidence: { id: string; job_title: string | null; company_name: string | null; location: string | null; saved_at: string; client: string; title_only: boolean }[]
   contacts: {
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ comp
     const { companyId } = await params
     if (!/^[0-9a-f-]{36}$/i.test(companyId)) throw new HttpError(400, "Bad company id")
     const { data: co, error } = await sb.from("intel_companies")
-      .select("id, name, domain, board_source, board_slug, industry_tags, merged_into_id, status").eq("id", companyId).maybeSingle()
+      .select("id, name, domain, board_source, board_slug, industry_tags, merged_into_id, status, coach_metro, source").eq("id", companyId).maybeSingle()
     if (error) throw new Error(`intel_companies: ${error.message}`)
     if (!co || co.status === "dropped") throw new HttpError(404, "No such company")
     if (co.merged_into_id) return withCorsJson(req, { ok: true, mergedInto: co.merged_into_id })
@@ -49,8 +49,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ comp
     }
     const [aliases, evidence, contacts] = await Promise.all([
       rowsWhere<{ alias: string }>(sb, "intel_company_aliases", "id, alias", "company_id", ids),
-      rowsWhere<{ id: string; job_title: string | null; company_name: string | null; location: string | null; saved_at: string; client_profile_id: string | null; title_only: boolean | null }>(
-        sb, "intel_job_evidence", "id, job_title, company_name, location, saved_at, client_profile_id, title_only", "company_id", ids),
+      rowsWhere<{ id: string; job_title: string | null; company_name: string | null; location: string | null; saved_at: string; client_profile_id: string | null; title_only: boolean | null; source: string }>(
+        sb, "intel_job_evidence", "id, job_title, company_name, location, saved_at, client_profile_id, title_only, source", "company_id", ids),
       rowsWhere<IntelCompanyPage["contacts"][number]>(sb, "intel_contacts",
         "id, first_name, last_name, title, email, linkedin_url, role_tag, verified_at", "company_id", ids),
     ])
@@ -65,10 +65,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ comp
     for (const g of gives) byContact.set(g.contact_id, [...(byContact.get(g.contact_id) ?? []), { client: who(g.client_profile_id), given_at: g.given_at }])
 
     const page: IntelCompanyPage = {
-      company: { id: co.id, name: co.name, domain: co.domain, board_source: co.board_source, board_slug: co.board_slug, industry: co.industry_tags ?? [] },
+      company: { id: co.id, name: co.name, domain: co.domain, board_source: co.board_source, board_slug: co.board_slug, industry: co.industry_tags ?? [], metro: co.coach_metro, byCoach: co.source === "coach" },
       spellings: [...new Set([...aliases.map((a) => a.alias.trim()), ...mergedNames])].filter((a) => a && a !== co.name).sort((a, b) => a.localeCompare(b)),
       evidence: evidence
-        .map((e) => ({ id: e.id, job_title: e.job_title, company_name: e.company_name, location: e.location, saved_at: e.saved_at, client: who(e.client_profile_id), title_only: e.title_only === true }))
+        .map((e) => ({ id: e.id, job_title: e.job_title, company_name: e.company_name, location: e.location, saved_at: e.saved_at, client: e.source === "coach" ? "Added by coach" : who(e.client_profile_id), title_only: e.title_only === true }))
         .sort((a, b) => b.saved_at.localeCompare(a.saved_at)),
       contacts: contacts
         .map((c) => ({ ...c, gives: (byContact.get(c.id) ?? []).sort((a, b) => b.given_at.localeCompare(a.given_at)) }))

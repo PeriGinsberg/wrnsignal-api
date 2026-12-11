@@ -18,6 +18,7 @@ import { T, btnPrimary, btnSecondary, card, fieldWrap, input, selectDark, select
 import { TYPE } from "../../../../../lib/theme/surfaces"
 import { authFetch } from "../../_tasks/taskClient"
 import { Avatar } from "../../_tasks/TaskRow"
+import { AddPanel } from "../AddPanel"
 import { BackToDashboard } from "../../BackToDashboard"
 import type { IntelJobRow } from "../../../../api/coach/intel/jobs/route"
 import type { IntelJobSaveDetail } from "../../../../api/coach/intel/jobs/description/route"
@@ -47,7 +48,9 @@ export default function IntelJobsPage() {
   const [names, setNames] = useState<Record<string, string>>({})
   const [clients, setClients] = useState<Client[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [note, setNote] = useState<{ text: string; undo?: () => void } | null>(null)
+  const [note, setNote] = useState<{ text: string; undo?: () => void; href?: string } | null>(null)
+  const [addOpen, setAddOpen] = useState(false)
+  const [reload, setReload] = useState(0)
   const [q, setQ] = useState("")
   const [shown, setShown] = useState(PAGE)
   const [f, setF] = useState<IntelFilters>(START)
@@ -98,7 +101,7 @@ export default function IntelJobsPage() {
       }
     })()
     return () => { live = false }
-  }, [])
+  }, [reload])
 
   const optionCounts = useMemo(() => {
     const role = new Map<string, number>(), region = new Map<string, number>(), metro = new Map<string, number>(), industry = new Map<string, number>(), who = new Map<string, number>()
@@ -106,7 +109,7 @@ export default function IntelJobsPage() {
     for (const j of jobs ?? []) {
       for (const r of new Set(j.savedJobs.map((s) => s.role).filter((x): x is string => !!x))) bump(role, r)
       for (const r of new Set(j.savedJobs.flatMap((s) => s.regions))) bump(region, r)
-      for (const m of new Set(j.savedJobs.flatMap((s) => s.metros))) bump(metro, m)
+      for (const m of new Set<string>([...j.savedJobs.flatMap((s) => s.metros), ...(j.metro ? [j.metro] : [])])) bump(metro, m)
       for (const t of j.industry) bump(industry, t)
       for (const c of j.clientIds) bump(who, c)
     }
@@ -210,6 +213,7 @@ export default function IntelJobsPage() {
         <span style={{ width: 150, fontSize: TYPE.secondary }}>{j.city}</span>
         <span style={{ width: 128, display: "inline-flex", alignItems: "center", gap: 4 }} aria-label={`${j.clients} client${j.clients === 1 ? "" : "s"}`}>
           {faces.map((id) => <Avatar key={id} name={names[id] ?? "Former client"} />)}
+          {j.byCoach && <span style={chipPeach}>Added by coach</span>}
           {j.clientIds.length > MAX_FACES && <span style={{ fontSize: TYPE.label, fontWeight: 800, color: WRN.muted }}>+{j.clientIds.length - MAX_FACES}</span>}
         </span>
         <span style={{ width: 96, whiteSpace: "nowrap", color: WRN.muted, fontSize: TYPE.secondary }}>{shortDate(j.lastSaved)}</span>
@@ -236,7 +240,9 @@ export default function IntelJobsPage() {
         .ij-title { background: none; border: none; padding: 0; cursor: pointer; font: inherit; color: ${WRN.navy}; text-align: left; }
         .ij-title:hover, .ij-title:focus-visible { color: ${WRN.blue}; text-decoration: underline; text-underline-offset: 3px; }`}</style>
       <BackToDashboard />
-      <IntelHeader active="jobs" blurb="Every job a client saved, one row per job, newest first. Updated nightly." />
+      <IntelHeader active="jobs" blurb="Every job a client saved, one row per job, newest first. Updated nightly."
+        action={readOnly ? undefined : <button type="button" style={{ ...btnPrimary, background: WRN.navy, color: "#FFFFFF", border: "none", minHeight: 34, padding: "0 16px", fontSize: TYPE.secondary }} onClick={() => setAddOpen(true)}>+ Add</button>} />
+      <AddPanel open={addOpen} onClose={() => setAddOpen(false)} onAdded={(a) => { setAddOpen(false); setNote({ text: a.note, href: a.href }); setReload((n) => n + 1) }} />
 
       <IntelCard icon={<IconFilter />} title="Filters" color={WRN.blue}
         headerRight={filtersOn ? <button type="button" style={{ ...btnSecondary, minHeight: 32, padding: "0 12px", fontSize: TYPE.secondary }} onClick={reset}>Reset</button> : undefined}>
@@ -280,6 +286,7 @@ export default function IntelJobsPage() {
         <div role="status" style={{ ...callout, padding: "10px 16px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <span style={{ flex: 1 }}>{note.text}</span>
           {note.undo && <button type="button" style={btnSecondary} onClick={() => { note.undo!(); setNote(null) }}>Undo</button>}
+          {note.href && <a href={note.href} style={linkStyle}>Open</a>}
           <button type="button" style={{ background: "none", border: "none", padding: 0, cursor: "pointer", font: "inherit", color: WRN.muted }} onClick={() => setNote(null)} aria-label="Dismiss">✕</button>
         </div>
       )}
@@ -360,7 +367,7 @@ export default function IntelJobsPage() {
                 )
               })()}
             </PanelField>
-            <PanelField label={`Saved by ${pj.clients} client${pj.clients === 1 ? "" : "s"}`}>
+            <PanelField label={pj.clients ? `Saved by ${pj.clients} client${pj.clients === 1 ? "" : "s"}${pj.byCoach ? ", added by coach" : ""}` : "Added by coach"}>
               {pd?.loading ? <span style={{ color: WRN.muted }}>Loading…</span> : pd?.error ? <span style={{ color: T.ERROR }}>Could not load: {pd.error}</span> : (
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   {(pd?.saves ?? []).map((s) => (
