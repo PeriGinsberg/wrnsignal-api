@@ -124,10 +124,11 @@ describe("the networking chain's destinations", () => {
     }
   })
 
-  it("sends the upload step to the importer and the rest to the board", () => {
+  it("sends upload and deliver to the importer and the rest to the board", () => {
     expect(TEMPLATE_LINKS["networking.upload_and_build"]).toContain("/dashboard/network/import")
+    expect(TEMPLATE_LINKS["networking.share_plan"]).toBe("/dashboard/network/import?client_profile_id={clientId}")
     for (const k of ["networking.create_campaign", "networking.define_campaign",
-                     "networking.review_campaign", "networking.share_plan"]) {
+                     "networking.review_campaign"]) {
       expect(TEMPLATE_LINKS[k], k).toBe("/dashboard/network?client_profile_id={clientId}")
     }
   })

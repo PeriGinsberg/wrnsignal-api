@@ -158,8 +158,8 @@ export const TEMPLATE_LINKS: Record<string, string> = {
   "networking.review_campaign": "/dashboard/network?client_profile_id={clientId}",
   // The one step with its own screen.
   "networking.upload_and_build": "/dashboard/network/import?client_profile_id={clientId}",
-  // Sharing happens from the plan bar on the board.
-  "networking.share_plan": "/dashboard/network?client_profile_id={clientId}",
+  // Deliver campaign is a button on the Import page.
+  "networking.share_plan": "/dashboard/network/import?client_profile_id={clientId}",
 }
 
 /**

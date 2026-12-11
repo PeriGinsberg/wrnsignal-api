@@ -258,21 +258,21 @@ export const SEED_DELIVERABLES: SeedDeliverable[] = [
       },
       {
         "order": 4,
-        "name": "Upload campaign and build plan",
+        "name": "Upload campaign workbook",
         "details": "Built in SIGNAL",
         "type": "coach",
         "owner": "Peri"
       },
       {
         "order": 5,
-        "name": "Share plan with client",
+        "name": "Deliver campaign to client",
         "details": "Built in SIGNAL",
         "type": "coach",
         "owner": "Peri"
       },
       {
         "order": 6,
-        "name": "Book Review Networking Plan session (optional)",
+        "name": "Book Networking Campaign review (optional)",
         "details": "Client sends outreach from their own email",
         "type": "client",
         "owner": "Client"
@@ -286,7 +286,7 @@ export const SEED_DELIVERABLES: SeedDeliverable[] = [
       },
       {
         "order": 8,
-        "name": "Run Review Networking Plan session",
+        "name": "Run Networking Campaign review",
         "details": "No recap email",
         "type": "coach",
         "owner": "Peri"

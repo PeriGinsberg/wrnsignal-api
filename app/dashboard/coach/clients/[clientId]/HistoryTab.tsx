@@ -267,6 +267,7 @@ export const LABELS: Record<CoachClientEventType, (e: CoachClientEvent) => strin
       : `Task reassigned: ${e.context?.title ?? "untitled"}`,
   networking_plan_generated: () => "Networking plan generated",
   networking_plan_shared: () => "Networking plan shared with client",
+  networking_campaign_delivered: () => "Networking campaign delivered",
   client_email_sent: (e) =>
     e.context?.to ? `Email sent to ${e.context.to}: ${e.context?.subject ?? "networking plan"}`
       : `Email sent: ${e.context?.subject ?? "networking plan"}`,
