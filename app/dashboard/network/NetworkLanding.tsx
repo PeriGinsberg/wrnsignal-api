@@ -34,7 +34,6 @@ import { sortForAttention, attentionRank, BAND_LABELS, sortBySegment, segmentKey
 import { matchesQuery } from "./contacts/search"
 import { inActivityWindow, ACTIVITY_LABELS, type ActivityWindow } from "./contacts/activityWindow"
 import { EmptyCompanyStrip, type EmptyCompany } from "./EmptyCompanyStrip"
-import { PlanStatusBar } from "./PlanStatusBar"
 import { CampaignBriefPanel } from "./CampaignBriefPanel"
 import { CompanyPanel } from "./CompanyPanel"
 import { SearchIcon, ImportIcon } from "../../../components/icons"
@@ -86,8 +85,6 @@ function ContactsInner() {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [banner, setBanner] = useState<string | null>(null)
-  // Bumped when a campaign is submitted, so the plan bar re-reads.
-  const [planReload, setPlanReload] = useState(0)
 
   // Post-delete confirmation from the contact record (?deleted=Name). Read once,
   // then strip the param so a refresh doesn't re-show it.
@@ -507,13 +504,9 @@ function ContactsInner() {
         <CampaignBriefPanel
           clientProfileId={subjectId()!}
           authFetch={authFetch}
-          onChanged={() => setPlanReload((n) => n + 1)}
         />
       )}
 
-      {/* The plan's next step, wherever the coach is. Renders nothing until a
-          networking list has been uploaded for this client. */}
-      <PlanStatusBar authFetch={authFetch} tone="light" refreshKey={planReload} />
 
       {addOpen && (
         <AddContactForm

@@ -50,6 +50,7 @@ export const COACH_CLIENT_EVENT_TYPES = [
   "task_reassigned",
   "networking_plan_generated",
   "networking_plan_shared",
+  "networking_campaign_delivered",
   // The recipient rides in context. "An email went out" is worth little
   // without "to whom", which is the question asked when a client says they
   // never got it.

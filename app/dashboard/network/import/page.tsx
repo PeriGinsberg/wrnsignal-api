@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { T, headline, eyebrow, card, selectDark, selectDarkOption } from "../../../../lib/dashboard-theme"
-import { PlanStatusBar } from "../PlanStatusBar"
+import { DeliverPanel } from "./DeliverPanel"
 import { authFetch, getToken, subjectId, withSubject } from "../authFetch"
 import { IMPORT_FIELDS, type ImportField } from "../../../../lib/network-tracker/import-fields"
 import { resolveImportedName, displayName } from "../../../../lib/network-tracker/parse-name"
@@ -55,22 +55,6 @@ type WorkbookPreview = {
   touch1Ready: number
   touch1Missing: number
   issues: WorkbookIssue[]
-}
-type PlanJob = {
-  id: string
-  status: string
-  step: string
-  drive_file_url: string | null
-  shared_at: string | null
-  // Telling the client is a separate thing from sharing with them.
-  // client_email_sent_at means they were emailed; shared_at only means the
-  // plan is visible to them. Before 2026-09-26 the first of those was
-  // ghl_tagged_at, when a GoHighLevel workflow sent the mail.
-  client_email_sent_at?: string | null
-  client_email_sent_count?: number | null
-  client_email_to?: string | null
-  client_email_error?: string | null
-  ghl_error?: string | null
 }
 type Result = {
   subject: Subject
@@ -119,12 +103,8 @@ export default function ImportPage() {
   // coach wants to see what it chose.
   const [campaigns, setCampaigns] = useState<{ id: string; name: string; submitted_at: string | null }[]>([])
   const [campaignId, setCampaignId] = useState<string>("")
-  // The Networking Plan is a second act on the SAME file, which the page still
-  // holds, so the coach does not have to find the workbook again.
-  const [plan, setPlan] = useState<PlanJob | null>(null)
-  const [planBusy, setPlanBusy] = useState(false)
-  const [planRefresh, setPlanRefresh] = useState(0)
-  const [planErr, setPlanErr] = useState<string | null>(null)
+  // Bumped after an import, so Deliver re-reads the library size.
+  const [deliverRefresh, setDeliverRefresh] = useState(0)
   const fileInput = useRef<HTMLInputElement>(null)
 
   const isCoachView = subjectId() !== null
@@ -202,7 +182,6 @@ export default function ImportPage() {
 
   function onPick(f: File | null) {
     setResult(null); setPreview(null); setErr(null); setConfirmed(false)
-    setPlan(null); setPlanErr(null)
     setFile(f)
     if (f) void runPreview(f)
   }
@@ -223,90 +202,11 @@ export default function ImportPage() {
       const { res, j } = await authForm("/api/network/import/commit", form)
       if (!res.ok || !j?.ok) throw new Error(j?.error || `Import failed (${res.status})`)
       setResult(j)
+      setDeliverRefresh((n) => n + 1)
     } catch (e: any) {
       setErr(e?.message || String(e))
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function createPlan() {
-    if (!file) return
-    setPlanBusy(true); setPlanErr(null)
-    try {
-      const form = new FormData()
-      form.append("file", file)
-      if (campaignId) form.append("brief_id", campaignId)
-      const { res, j } = await authForm("/api/network/plan/run", form)
-      if (!res.ok || !j?.ok) throw new Error(j?.error || `Plan failed (${res.status})`)
-      setPlan(j.job)
-    } catch (e: any) {
-      setPlanErr(e?.message || String(e))
-    } finally {
-      setPlanBusy(false)
-    }
-  }
-
-  async function sharePlan() {
-    if (!plan) return
-    setPlanBusy(true); setPlanErr(null)
-    try {
-      const token = await getToken()
-      const res = await fetch(withSubject(`/api/network/plan/${plan.id}/share`), {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const j = await res.json().catch(() => ({}))
-      if (!res.ok || !j?.ok) throw new Error(j?.error || `Share failed (${res.status})`)
-      setPlanRefresh((n) => n + 1)
-      setPlan({
-        ...plan,
-        shared_at: j.shared_at,
-        client_email_sent_at: j.client_email_sent_at ?? null,
-        client_email_sent_count: j.client_email_sent_count ?? 0,
-        client_email_to: j.client_email_to ?? null,
-        client_email_error: j.client_email_error ?? null,
-        ghl_error: j.ghl_error ?? null,
-      })
-    } catch (e: any) {
-      setPlanErr(e?.message || String(e))
-    } finally {
-      setPlanBusy(false)
-    }
-  }
-
-  /**
-   * The only button that emails a client about a plan twice.
-   *
-   * Confirmed first, because it is not undoable: the coach is about to put a
-   * second message in a real person's inbox about something they were already
-   * told about.
-   */
-  async function resendPlanEmail() {
-    if (!plan) return
-    const who = boardName ?? "the client"
-    if (!window.confirm(`Send ${who} another email about this plan?`)) return
-    setPlanBusy(true); setPlanErr(null)
-    try {
-      const token = await getToken()
-      const res = await fetch(withSubject(`/api/network/plan/${plan.id}/resend`), {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const j = await res.json().catch(() => ({}))
-      if (!res.ok || !j?.ok) throw new Error(j?.error || `Re-send failed (${res.status})`)
-      setPlanRefresh((n) => n + 1)
-      setPlan({
-        ...plan,
-        client_email_sent_at: new Date().toISOString(),
-        client_email_sent_count: j.sent_count ?? ((plan.client_email_sent_count ?? 0) + 1),
-        client_email_to: j.sent_to ?? null,
-        client_email_error: null,
-      })
-    } catch (e: any) {
-      setPlanErr(e?.message || String(e))
-    } finally {
-      setPlanBusy(false)
     }
   }
 
@@ -320,11 +220,11 @@ export default function ImportPage() {
       <div style={eyebrow}>NETWORK TRACKER</div>
       <h1 style={{ ...headline, marginTop: 6 }}>Import contacts</h1>
 
-      {/* The plan's next step, read from the server rather than from this
-          page's state, so leaving and coming back keeps it. */}
-      <div style={{ marginTop: 14 }}>
-        <PlanStatusBar authFetch={authFetch} tone="dark" refreshKey={planRefresh} />
-      </div>
+      {/* Deliver campaign, read from the server, so it is here whenever the
+          coach comes back. Coach view only: a client does not deliver to themselves. */}
+      {isCoachView && (
+        <DeliverPanel boardName={boardName} refreshKey={deliverRefresh} primaryBtn={primaryBtn} secondaryBtn={secondaryBtn} />
+      )}
 
       {/* Whose board. On every step, not just the confirm. */}
       {isCoachView && (
@@ -376,91 +276,6 @@ export default function ImportPage() {
             See imported contacts →
           </a>
 
-          {/* THE PLAN, offered only once the contacts are actually in. It reads
-              the workbook's Outreach Messages tab, so it is the same file and
-              the same act, one step later. */}
-          {isCoachView && (
-            <div style={{ marginTop: 20, paddingTop: 18, borderTop: `1px solid ${T.BORDER_SOFT}` }}>
-              <div style={{ ...eyebrow, color: T.MUTED, marginBottom: 8 }}>Networking plan</div>
-
-              {!plan && (
-                <>
-                  <p style={{ color: T.MUTED, fontSize: 13, margin: "0 0 12px" }}>
-                    Build the branded plan PDF from this workbook&apos;s Outreach Messages tab, save it to{" "}
-                    {boardName ?? "the client"}&apos;s Networking folder in Drive, and file it in their library.
-                    It stays hidden until you share it.
-                  </p>
-                  <button onClick={createPlan} disabled={planBusy} style={{ ...primaryBtn, opacity: planBusy ? 0.6 : 1 }}>
-                    {planBusy ? "Building the plan…" : "Create Networking Plan"}
-                  </button>
-                </>
-              )}
-
-              {plan && (
-                <div>
-                  <div style={{ color: T.TEXT, fontSize: 14, fontWeight: 800 }}>
-                    {plan.shared_at ? "Shared with the client." : "Saved to Drive and filed in the library, hidden."}
-                  </div>
-                  <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 12, flexWrap: "wrap" }}>
-                    {plan.drive_file_url && (
-                      <a href={plan.drive_file_url} target="_blank" rel="noreferrer" style={{ ...secondaryBtn, textDecoration: "none" }}>
-                        Open the PDF ↗
-                      </a>
-                    )}
-                    {!plan.shared_at ? (
-                      <button onClick={sharePlan} disabled={planBusy} style={{ ...primaryBtn, opacity: planBusy ? 0.6 : 1 }}>
-                        {planBusy ? "Sharing…" : "Share with client"}
-                      </button>
-                    ) : (
-                      <>
-                        <span style={{ color: T.MUTED, fontSize: 13 }}>
-                          {boardName ?? "The client"} can see it in their library now.
-                        </span>
-                        {/* Separate from Share on purpose: sharing again does not
-                            re-email, so the only way to send a second email is to
-                            ask for one. */}
-                        <button
-                          onClick={resendPlanEmail}
-                          disabled={planBusy}
-                          style={{ ...secondaryBtn, opacity: planBusy ? 0.6 : 1 }}
-                        >
-                          {planBusy ? "Sending…" : "Re-send email"}
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  {/* SHARED AND EMAILED ARE DIFFERENT THINGS, so they are said
-                      separately. A plan can be perfectly shared and the client
-                      still not know it exists. */}
-                  {plan.shared_at && (
-                    <div style={{ marginTop: 10, fontSize: 13 }}>
-                      {plan.client_email_sent_at ? (
-                        <span style={{ color: T.MUTED }}>
-                          Email sent
-                          {(plan.client_email_sent_count ?? 0) > 1
-                            ? ` · ${plan.client_email_sent_count} times`
-                            : ""}
-                          .
-                        </span>
-                      ) : (
-                        <span style={{ color: T.TEXT, fontWeight: 700 }}>
-                          Shared, but the client has not been emailed
-                          {plan.ghl_error ? `: ${plan.ghl_error}` : "."}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {planErr && (
-                <div style={{ ...card, marginTop: 12, padding: 12, background: T.ERROR_BG, borderColor: "rgba(255,120,120,0.35)", color: T.ERROR, fontSize: 13 }}>
-                  {planErr}
-                </div>
-              )}
-            </div>
-          )}
         </div>
       )}
 
