@@ -56,6 +56,12 @@ export async function POST(req: NextRequest) {
     } catch {
       return withCorsJson(req, { ok: false, error: "Bad mapping." }, 400)
     }
+    // Same rule as the Import button: with no name column every row is skipped
+    // and the import "succeeds" with 0 added, which is what a wrong header row
+    // looks like. Refused before anything is written, the library included.
+    if (!mapping.some((m) => m === "first_name" || m === "last_name" || m === "name")) {
+      return withCorsJson(req, { ok: false, error: "No column is mapped to First name, Last name or Name. Check the header row and the mapping. Nothing was changed." }, 400)
+    }
 
     // The coach confirms the client's NAME, and the name they confirmed is
     // checked against the board this request is actually authorised for. A
