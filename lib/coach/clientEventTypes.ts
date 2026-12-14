@@ -125,9 +125,11 @@ export const COACH_CLIENT_EVENT_TYPES = [
   // asked their coach for a contact at a tracked job's company (context:
   // request_id, title, company, coach). contact_request_fulfilled: a coach
   // pressed Notify client (context: request_id, title, company, contact,
-  // emailed_to).
+  // emailed_to, with_message). contact_request_closed: a coach closed it with
+  // no contact and no email (context: request_id, title, company).
   "contact_requested",
   "contact_request_fulfilled",
+  "contact_request_closed",
 ] as const
 
 export type CoachClientEventType = (typeof COACH_CLIENT_EVENT_TYPES)[number]

@@ -9,6 +9,8 @@
 //            board, emails the client a link to the contact. A suggested
 //            message (a draft on the contact) is optional: the email says
 //            which. History gets contact_request_fulfilled.
+//   close    a coach closes an open request with no contact (none found, or
+//            not needed). No email; History gets contact_request_closed.
 //   list     per job or per company for the job page and the contact page;
 //            across every client a coach can reach for the coach dashboard.
 //
@@ -31,16 +33,18 @@ export type ContactRequestRow = {
   application_id: string
   company_id: string | null
   coach_client_id: string | null
-  status: "requested" | "notified"
+  status: "requested" | "notified" | "closed"
   requested_at: string
   contact_id: string | null
   message_action_id: string | null
   notified_at: string | null
   notified_by: string | null
+  closed_at: string | null
+  closed_by: string | null
 }
 
 const COLS =
-  "id, client_profile_id, application_id, company_id, coach_client_id, status, requested_at, contact_id, message_action_id, notified_at, notified_by"
+  "id, client_profile_id, application_id, company_id, coach_client_id, status, requested_at, contact_id, message_action_id, notified_at, notified_by, closed_at, closed_by"
 
 /**
  * The client's lead coach: the active, full-access relationship accepted
@@ -173,6 +177,8 @@ export type ContactRequestView = ContactRequestRow & {
   company_name: string | null
   coach_name: string | null
   contact_name: string | null
+  /** Who closed it, when status is closed. */
+  closed_by_name: string | null
 }
 
 async function decorate(db: SupabaseClient, rows: ContactRequestRow[]): Promise<ContactRequestView[]> {
@@ -188,7 +194,10 @@ async function decorate(db: SupabaseClient, rows: ContactRequestRow[]): Promise<
     linkIds.length ? db.from("coach_clients").select("id, coach_profile_id").in("id", linkIds) : Promise.resolve({ data: [] as any[] }),
     contactIds.length ? db.from("network_contacts").select("id, first_name, last_name").in("id", contactIds) : Promise.resolve({ data: [] as any[] }),
   ])
-  const coachIds = [...new Set((links.data ?? []).map((l: any) => l.coach_profile_id))] as string[]
+  const coachIds = [...new Set([
+    ...(links.data ?? []).map((l: any) => l.coach_profile_id),
+    ...rows.map((r) => r.closed_by).filter(Boolean),
+  ])] as string[]
   const { data: coaches } = coachIds.length
     ? await db.from("client_profiles").select("id, name, email").in("id", coachIds)
     : { data: [] as any[] }
@@ -207,6 +216,7 @@ async function decorate(db: SupabaseClient, rows: ContactRequestRow[]): Promise<
       company_name: (r.company_id && coOf.get(r.company_id)) || app?.company_name || null,
       coach_name: (r.coach_client_id && coachName.get(coachOfLink.get(r.coach_client_id))) || null,
       contact_name: (r.contact_id && contactName.get(r.contact_id)) || null,
+      closed_by_name: (r.closed_by && coachName.get(r.closed_by)) || null,
     }
   })
 }
@@ -353,4 +363,52 @@ export async function notifyContactRequest(
   }
 
   return { ok: true, value: { request: claimed[0] as ContactRequestRow, emailedTo: sent.to } }
+}
+
+// ── close ───────────────────────────────────────────────────────────────────
+
+/** Close an open request without a contact. No email to the client. */
+export async function closeContactRequest(
+  db: SupabaseClient,
+  args: { requestId: string; clientId: string; actorId: string },
+): Promise<Outcome<{ request: ContactRequestRow }>> {
+  const requestId = String(args.requestId || "").trim()
+  if (!requestId) return { ok: false, status: 400, error: "request is required" }
+
+  const { data: req, error: reqErr } = await db
+    .from("contact_requests").select(COLS)
+    .eq("id", requestId).eq("client_profile_id", args.clientId).maybeSingle()
+  if (reqErr) return { ok: false, status: 500, error: `Request lookup failed: ${reqErr.message}` }
+  if (!req) return { ok: false, status: 404, error: "Request not found" }
+  if (req.status !== "requested") return { ok: false, status: 409, error: "This request is no longer open." }
+
+  // Conditional on still being open, so a close racing a notify cannot undo it.
+  const { data: closed, error: uErr } = await db
+    .from("contact_requests")
+    .update({ status: "closed", closed_at: new Date().toISOString(), closed_by: args.actorId })
+    .eq("id", requestId).eq("status", "requested")
+    .select(COLS)
+  if (uErr) return { ok: false, status: 500, error: `Update failed: ${uErr.message}` }
+  if (!closed?.length) return { ok: false, status: 409, error: "This request is no longer open." }
+
+  if (req.coach_client_id) {
+    const [{ data: app }, { data: co }] = await Promise.all([
+      db.from("signal_applications").select("job_title, company_name").eq("id", req.application_id).maybeSingle(),
+      req.company_id
+        ? db.from("network_companies").select("name").eq("id", req.company_id).maybeSingle()
+        : Promise.resolve({ data: null as any }),
+    ])
+    await logCoachClientEvent({
+      coachClientId: req.coach_client_id,
+      eventType: "contact_request_closed",
+      actorProfileId: args.actorId,
+      context: {
+        request_id: requestId,
+        title: String(app?.job_title ?? "").trim() || null,
+        company: String(co?.name ?? app?.company_name ?? "").trim() || null,
+      },
+    })
+  }
+
+  return { ok: true, value: { request: closed[0] as ContactRequestRow } }
 }

@@ -311,7 +311,13 @@ export default function CoachHomePage() {
         count={contactRequests.openCount}
         accentColor={T.SECTION_ACTION_ITEMS}
       >
-        <ContactRequestsBlock rows={contactRequests.rows} error={contactRequests.error} />
+        <ContactRequestsBlock
+          open={contactRequests.open}
+          done={contactRequests.done}
+          error={contactRequests.error}
+          authFetch={authFetch}
+          onChanged={() => void contactRequests.reload()}
+        />
       </Section>
 
       {showAddProspect && (
