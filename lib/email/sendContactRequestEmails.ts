@@ -55,7 +55,7 @@ export async function sendContactAddedToClient(args: {
   jobTitle: string
   company: string
   contactName: string
-  loginUrl: string
+  contactUrl: string
   coachClientId: string | null
   actor: string | null
 }): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
@@ -69,7 +69,7 @@ export async function sendContactAddedToClient(args: {
       job_title: args.jobTitle,
       company: args.company,
       contact_name: args.contactName,
-      login_url: args.loginUrl,
+      contact_url: args.contactUrl,
     },
   })
   return r.ok ? { ok: true, to: r.to } : { ok: false, error: r.error }

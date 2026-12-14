@@ -22,7 +22,6 @@ vi.mock("@/lib/email/sendContactRequestEmails", () => ({
 vi.mock("@/app/api/_lib/coachClientEvents", () => ({
   logCoachClientEvent: async (a: any) => { events.push(a) },
 }))
-vi.mock("@/lib/urls", () => ({ signalLoginUrl: () => "https://app.test/signal/jobfit" }))
 vi.mock("@/lib/collab/delegation", () => ({
   resolveDelegation: async (_db: unknown, id: string) => ({ actingIds: [id] }),
 }))
@@ -163,49 +162,49 @@ describe("notifyContactRequest", () => {
     return { db, id: made.value.request.id }
   }
 
-  it("emails the client with the sign-in link, closes the request, logs History", async () => {
+  it("emails the client a link to the contact, closes the request, logs History", async () => {
     const { db, id } = await withRequest()
-    const out = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH })
+    const out = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH, appUrl: "https://app.test" })
     expect(out.ok).toBe(true)
     if (!out.ok) return
     expect(out.value.request.status).toBe("notified")
     expect(out.value.request.message_action_id).toBe("na-1")
-    expect(sentToClient[0]).toMatchObject({ to: "lily@example.com", company: "Globex", contactName: "Pat Lee", loginUrl: "https://app.test/signal/jobfit" })
+    expect(sentToClient[0]).toMatchObject({ to: "lily@example.com", company: "Globex", contactName: "Pat Lee", contactUrl: "https://app.test/dashboard/network/contacts/ct-1" })
     expect(events.map((e) => e.eventType)).toEqual(["contact_request_fulfilled"])
   })
 
   it("refuses a contact at a different company", async () => {
     const { db, id } = await withRequest()
-    const out = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-2", actorId: COACH })
+    const out = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-2", actorId: COACH, appUrl: "https://app.test" })
     expect(out.ok ? 0 : out.status).toBe(400)
     expect(sentToClient).toHaveLength(0)
   })
 
   it("refuses until a suggested message is saved", async () => {
     const { db, id } = await withRequest({ network_actions: [] })
-    const out = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH })
+    const out = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH, appUrl: "https://app.test" })
     expect(out.ok ? 0 : out.status).toBe(409)
     expect(sentToClient).toHaveLength(0)
   })
 
   it("a second notify sends nothing", async () => {
     const { db, id } = await withRequest()
-    await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH })
-    const again = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH })
+    await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH, appUrl: "https://app.test" })
+    const again = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH, appUrl: "https://app.test" })
     expect(again.ok ? 0 : again.status).toBe(409)
     expect(sentToClient).toHaveLength(1)
   })
 
   it("cannot reach another client's request", async () => {
     const { db, id } = await withRequest()
-    const out = await notifyContactRequest(db, { requestId: id, clientId: OTHER, contactId: "ct-1", actorId: COACH })
+    const out = await notifyContactRequest(db, { requestId: id, clientId: OTHER, contactId: "ct-1", actorId: COACH, appUrl: "https://app.test" })
     expect(out.ok ? 0 : out.status).toBe(404)
   })
 
   it("puts the request back when the email fails", async () => {
     const { db, id } = await withRequest()
     clientEmailFails = true
-    const out = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH })
+    const out = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH, appUrl: "https://app.test" })
     expect(out.ok ? 0 : out.status).toBe(500)
     const rows = await db.from("contact_requests").select("*").eq("id", id)
     expect(rows.data[0].status).toBe("requested")

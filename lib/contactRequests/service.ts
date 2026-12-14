@@ -20,7 +20,6 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { logCoachClientEvent } from "@/app/api/_lib/coachClientEvents"
 import { resolveDelegation } from "@/lib/collab/delegation"
 import { sendContactAddedToClient, sendContactRequestToCoach } from "@/lib/email/sendContactRequestEmails"
-import { signalLoginUrl } from "@/lib/urls"
 
 const UNIQUE_VIOLATION = "23505"
 
@@ -265,7 +264,7 @@ export async function listForCoach(db: SupabaseClient, actorId: string): Promise
 
 export async function notifyContactRequest(
   db: SupabaseClient,
-  args: { requestId: string; clientId: string; contactId: string; actorId: string },
+  args: { requestId: string; clientId: string; contactId: string; actorId: string; appUrl: string },
 ): Promise<Outcome<{ request: ContactRequestRow; emailedTo: string }>> {
   const requestId = String(args.requestId || "").trim()
   const contactId = String(args.contactId || "").trim()
@@ -307,17 +306,6 @@ export async function notifyContactRequest(
   ])
   if (!client?.email) return { ok: false, status: 409, error: "This client has no email address." }
 
-  // THE SIGN-IN PAGE, NOT THE CONTACT. A deep link to the contact is lost at
-  // sign-in: a signed-out client gets the magic-link form, and the magic link
-  // always lands on a fixed page (app/api/auth/send-link), never where they
-  // were going. So the email names the contact and the company instead.
-  let loginUrl: string
-  try {
-    loginUrl = signalLoginUrl()
-  } catch (e: unknown) {
-    return { ok: false, status: 500, error: e instanceof Error ? e.message : String(e) }
-  }
-
   // CLAIM FIRST, so two coaches pressing at once send one email: only the
   // update that still finds status = 'requested' goes on to send.
   const now = new Date().toISOString()
@@ -340,7 +328,9 @@ export async function notifyContactRequest(
     jobTitle,
     company,
     contactName,
-    loginUrl,
+    // Straight to the contact. A signed-out client signs in on that page
+    // and is brought back to it (lib/auth/returnAfterSignIn.ts).
+    contactUrl: `${args.appUrl}/dashboard/network/contacts/${encodeURIComponent(contactId)}`,
     coachClientId: req.coach_client_id,
     actor: args.actorId,
   })

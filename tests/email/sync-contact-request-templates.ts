@@ -8,8 +8,8 @@
 //   contact-added     to the client. Client-facing: the signal-client layout,
 //                     so it carries the signature.
 //
-// contact-added links to the sign-in page, not the contact: a deep link is lost
-// at sign-in (the magic link lands on a fixed page).
+// contact-added links straight to the contact; a signed-out client is brought
+// back to it after sign-in (lib/auth/returnAfterSignIn.ts).
 //
 // New aliases only, so pushing them changes no email production sends today.
 //
@@ -114,8 +114,8 @@ const ADDED = {
 <p style="margin:0 0 16px 0;">Hi {{first_name}},</p>
 
 <p style="margin:0 0 16px 0;">You asked for a contact at {{company}} for your {{job_title}} application. {{coach_name}} added <strong>{{contact_name}}</strong> to your Networking board, with a suggested message ready to send.</p>
-${button("{{login_url}}", "Log in to SIGNAL")}
-<p style="margin:0 0 16px 0;">Open Networking and find {{contact_name}} under {{company}}. Make the message your own, send it from your own email or LinkedIn, then click <strong>I sent this</strong> so SIGNAL can flag your follow-ups.</p>
+${button("{{contact_url}}", "Open {{contact_name}}")}
+<p style="margin:0 0 16px 0;">Make the message your own, send it from your own email or LinkedIn, then click <strong>I sent this</strong> so SIGNAL can flag your follow-ups.</p>
 
 <p style="margin:0 0 4px 0;">Best,</p>
 `.trim(),
@@ -123,15 +123,15 @@ ${button("{{login_url}}", "Log in to SIGNAL")}
 
 You asked for a contact at {{company}} for your {{job_title}} application. {{coach_name}} added {{contact_name}} to your Networking board, with a suggested message ready to send.
 
-Log in to SIGNAL: {{login_url}}
+Open {{contact_name}}: {{contact_url}}
 
-Open Networking and find {{contact_name}} under {{company}}. Make the message your own, send it from your own email or LinkedIn, then click I sent this so SIGNAL can flag your follow-ups.
+Make the message your own, send it from your own email or LinkedIn, then click I sent this so SIGNAL can flag your follow-ups.
 
 Best,`,
   layout: LAYOUT_ALIAS as string | null,
   model: {
     subject_prefix: "", first_name: "Lily", coach_name: "Erin", job_title: "Operations Analyst",
-    company: "Globex", contact_name: "Pat Lee", login_url: "https://example.com/login",
+    company: "Globex", contact_name: "Pat Lee", contact_url: "https://example.com/contact",
   },
 }
 
