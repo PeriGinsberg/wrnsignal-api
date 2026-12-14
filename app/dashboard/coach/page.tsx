@@ -25,6 +25,7 @@ import { ClientsByPhaseBlock, FollowUpsBlock, usePlanBlocks } from "./_plan/Home
 import { LoadingShell } from "./LoadingShell"
 import { TodaysSchedule } from "./_TodaysSchedule/TodaysSchedule"
 import { CollapseToggle } from "./CollapseToggle"
+import { ContactRequestsBlock, useContactRequests } from "./_contactRequests/ContactRequestsBlock"
 
 // ──────────────────────────────────────────────────────────────
 // Types
@@ -233,6 +234,8 @@ export default function CoachHomePage() {
   const planBlocks = usePlanBlocks()
   // My active tasks' 7 / 14 / 30 / All filter, shown in that section's header.
   const [dueWindow, setDueWindow] = useDueWindow()
+  // Contact requests from every client this coach can reach.
+  const contactRequests = useContactRequests(authFetch)
 
   const load = useCallback(async () => {
     const res = await authFetch("/api/coach/home")
@@ -300,6 +303,15 @@ export default function CoachHomePage() {
         accentColor={T.SECTION_SCHEDULE}
       >
         <FollowUpsBlock items={planBlocks.data?.follow_ups ?? null} error={planBlocks.error} />
+      </Section>
+
+      <Section
+        icon={<IconBell />}
+        title="Contact requests"
+        count={contactRequests.openCount}
+        accentColor={T.SECTION_ACTION_ITEMS}
+      >
+        <ContactRequestsBlock rows={contactRequests.rows} error={contactRequests.error} />
       </Section>
 
       {showAddProspect && (

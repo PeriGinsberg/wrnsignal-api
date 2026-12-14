@@ -33,8 +33,14 @@ const CONTACTS = [
 ]
 
 /** Routes each call by URL, so a test never depends on call ordering. */
-function routeFetch({ companies = COMPANIES, contacts = CONTACTS } = {}) {
+const NO_REQUESTS = { ok: true, has_coach: true, coach_name: "Erin", requests: [] as unknown[] }
+
+function routeFetch({ companies = COMPANIES, contacts = CONTACTS, requests = NO_REQUESTS as unknown } = {}) {
   return (url: string, init?: RequestInit) => {
+    if (String(url).startsWith("/api/network/contact-requests")) {
+      if (init?.method === "POST") return json({ ok: true, request: { id: "rq-1" } })
+      return json(requests)
+    }
     if (String(url).startsWith("/api/network/companies/link-application")) return json({ ok: true })
     if (String(url).startsWith("/api/network/companies")) return json({ ok: true, companies })
     if (String(url).startsWith("/api/network/contacts")) return json({ ok: true, contacts })
@@ -123,28 +129,22 @@ describe("NetworkAtCompany, linked", () => {
     authFetchMock.mockImplementation(routeFetch({ contacts: [] }))
     render(<NetworkAtCompany applicationId="app-1" companyName="Initech" jobTitle="Operations Analyst" companyId="co-2" onChanged={() => {}} />)
     expect(await screen.findByText(/No one at Initech yet/)).toBeTruthy()
-    expect(screen.getByRole("link", { name: /Add someone at Initech/ })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Add a contact at Initech" })).toBeTruthy()
   })
 
-  it("carries the company AND the way back on the add-contact link", async () => {
+  it("opens the add-contact pop-up in place, with the company filled in", async () => {
     authFetchMock.mockImplementation(routeFetch({ contacts: [] }))
     render(<NetworkAtCompany applicationId="app-1" companyName="Initech" jobTitle="Operations Analyst" companyId="co-2" onChanged={() => {}} />)
-    const href = (await screen.findByTestId("add-contact-here")).getAttribute("href")!
-    const q = new URLSearchParams(href.split("?")[1])
-    expect(href.startsWith("/dashboard/network/contacts?")).toBe(true)
-    expect(q.get("add")).toBe("1")
-    // The company the screen already knows, so the next screen does not ask.
-    expect(q.get("company")).toBe("Initech")
-    expect(q.get("return")).toBe("/dashboard/tracker/app-1")
-    // Named, because "back to your application" is too vague after three screens.
-    expect(q.get("label")).toBe("Operations Analyst at Initech")
+    fireEvent.click(await screen.findByTestId("add-contact-here"))
+    expect(await screen.findByRole("dialog", { name: "Add a contact" })).toBeTruthy()
+    expect(screen.getByDisplayValue("Initech")).toBeTruthy()
   })
 
-  it("omits the label rather than writing a stray 'at' when the title is blank", async () => {
-    authFetchMock.mockImplementation(routeFetch({ contacts: [] }))
-    render(<NetworkAtCompany applicationId="app-1" companyName="Initech" jobTitle="" companyId="co-2" onChanged={() => {}} />)
-    const href = (await screen.findByTestId("add-contact-here")).getAttribute("href")!
-    expect(new URLSearchParams(href.split("?")[1]).get("label")).toBe("Initech")
+  it("links straight to the company in Networking", async () => {
+    render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
+    const a = await screen.findByTestId("open-in-networking")
+    expect(a.getAttribute("href")).toBe("/dashboard/network?company_id=co-1")
+    expect(a.textContent).toContain("Open Globex in Networking")
   })
 
   /**
@@ -156,18 +156,8 @@ describe("NetworkAtCompany, linked", () => {
   it("still offers to add someone when the company ALREADY has contacts", async () => {
     render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
     expect(await screen.findByRole("link", { name: "Dana Reed" })).toBeTruthy()
-    // The people are still there; the add link is additional, not instead.
-    expect(screen.getByRole("link", { name: /Add someone else at Globex/ })).toBeTruthy()
-  })
-
-  it("carries the same four params from the populated state", async () => {
-    render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
-    const href = (await screen.findByTestId("add-contact-here")).getAttribute("href")!
-    const q = new URLSearchParams(href.split("?")[1])
-    expect(q.get("add")).toBe("1")
-    expect(q.get("company")).toBe("Globex")
-    expect(q.get("return")).toBe("/dashboard/tracker/app-1")
-    expect(q.get("label")).toBe("Operations Analyst at Globex")
+    // The people are still there; the add button is additional, not instead.
+    expect(screen.getByRole("button", { name: "Add a contact at Globex" })).toBeTruthy()
   })
 
   /**
@@ -185,7 +175,8 @@ describe("NetworkAtCompany, linked", () => {
     render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={onChanged} />)
     fireEvent.click(await screen.findByTestId("unlink-company"))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    const body = bodyOf(authFetchMock.mock.calls[1])
+    const call = authFetchMock.mock.calls.find((c) => String(c[0]).includes("link-application"))!
+    const body = bodyOf(call)
     expect(body).toEqual({ application_id: "app-1", company_id: null })
     // Explicitly present AND null. Absent would link by name instead.
     expect("company_id" in body).toBe(true)
@@ -212,5 +203,48 @@ describe("NetworkAtCompany, failures", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Link to Globex" }))
     expect(await screen.findByText("Not authorized")).toBeTruthy()
     expect(onChanged).not.toHaveBeenCalled()
+  })
+})
+
+describe("NetworkAtCompany, request a contact from my coach", () => {
+  it("offers the request when the client has a coach and nothing is open", async () => {
+    render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
+    expect(await screen.findByRole("button", { name: "Request a contact from my coach" })).toBeTruthy()
+  })
+
+  it("posts the application id, then shows the open request", async () => {
+    let asked = false
+    const base = routeFetch()
+    authFetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (String(url).startsWith("/api/network/contact-requests")) {
+        if (init?.method === "POST") { asked = true; return json({ ok: true, request: { id: "rq-1" } }) }
+        return json(asked
+          ? { ok: true, has_coach: true, coach_name: "Erin", requests: [{ id: "rq-1", status: "requested", requested_at: "2026-12-14T12:00:00Z", notified_at: null, contact_id: null, contact_name: null, coach_name: "Erin" }] }
+          : NO_REQUESTS)
+      }
+      return base(url, init)
+    })
+    render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
+    fireEvent.click(await screen.findByTestId("request-contact"))
+    expect(await screen.findByText(/Contact requested from Erin on Dec 14/)).toBeTruthy()
+    const post = authFetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "POST" && String(c[0]).includes("contact-requests"))!
+    expect(bodyOf(post)).toEqual({ application_id: "app-1" })
+    expect(screen.queryByTestId("request-contact")).toBeNull()
+  })
+
+  it("hides the request when there is no coach to ask", async () => {
+    authFetchMock.mockImplementation(routeFetch({ requests: { ok: true, has_coach: false, coach_name: null, requests: [] } }))
+    render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
+    await screen.findByRole("link", { name: "Dana Reed" })
+    expect(screen.queryByTestId("contact-request")).toBeNull()
+  })
+
+  it("names the contact the coach added, linked", async () => {
+    authFetchMock.mockImplementation(routeFetch({ requests: { ok: true, has_coach: true, coach_name: "Erin", requests: [
+      { id: "rq-1", status: "notified", requested_at: "2026-12-10T12:00:00Z", notified_at: "2026-12-12T12:00:00Z", contact_id: "ct-9", contact_name: "Pat Lee", coach_name: "Erin" },
+    ] } }))
+    render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
+    const link = await screen.findByRole("link", { name: "Pat Lee" })
+    expect(link.getAttribute("href")).toBe("/dashboard/network/contacts/ct-9")
   })
 })

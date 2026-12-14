@@ -54,6 +54,7 @@ import { CommunicationsTab } from "./CommunicationsTab"
 import { WorkbooksTab } from "./WorkbooksTab"
 import { DeleteJob, JobDetailPanel, type PanelSection } from "./JobDetailPanel"
 import { LinkCompanyControl } from "./LinkCompanyControl"
+import { JobNetworkActions } from "./JobNetworkActions"
 import { describeClientStatus } from "@/lib/coachRecommendations"
 import { PracticeTab } from "./PracticeTab"
 
@@ -870,6 +871,14 @@ export default function CoachClientPage() {
                               authFetch={authFetch}
                               onChanged={() => void loadAll({ silent: true })}
                             />
+                            {app.linked_company && (
+                              <JobNetworkActions
+                                clientProfileId={clientId}
+                                applicationId={app.id}
+                                company={app.linked_company}
+                                authFetch={authFetch}
+                              />
+                            )}
                           </div>
                           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 12 }}>
                             <div style={{ fontSize: TYPE.secondary, color: T.DIM }}>

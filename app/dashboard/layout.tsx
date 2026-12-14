@@ -8,6 +8,8 @@ import { T, eyebrow } from "../../lib/dashboard-theme"
 import { action, LIGHT } from "../../lib/theme/surfaces"
 import { FRAMER_URL } from "../../lib/urls"
 import { signOutCompletely } from "../../lib/signOut"
+import { RETURN_KEY, rememberReturn, takeReturn } from "../../lib/auth/returnAfterSignIn"
+import { isSafeReturn } from "../../lib/network-tracker/safeReturn"
 // The return path back to the Framer job workspace. Already the tracker's
 // "see the analysis" jump; the layout is now its third consumer, so lib/ is
 // where it belongs the next time it is touched.
@@ -692,6 +694,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       const handoffRefresh = hashParams.get("refresh_token")
 
       if (handoffAccess) {
+        // A Framer handoff chose its own destination; a page remembered by an
+        // earlier sign-in form must not override it. A magic link's own tokens
+        // arrive in this same fragment, marked type=magiclink (or signup), and
+        // those are exactly the loads that should go back.
+        if (!hashParams.get("type")) {
+          try { localStorage.removeItem(RETURN_KEY) } catch {}
+        }
         // Flag as coming from Framer
         sessionStorage.setItem("signal_from_framer", "1")
         sessionStorage.setItem("signal_handoff_token", handoffAccess)
@@ -809,10 +818,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     checkCoach()
   }, [status, isSupporterRoute])
 
+  // BACK TO WHERE YOU WERE. The first signed-in load after a magic link goes
+  // to the page the sign-in form was shown on (lib/auth/returnAfterSignIn.ts),
+  // not the role landing page the link itself points at.
+  useEffect(() => {
+    if (status !== "authed") return
+    const back = takeReturn()
+    if (back && back !== window.location.pathname + window.location.search) window.location.replace(back)
+  }, [status])
+
   async function sendMagicLink(e: React.FormEvent) {
     e.preventDefault()
     const trimmed = email.trim().toLowerCase()
     if (!trimmed) return
+    // The dashboard root is not a destination: the role page is the right
+    // landing from there.
+    if (window.location.pathname !== "/dashboard") rememberReturn(window.location.pathname + window.location.search)
     setSending(true)
     setError("")
     try {
@@ -870,7 +891,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       } catch {
         // Profile lookup failed — fall through to /dashboard
       }
-      window.location.replace(target)
+      // Same rule as the magic link: back to the page the form was on.
+      const here = window.location.pathname + window.location.search
+      window.location.replace(window.location.pathname !== "/dashboard" && isSafeReturn(here) ? here : target)
     } catch (e: any) {
       setError(e?.message || "Sign-in failed.")
     } finally {

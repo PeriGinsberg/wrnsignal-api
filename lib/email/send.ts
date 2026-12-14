@@ -285,6 +285,8 @@ export async function sendToCoach(args: {
   to: string
   templateAlias: string
   model: Record<string, unknown>
+  /** So a reply reaches the person the email is about, e.g. the client. */
+  replyTo?: string | null
 }): Promise<SendResult> {
   const intended = String(args.to || "").trim()
   if (!intended) return { ok: false, error: "No email address for this coach." }
@@ -298,6 +300,7 @@ export async function sendToCoach(args: {
       From: FROM_EMAIL,
       To: to,
       TemplateAlias: args.templateAlias,
+      ...(args.replyTo ? { ReplyTo: args.replyTo } : {}),
       MessageStream: INTERNAL_STREAM,
       TemplateModel: { ...args.model, subject_prefix: subjectPrefix },
     })

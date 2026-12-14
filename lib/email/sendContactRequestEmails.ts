@@ -1,0 +1,76 @@
+// lib/email/sendContactRequestEmails.ts
+//
+// The two emails behind "Request a contact from my coach":
+//
+//   contact-request   to the client's LEAD coach when the client asks.
+//                     Coach-facing: internal stream, no signature, Reply-To
+//                     the client so a reply reaches them.
+//   contact-added     to the client when a coach presses Notify client.
+//                     Client-facing: signal-client layout, so the signature,
+//                     the coach's blind copy and the Communications log all
+//                     apply (sendToClient).
+//
+// Both templates are pushed by tests/email/sync-contact-request-templates.ts.
+
+import { sendToClient, sendToCoach } from "./send"
+
+export const CONTACT_REQUEST_TEMPLATE = "contact-request"
+export const CONTACT_ADDED_TEMPLATE = "contact-added"
+
+export function firstNameOf(name: string | null | undefined, fallback: string): string {
+  const cleaned = String(name ?? "").replace(/^\s*coach\s*:\s*/i, "").trim()
+  const given = cleaned.includes(",") ? cleaned.slice(cleaned.indexOf(",") + 1) : cleaned
+  return given.trim().split(/\s+/)[0] || fallback
+}
+
+export async function sendContactRequestToCoach(args: {
+  to: string
+  coachName: string | null
+  clientName: string
+  clientEmail: string | null
+  jobTitle: string
+  company: string
+  boardUrl: string
+}): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
+  const r = await sendToCoach({
+    to: args.to,
+    templateAlias: CONTACT_REQUEST_TEMPLATE,
+    replyTo: args.clientEmail,
+    model: {
+      coach_first_name: firstNameOf(args.coachName, "there"),
+      client_name: args.clientName,
+      client_first_name: firstNameOf(args.clientName, "your client"),
+      job_title: args.jobTitle,
+      company: args.company,
+      board_url: args.boardUrl,
+    },
+  })
+  return r.ok ? { ok: true, to: r.to } : { ok: false, error: r.error }
+}
+
+export async function sendContactAddedToClient(args: {
+  to: string
+  clientName: string | null
+  coachName: string | null
+  jobTitle: string
+  company: string
+  contactName: string
+  contactUrl: string
+  coachClientId: string | null
+  actor: string | null
+}): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
+  const r = await sendToClient({
+    to: args.to,
+    templateAlias: CONTACT_ADDED_TEMPLATE,
+    log: { type: "contact_added", coachClientId: args.coachClientId, actor: args.actor },
+    model: {
+      first_name: firstNameOf(args.clientName, "there"),
+      coach_name: firstNameOf(args.coachName, "Your coach"),
+      job_title: args.jobTitle,
+      company: args.company,
+      contact_name: args.contactName,
+      contact_url: args.contactUrl,
+    },
+  })
+  return r.ok ? { ok: true, to: r.to } : { ok: false, error: r.error }
+}

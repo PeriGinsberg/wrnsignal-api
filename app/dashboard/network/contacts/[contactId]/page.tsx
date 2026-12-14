@@ -35,6 +35,7 @@ import { MessageComposer, type Message } from "./MessageComposer"
 import { originalSubjectFrom } from "../../../../../lib/network-tracker/message-library"
 import { NotesLog } from "./NotesLog"
 import { AppliedHere } from "./AppliedHere"
+import { NotifyClientPanel } from "./NotifyClientPanel"
 import { readBackTarget, DEFAULT_BACK } from "../../backTarget"
 import {
   FIELD_LABELS, RELATIONSHIP_LABELS, RELATIONSHIPS, PRIORITIES, STAGE_PHASE,
@@ -313,6 +314,16 @@ export default function ContactRecordPage({ params }: { params: Promise<{ contac
         }}
         onSaved={load}
       />
+
+      {/* Notify client: a coach on a client's board, closing the client's
+          "Request a contact from my coach" at this company. */}
+      {subjectId() && contact.network_companies?.id && (
+        <NotifyClientPanel
+          contactId={contact.id}
+          companyId={contact.network_companies.id}
+          hasDraft={!!draft?.body?.trim()}
+        />
+      )}
 
       {/* ── Reminder, one line ─────────────────────────────────── */}
       <ReminderLine contact={contact} onChanged={load} />

@@ -121,6 +121,13 @@ export const COACH_CLIENT_EVENT_TYPES = [
   // A coach deleted a job they had added to the client's Job Tracker
   // (Recommend a Job). Context: company and title, since the row is gone.
   "job_deleted",
+  // Request a contact (lib/contactRequests). contact_requested: the client
+  // asked their coach for a contact at a tracked job's company (context:
+  // request_id, title, company, coach). contact_request_fulfilled: a coach
+  // pressed Notify client (context: request_id, title, company, contact,
+  // emailed_to).
+  "contact_requested",
+  "contact_request_fulfilled",
 ] as const
 
 export type CoachClientEventType = (typeof COACH_CLIENT_EVENT_TYPES)[number]

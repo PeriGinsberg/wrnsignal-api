@@ -10,9 +10,12 @@ import { RELATIONSHIPS, PRIORITIES, RELATIONSHIP_LABELS, STAGE_LABELS, FIELD_LAB
 // this form never sets stage, dates, or reminders — the route does not read them.
 // On success it shows a link to the new record, because a not_contacted contact
 // has no due date and so will NOT appear on the worklist.
+//
+// AN OUTSIDE CLICK DOES NOT CLOSE IT. Only Cancel, the X, Done or a save does,
+// so a stray click beside the panel never throws away what was typed.
 
 export function AddContactForm({
-  onClose, onCreated, initialCompany = "", returnTo = null, returnLabel = null,
+  onClose, onCreated, initialCompany = "", returnTo = null, returnLabel = null, subjectProfileId = null,
 }: {
   onClose: () => void
   onCreated: () => void
@@ -35,7 +38,18 @@ export function AddContactForm({
   returnTo?: string | null
   /** What the return button says. Null falls back to generic wording. */
   returnLabel?: string | null
+  /**
+   * The client whose board this adds to, when the form is opened OUTSIDE
+   * networking by a coach (the coach's view of a client's job). On a
+   * networking page authFetch already carries ?client_profile_id= from the
+   * URL; elsewhere it does not, and without this a coach would add the
+   * contact to their own board.
+   */
+  subjectProfileId?: string | null
 }) {
+  const subjectQs = subjectProfileId ? `client_profile_id=${encodeURIComponent(subjectProfileId)}` : ""
+  const scoped = (url: string) => (subjectQs ? `${url}${url.includes("?") ? "&" : "?"}${subjectQs}` : url)
+  const contactHref = (id: string) => (subjectQs ? scoped(`/dashboard/network/contacts/${id}`) : withSubject(`/dashboard/network/contacts/${id}`))
   const [firstName, setFirstName] = useState("")
   const [lastName, setLastName] = useState("")
   const [title, setTitle] = useState("")
@@ -68,7 +82,7 @@ export function AddContactForm({
     let live = true
     ;(async () => {
       try {
-        const res = await authFetch("/api/network/companies")
+        const res = await authFetch(scoped("/api/network/companies"))
         const j = await res.json()
         if (live && res.ok && j?.ok !== false) {
           setKnownCompanies((j.companies ?? []).map((c: { name: string }) => c.name).filter(Boolean))
@@ -100,7 +114,7 @@ export function AddContactForm({
     setErr(null)
     setGiveWarning(null)
     try {
-      const res = await authFetch("/api/network/contacts", {
+      const res = await authFetch(scoped("/api/network/contacts"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -132,8 +146,8 @@ export function AddContactForm({
   }
 
   return (
-    <div style={overlay} onClick={onClose}>
-      <div style={panel} onClick={(e) => e.stopPropagation()}>
+    <div style={overlay}>
+      <div style={panel} role="dialog" aria-modal="true" aria-label="Add a contact">
         {created ? (
           <div>
             <div style={{ color: T.TEXT, fontSize: 15, fontWeight: 800 }}>Added {created.name}.</div>
@@ -151,10 +165,10 @@ export function AddContactForm({
                   <a href={returnTo} style={primaryBtn} data-testid="return-to-origin">
                     {returnLabel ? `Back to ${returnLabel}` : "Back to where you were"}
                   </a>
-                  <a href={withSubject(`/dashboard/network/contacts/${created.id}`)} style={secondaryBtn}>Open contact</a>
+                  <a href={contactHref(created.id)} style={secondaryBtn}>Open contact</a>
                 </>
               ) : (
-                <a href={withSubject(`/dashboard/network/contacts/${created.id}`)} style={primaryBtn}>Open contact</a>
+                <a href={contactHref(created.id)} style={primaryBtn}>Open contact</a>
               )}
               <button
                 onClick={() => { setCreated(null); setFirstName(""); setLastName(""); setTitle(""); setCompany(initialCompany); setEmail(""); setLinkedin(""); setRelationship(""); setPriority(""); setSegment("") }}
@@ -169,7 +183,7 @@ export function AddContactForm({
           <>
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
               <h2 style={{ color: T.TEXT, fontSize: 17, fontWeight: 900, margin: 0 }}>Add a contact</h2>
-              <button onClick={onClose} style={{ background: "none", border: "none", color: T.DIM, fontSize: 18, cursor: "pointer" }}>×</button>
+              <button onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", color: T.DIM, fontSize: 18, cursor: "pointer" }}>×</button>
             </div>
 
             <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
