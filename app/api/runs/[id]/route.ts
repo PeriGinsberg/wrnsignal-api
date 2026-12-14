@@ -179,10 +179,33 @@ export async function GET(
       }
     }
 
-    const [posRes, clRes, netRes] = await Promise.all([
+    // The tracked job this run belongs to. jobfit_runs.application_id is only
+    // back-filled by the scan route; runs made from the tracker, by a coach or
+    // by sourcing leave it null while the tracker row points at the run through
+    // signal_applications.jobfit_run_id. Without this fallback those jobs lose
+    // the Job Details link on the JobFit, Positioning and Cover Letter screens.
+    async function fetchApplicationId(): Promise<string | null> {
+      if (run!.application_id) return run!.application_id
+      try {
+        const { data } = await supabase
+          .from("signal_applications")
+          .select("id")
+          .eq("jobfit_run_id", jobfitRunId)
+          .eq("profile_id", profileId)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+        return data?.id ?? null
+      } catch {
+        return null
+      }
+    }
+
+    const [posRes, clRes, netRes, applicationId] = await Promise.all([
       fetchPositioning(),
       fetchCoverLetter(),
       fetchRelated("networking_runs"),
+      fetchApplicationId(),
     ])
 
     return withCorsJson(req, {
@@ -210,7 +233,7 @@ export async function GET(
       // route wraps it in a catch that does not fail the scan) or predates the
       // auto-create. A null or empty jobUrl is simply a job that was pasted as
       // text rather than fetched from a link, which is most of them.
-      applicationId: run.application_id ?? null,
+      applicationId,
       jobUrl: run.job_url ?? null,
       // Include jobfit_run_id inside the jobfit object so this endpoint's
       // shape matches POST /api/jobfit's response (which decorates the
