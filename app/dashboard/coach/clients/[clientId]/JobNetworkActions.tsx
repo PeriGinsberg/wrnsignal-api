@@ -68,7 +68,7 @@ export function JobNetworkActions({ clientProfileId, applicationId, company, aut
           {request.status === "requested" ? (
             <>
               <strong style={{ color: T.TEXT }}>Contact requested</strong> by the client on {day(request.requested_at)}.
-              Add the contact and a suggested message, then press Notify client on the contact&apos;s page.
+              Add the contact (a suggested message is optional), then press Notify client on the contact&apos;s page.
             </>
           ) : (
             <>

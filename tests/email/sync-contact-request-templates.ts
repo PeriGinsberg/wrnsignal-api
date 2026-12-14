@@ -97,6 +97,7 @@ Open {{client_first_name}}'s Networking board: {{board_url}}
 
 Reply to this email to write to {{client_first_name}} directly.`,
   layout: null as string | null,
+  variants: [] as Record<string, unknown>[],
   model: {
     subject_prefix: "", coach_first_name: "Erin", client_name: "Lily Chen", client_first_name: "Lily",
     job_title: "Operations Analyst", company: "Globex", board_url: "https://example.com/board",
@@ -109,30 +110,34 @@ Reply to this email to write to {{client_first_name}} directly.`,
 const ADDED = {
   alias: "contact-added",
   name: "Contact added by your coach",
-  subject: "{{subject_prefix}}Your coach added a contact and suggested message for {{company}}",
+  // ONE TEMPLATE, TWO TEXTS. has_message is true when the coach saved a
+  // suggested message on the contact; without one the email asks the client
+  // to write their own.
+  subject: "{{subject_prefix}}Your coach added a contact {{#has_message}}and suggested message {{/has_message}}for {{company}}",
   html: `
 <p style="margin:0 0 16px 0;">Hi {{first_name}},</p>
 
-<p style="margin:0 0 16px 0;">You asked for a contact at {{company}} for your {{job_title}} application. {{coach_name}} added <strong>{{contact_name}}</strong> to your Networking board, with a suggested message ready to send.</p>
+<p style="margin:0 0 16px 0;">You asked for a contact at {{company}} for your {{job_title}} application. {{coach_name}} added <strong>{{contact_name}}</strong> to your Networking board{{#has_message}}, with a suggested message ready to send{{/has_message}}.</p>
 ${button("{{contact_url}}", "Open {{contact_name}}")}
-<p style="margin:0 0 16px 0;">Make the message your own, send it from your own email or LinkedIn, then click <strong>I sent this</strong> so SIGNAL can flag your follow-ups.</p>
+<p style="margin:0 0 16px 0;">{{#has_message}}Make the message your own{{/has_message}}{{^has_message}}Write a short message{{/has_message}}, send it from your own email or LinkedIn, then click <strong>I sent this</strong> so SIGNAL can flag your follow-ups.</p>
 
 <p style="margin:0 0 4px 0;">Best,</p>
 `.trim(),
   text: `Hi {{first_name}},
 
-You asked for a contact at {{company}} for your {{job_title}} application. {{coach_name}} added {{contact_name}} to your Networking board, with a suggested message ready to send.
+You asked for a contact at {{company}} for your {{job_title}} application. {{coach_name}} added {{contact_name}} to your Networking board{{#has_message}}, with a suggested message ready to send{{/has_message}}.
 
 Open {{contact_name}}: {{contact_url}}
 
-Make the message your own, send it from your own email or LinkedIn, then click I sent this so SIGNAL can flag your follow-ups.
+{{#has_message}}Make the message your own{{/has_message}}{{^has_message}}Write a short message{{/has_message}}, send it from your own email or LinkedIn, then click I sent this so SIGNAL can flag your follow-ups.
 
 Best,`,
   layout: LAYOUT_ALIAS as string | null,
   model: {
     subject_prefix: "", first_name: "Lily", coach_name: "Erin", job_title: "Operations Analyst",
-    company: "Globex", contact_name: "Pat Lee", contact_url: "https://example.com/contact",
+    company: "Globex", contact_name: "Pat Lee", contact_url: "https://example.com/contact", has_message: true,
   },
+  variants: [{ has_message: false }] as Record<string, unknown>[],
 }
 
 async function push(t: typeof REQUEST) {
@@ -154,8 +159,22 @@ async function push(t: typeof REQUEST) {
     const p = v.body?.[part]
     console.log(`  ${part}: valid=${p?.ContentIsValid} errors=${JSON.stringify(p?.ValidationErrors ?? [])}`)
   }
-  const rendered: string = v.body?.HtmlBody?.RenderedContent ?? ""
-  console.log(`  subject renders: ${JSON.stringify(v.body?.Subject?.RenderedContent)}`)
+  report(v.body)
+  for (const extra of t.variants) {
+    const vv = await pm("POST", "/templates/validate", {
+      Subject: t.subject, HtmlBody: t.html, TextBody: t.text, TemplateType: "Standard",
+      ...(t.layout ? { LayoutTemplate: t.layout } : {}),
+      TestRenderModel: { ...t.model, ...extra },
+    })
+    console.log(`  variant ${JSON.stringify(extra)}:`)
+    report(vv.body)
+    console.log(`  text: ${JSON.stringify(vv.body?.TextBody?.RenderedContent)}`)
+  }
+}
+
+function report(body: any) {
+  const rendered: string = body?.HtmlBody?.RenderedContent ?? ""
+  console.log(`  subject renders: ${JSON.stringify(body?.Subject?.RenderedContent)}`)
   console.log(`  unresolved placeholders: ${[...rendered.matchAll(/\{\{[^}]+\}\}/g)].map((m) => m[0]).join(", ") || "none"}`)
   console.log(`  em dashes in render: ${(rendered.match(/—/g) || []).length}`)
 }

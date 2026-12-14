@@ -3,12 +3,13 @@
 // Notify client: on a coach's view of a client's contact, when the client has
 // an open "Request a contact from my coach" at this contact's company.
 //
-// The button turns on once a suggested message is saved on this contact (a
-// draft in the composer above). Pressing it emails the client "Your coach
-// added a contact and suggested message for [company]" with a link to this
-// contact, and closes the request. POST
-// /api/network/contact-requests/[id]/notify does the checks again, so the
-// enabled state here is a convenience, not the gate.
+// Always available here: the contact exists, which is all a request needs. A
+// suggested message (a draft in the composer above) is optional. With one,
+// the client gets "Your coach added a contact and suggested message for
+// [company]"; without, "Your coach added a contact for [company]" and is asked
+// to write their own. Either way the email links to this contact and the
+// request closes. POST /api/network/contact-requests/[id]/notify does the
+// checks again.
 
 import { useCallback, useEffect, useState } from "react"
 import { LIGHT as S, action as actionStyle, surfaceCard } from "../../../../../lib/theme/surfaces"
@@ -71,20 +72,22 @@ export function NotifyClientPanel({ contactId, companyId, hasDraft }: {
           </span>
           <button
             onClick={() => void notify(r.id)}
-            disabled={!hasDraft || busy !== null}
+            disabled={busy !== null}
             data-testid="notify-client-button"
             style={{
               ...actionStyle(S, "primary"), borderRadius: 10, padding: "9px 16px", fontSize: 14, fontFamily: "inherit",
-              cursor: hasDraft && !busy ? "pointer" : "default", opacity: hasDraft && !busy ? 1 : 0.55,
+              cursor: !busy ? "pointer" : "default", opacity: !busy ? 1 : 0.55,
             }}
           >
             {busy === r.id ? "Sending…" : "Notify client"}
           </button>
         </div>
       ))}
-      {open.length > 0 && !hasDraft && (
+      {open.length > 0 && (
         <p style={{ fontSize: 13.5, color: S.text.muted, margin: "4px 0 0" }}>
-          Save a suggested message for this contact first, then notify the client.
+          {hasDraft
+            ? "The email includes your suggested message."
+            : "No suggested message saved. The email will ask the client to write their own."}
         </p>
       )}
       {done && <p style={{ fontSize: 13.5, fontWeight: 700, color: S.text.primary, margin: "6px 0 0" }}>{done}</p>}
