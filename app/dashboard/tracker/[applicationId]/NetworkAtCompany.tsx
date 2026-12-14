@@ -41,6 +41,7 @@ import {
 } from "../../../../lib/theme/surfaces"
 import { authFetch } from "../../network/authFetch"
 import { AddContactForm } from "../../network/AddContactForm"
+import { ProfileIcon } from "../../../../components/icons"
 import { STAGE_LABELS, STAGE_PHASE } from "../../network/vocab"
 import { Select } from "../controls"
 
@@ -271,65 +272,83 @@ export function NetworkAtCompany({
           </div>
         )}
 
-        {/* ADD IN PLACE, and the board one click away. Adding used to leave
-            this page for the contacts list; the pop-up keeps you on the job,
-            with the company already filled in. Primary while nobody is here,
-            quieter once people are, because then they are the content. */}
-        <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 14, flexWrap: "wrap" }}>
+        {/* THE PAIR: add someone yourself, or ask your coach for someone.
+            Add opens the pop-up in place with the company filled in; it is
+            primary while nobody is here and steps down to the secondary style
+            once people are, because then they are the content. The request
+            is always secondary, and while one is open it becomes a status
+            chip in the same spot, so a second press cannot look like the first.
+            The request half shows only with a coach to ask. */}
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 14, flexWrap: "wrap" }}>
           <button
             onClick={() => setAddOpen(true)}
             data-testid="add-contact-here"
-            style={contacts.length === 0
-              ? { ...actionStyle(S, "primary"), borderRadius: 10, padding: "10px 18px", fontSize: 14, fontFamily: "inherit", cursor: "pointer" }
-              : quietBtn}
+            style={{
+              ...actionStyle(S, contacts.length === 0 ? "primary" : "optional"),
+              borderRadius: 10, padding: "10px 18px", fontSize: 14, fontFamily: "inherit",
+            }}
           >
             Add a contact at {companyName}
           </button>
-          <a
-            href={`/dashboard/network?company_id=${encodeURIComponent(companyId)}`}
-            data-testid="open-in-networking"
-            style={quietBtn}
-          >
-            Open {companyName} in Networking →
-          </a>
+          {reqState?.hasCoach && (open ? (
+            <span
+              data-testid="request-chip"
+              style={{
+                display: "inline-flex", alignItems: "center", gap: 6, background: "#B6F2F8", color: "#08203F",
+                borderRadius: 999, padding: "6px 14px", fontSize: 13.5, fontWeight: 700,
+              }}
+            >
+              <ProfileIcon size={16} />
+              Contact requested from {coach} on {shortDay(open.requested_at)}
+            </span>
+          ) : (
+            <button
+              onClick={() => void requestContact()}
+              disabled={requesting}
+              data-testid="request-contact"
+              style={{
+                ...actionStyle(S, "optional"), borderRadius: 10, padding: "9px 16px", fontSize: 14, fontFamily: "inherit",
+                display: "inline-flex", alignItems: "center", gap: 8, opacity: requesting ? 0.6 : 1,
+              }}
+            >
+              <ProfileIcon size={18} />
+              {requesting ? "Sending…" : "Request a contact from my coach"}
+            </button>
+          ))}
         </div>
 
-        {/* REQUEST A CONTACT FROM MY COACH. Only with a coach to ask, and only
-            once the read has said what is already asked, so a second press
-            cannot look like the first. */}
-        {reqState?.hasCoach && (
-          <div data-testid="contact-request" style={{ marginTop: 14, fontSize: 13.5, color: S.text.muted, lineHeight: "20px" }}>
-            {open ? (
-              <span>Contact requested from {coach} on {shortDay(open.requested_at)}.</span>
+        {/* What happened to the last request, when none is open. */}
+        {reqState?.hasCoach && !open && lastDone && (
+          <div data-testid="contact-request" style={{ marginTop: 10, fontSize: 13.5, color: S.text.muted, lineHeight: "20px" }}>
+            {lastDone.status === "closed" ? (
+              <span data-testid="request-closed">
+                Request closed by {lastDone.closed_by_name || "your coach"}
+                {lastDone.closed_at ? ` on ${shortDay(lastDone.closed_at)}` : ""}.
+              </span>
             ) : (
-              <>
-                {lastDone?.status === "closed" && (
-                  <div style={{ marginBottom: 6 }} data-testid="request-closed">
-                    Request closed by {lastDone.closed_by_name || "your coach"}
-                    {lastDone.closed_at ? ` on ${shortDay(lastDone.closed_at)}` : ""}.
-                  </div>
-                )}
-                {lastDone?.status === "notified" && (
-                  <div style={{ marginBottom: 6 }}>
-                    {lastDone.coach_name || "Your coach"} added{" "}
-                    {lastDone.contact_id ? (
-                      <a href={`/dashboard/network/contacts/${lastDone.contact_id}`} style={{ color: S.action.quietInk, fontWeight: 700, textDecoration: "none" }}>
-                        {lastDone.contact_name || "a contact"}
-                      </a>
-                    ) : (lastDone.contact_name || "a contact")}
-                    {lastDone.notified_at ? ` on ${shortDay(lastDone.notified_at)}` : ""}.
-                  </div>
-                )}
-                <button onClick={() => void requestContact()} disabled={requesting} data-testid="request-contact" style={{ ...quietBtn, opacity: requesting ? 0.6 : 1 }}>
-                  {requesting ? "Sending…" : "Request a contact from my coach"}
-                </button>
-              </>
-            )}
-            {reqErr && (
-              <p style={{ fontSize: 13.5, fontWeight: 700, color: S.meaning.error.ink, margin: "8px 0 0" }}>{reqErr}</p>
+              <span>
+                {lastDone.coach_name || "Your coach"} added{" "}
+                {lastDone.contact_id ? (
+                  <a href={`/dashboard/network/contacts/${lastDone.contact_id}`} style={{ color: S.action.quietInk, fontWeight: 700, textDecoration: "none" }}>
+                    {lastDone.contact_name || "a contact"}
+                  </a>
+                ) : (lastDone.contact_name || "a contact")}
+                {lastDone.notified_at ? ` on ${shortDay(lastDone.notified_at)}` : ""}.
+              </span>
             )}
           </div>
         )}
+        {reqErr && (
+          <p style={{ fontSize: 13.5, fontWeight: 700, color: S.meaning.error.ink, margin: "8px 0 0" }}>{reqErr}</p>
+        )}
+
+        <a
+          href={`/dashboard/network?company_id=${encodeURIComponent(companyId)}`}
+          data-testid="open-in-networking"
+          style={{ ...quietBtn, display: "inline-block", marginTop: 12 }}
+        >
+          Open {companyName} in Networking →
+        </a>
 
         {/* Quiet, never peach. Undoing a mistake is not the action the screen
             wants, but it has to be reachable from the screen that made it.

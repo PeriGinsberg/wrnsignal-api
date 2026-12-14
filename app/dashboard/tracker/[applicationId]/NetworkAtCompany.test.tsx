@@ -226,7 +226,7 @@ describe("NetworkAtCompany, request a contact from my coach", () => {
     })
     render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
     fireEvent.click(await screen.findByTestId("request-contact"))
-    expect(await screen.findByText(/Contact requested from Erin on Dec 14/)).toBeTruthy()
+    expect((await screen.findByTestId("request-chip")).textContent).toBe("Contact requested from Erin on Dec 14")
     const post = authFetchMock.mock.calls.find((c) => (c[1] as RequestInit | undefined)?.method === "POST" && String(c[0]).includes("contact-requests"))!
     expect(bodyOf(post)).toEqual({ application_id: "app-1" })
     expect(screen.queryByTestId("request-contact")).toBeNull()
@@ -236,7 +236,8 @@ describe("NetworkAtCompany, request a contact from my coach", () => {
     authFetchMock.mockImplementation(routeFetch({ requests: { ok: true, has_coach: false, coach_name: null, requests: [] } }))
     render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
     await screen.findByRole("link", { name: "Dana Reed" })
-    expect(screen.queryByTestId("contact-request")).toBeNull()
+    expect(screen.queryByTestId("request-contact")).toBeNull()
+    expect(screen.queryByTestId("request-chip")).toBeNull()
   })
 
   it("names the contact the coach added, linked", async () => {
