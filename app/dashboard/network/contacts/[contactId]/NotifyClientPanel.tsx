@@ -1,0 +1,94 @@
+"use client"
+
+// Notify client: on a coach's view of a client's contact, when the client has
+// an open "Request a contact from my coach" at this contact's company.
+//
+// The button turns on once a suggested message is saved on this contact (a
+// draft in the composer above). Pressing it emails the client "Your coach
+// added a contact and suggested message for [company]" with a link to this
+// contact, and closes the request. POST
+// /api/network/contact-requests/[id]/notify does the checks again, so the
+// enabled state here is a convenience, not the gate.
+
+import { useCallback, useEffect, useState } from "react"
+import { LIGHT as S, action as actionStyle, surfaceCard } from "../../../../../lib/theme/surfaces"
+import { authFetch } from "../../authFetch"
+
+type OpenRequest = { id: string; status: string; requested_at: string; job_title: string | null; company_name: string | null }
+
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+
+export function NotifyClientPanel({ contactId, companyId, hasDraft }: {
+  contactId: string
+  companyId: string
+  /** A suggested message is saved on this contact. */
+  hasDraft: boolean
+}) {
+  const [open, setOpen] = useState<OpenRequest[]>([])
+  const [busy, setBusy] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const [done, setDone] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    try {
+      const res = await authFetch(`/api/network/contact-requests?company_id=${encodeURIComponent(companyId)}`)
+      const j = await res.json().catch(() => ({}))
+      if (res.ok && j?.ok) setOpen((j.requests ?? []).filter((r: OpenRequest) => r.status === "requested"))
+    } catch { /* nothing to show */ }
+  }, [companyId])
+
+  useEffect(() => { void load() }, [load])
+
+  async function notify(id: string) {
+    if (busy) return
+    setBusy(id); setErr(null)
+    try {
+      const res = await authFetch(`/api/network/contact-requests/${encodeURIComponent(id)}/notify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contact_id: contactId }),
+      })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok || !j?.ok) throw new Error(j?.error || `That didn't send (${res.status}).`)
+      setDone(`Client notified. Email sent to ${j.emailed_to}.`)
+      await load()
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  if (!open.length && !done) return null
+
+  return (
+    <section data-testid="notify-client" style={{ ...surfaceCard(S), borderRadius: 14, padding: "16px 20px", marginTop: 14 }}>
+      {open.map((r) => (
+        <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap", marginBottom: 8 }}>
+          <span style={{ fontSize: 14, color: S.text.primary, flex: "1 1 260px" }}>
+            The client asked for a contact at {r.company_name || "this company"}
+            {r.job_title ? ` for ${r.job_title}` : ""} on {day(r.requested_at)}.
+          </span>
+          <button
+            onClick={() => void notify(r.id)}
+            disabled={!hasDraft || busy !== null}
+            data-testid="notify-client-button"
+            style={{
+              ...actionStyle(S, "primary"), borderRadius: 10, padding: "9px 16px", fontSize: 14, fontFamily: "inherit",
+              cursor: hasDraft && !busy ? "pointer" : "default", opacity: hasDraft && !busy ? 1 : 0.55,
+            }}
+          >
+            {busy === r.id ? "Sending…" : "Notify client"}
+          </button>
+        </div>
+      ))}
+      {open.length > 0 && !hasDraft && (
+        <p style={{ fontSize: 13.5, color: S.text.muted, margin: "4px 0 0" }}>
+          Save a suggested message for this contact first, then notify the client.
+        </p>
+      )}
+      {done && <p style={{ fontSize: 13.5, fontWeight: 700, color: S.text.primary, margin: "6px 0 0" }}>{done}</p>}
+      {err && <p style={{ fontSize: 13.5, fontWeight: 700, color: S.meaning.error.ink, margin: "6px 0 0" }}>{err}</p>}
+    </section>
+  )
+}

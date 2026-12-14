@@ -146,3 +146,36 @@ describe("AddContactForm return path", () => {
     expect(screen.queryByTestId("return-to-origin")).toBeNull()
   })
 })
+
+describe("AddContactForm closing", () => {
+  /** Unsaved typing must survive a stray click beside the panel. */
+  it("does NOT close on a click outside the panel", () => {
+    const onClose = vi.fn()
+    render(<AddContactForm onClose={onClose} onCreated={() => {}} />)
+    fireEvent.change(screen.getByLabelText(/First name/), { target: { value: "Dana" } })
+    const dialog = screen.getByRole("dialog", { name: "Add a contact" })
+    fireEvent.click(dialog.parentElement!)
+    expect(onClose).not.toHaveBeenCalled()
+    expect((screen.getByLabelText(/First name/) as HTMLInputElement).value).toBe("Dana")
+  })
+
+  it("closes on Cancel and on the X", () => {
+    const onClose = vi.fn()
+    render(<AddContactForm onClose={onClose} onCreated={() => {}} />)
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }))
+    fireEvent.click(screen.getByRole("button", { name: "Close" }))
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("AddContactForm for a coach outside networking", () => {
+  it("writes to the CLIENT'S board when given a subject", async () => {
+    render(<AddContactForm initialCompany="Globex" subjectProfileId="client-1" onClose={() => {}} onCreated={() => {}} />)
+    fillAndSubmit()
+    await waitFor(() => expect(postCall()).toBeTruthy())
+    expect(String(postCall()![0])).toBe("/api/network/contacts?client_profile_id=client-1")
+    expect(authFetchMock.mock.calls.some((c) => c[0] === "/api/network/companies?client_profile_id=client-1")).toBe(true)
+    expect((await screen.findByRole("link", { name: "Open contact" })).getAttribute("href"))
+      .toBe("/dashboard/network/contacts/ct-9?client_profile_id=client-1")
+  })
+})

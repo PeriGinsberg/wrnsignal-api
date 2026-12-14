@@ -28,6 +28,7 @@ export const CLIENT_EMAIL_TYPES = [
   "supporter_invite",
   "supporter_suggestion",
   "coach_job",
+  "contact_added",
 ] as const
 export type ClientEmailType = (typeof CLIENT_EMAIL_TYPES)[number]
 
@@ -43,6 +44,7 @@ export const CLIENT_EMAIL_TYPE_LABEL: Record<ClientEmailType, string> = {
   supporter_invite: "Supporter invite",
   supporter_suggestion: "Job from a supporter",
   coach_job: "Job from your coach",
+  contact_added: "Contact from your coach",
 }
 
 export const PRIVATE_SOW_LINK = "[private SOW link]"

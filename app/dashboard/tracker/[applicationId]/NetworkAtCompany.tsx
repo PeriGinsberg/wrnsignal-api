@@ -40,10 +40,26 @@ import {
   surfaceCard, type MeaningKey,
 } from "../../../../lib/theme/surfaces"
 import { authFetch } from "../../network/authFetch"
+import { AddContactForm } from "../../network/AddContactForm"
 import { STAGE_LABELS, STAGE_PHASE } from "../../network/vocab"
 import { Select } from "../controls"
 
 type BoardCompany = { id: string; name: string; contact_count?: number }
+/** GET /api/network/contact-requests?application_id=, newest first. */
+type ContactRequest = {
+  id: string
+  status: "requested" | "notified"
+  requested_at: string
+  notified_at: string | null
+  contact_id: string | null
+  contact_name: string | null
+  coach_name: string | null
+}
+type RequestState = { hasCoach: boolean; coachName: string | null; requests: ContactRequest[] }
+
+function shortDay(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+}
 type BoardContact = {
   id: string
   first_name: string
@@ -86,6 +102,16 @@ export function NetworkAtCompany({
    * and the confident one was the false one.
    */
   const [loadFailed, setLoadFailed] = useState(false)
+  /** The add-contact pop-up, opened right here with the company filled in. */
+  const [addOpen, setAddOpen] = useState(false)
+  /**
+   * Request a contact from my coach. Null until read, and stays null if the
+   * read fails: the request block then simply does not render, because
+   * offering a button we cannot show the state of would invite a duplicate.
+   */
+  const [reqState, setReqState] = useState<RequestState | null>(null)
+  const [requesting, setRequesting] = useState(false)
+  const [reqErr, setReqErr] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setErr(null)
@@ -96,6 +122,14 @@ export function NetworkAtCompany({
         const j = await res.json().catch(() => ({}))
         if (!res.ok || !j?.ok) throw new Error("contacts")
         setContacts(j.contacts ?? [])
+        // Secondary, and never fatal to the section.
+        try {
+          const r = await authFetch(`/api/network/contact-requests?application_id=${encodeURIComponent(applicationId)}`)
+          const rj = await r.json().catch(() => ({}))
+          if (r.ok && rj?.ok) {
+            setReqState({ hasCoach: !!rj.has_coach, coachName: rj.coach_name ?? null, requests: rj.requests ?? [] })
+          }
+        } catch { /* the request block just stays hidden */ }
       } else {
         const res = await authFetch("/api/network/companies")
         const j = await res.json().catch(() => ({}))
@@ -110,7 +144,7 @@ export function NetworkAtCompany({
     } finally {
       setLoaded(true)
     }
-  }, [companyId])
+  }, [companyId, applicationId])
 
   useEffect(() => { void load() }, [load])
 
@@ -145,27 +179,25 @@ export function NetworkAtCompany({
     (c) => c.name.trim().toLowerCase() === (companyName || "").trim().toLowerCase(),
   )
 
-  /**
-   * The add-contact link, carrying everything the next screen needs so the
-   * company is not forgotten and the loop can be closed.
-   *
-   *   add=1      open the form
-   *   company    prefills the field. The NAME, not the id: the contacts POST
-   *              resolves a company by name through matchOrCreateCompany and
-   *              has no company_id input, and the name we send is the linked
-   *              row's own, so it resolves back to exactly that row.
-   *   return     where the success panel points
-   *   label      what that button says. Named, because "back to your
-   *              application" is too vague after three screens.
-   */
-  const addContactHref = (() => {
-    const p = new URLSearchParams({ add: "1" })
-    if (companyName.trim()) p.set("company", companyName.trim())
-    p.set("return", `/dashboard/tracker/${applicationId}`)
-    const label = [jobTitle, companyName].map((s) => (s || "").trim()).filter(Boolean).join(" at ")
-    if (label) p.set("label", label)
-    return `/dashboard/network/contacts?${p.toString()}`
-  })()
+  async function requestContact() {
+    if (requesting) return
+    setRequesting(true)
+    setReqErr(null)
+    try {
+      const res = await authFetch("/api/network/contact-requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ application_id: applicationId }),
+      })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok || !j?.ok) throw new Error(j?.error || "That didn't send.")
+      await load()
+    } catch (e: unknown) {
+      setReqErr(e instanceof Error ? e.message : String(e))
+    } finally {
+      setRequesting(false)
+    }
+  }
 
   const shell = (children: React.ReactNode) => (
     <section
@@ -192,33 +224,23 @@ export function NetworkAtCompany({
 
   // ── Linked ────────────────────────────────────────────────────────────────
   if (companyId) {
+    const open = reqState?.requests.find((r) => r.status === "requested") ?? null
+    const lastDone = reqState?.requests.find((r) => r.status === "notified") ?? null
+    const coach = reqState?.coachName || "your coach"
+    const quietBtn: React.CSSProperties = {
+      background: "none", border: "none", padding: 0, fontSize: 13.5, fontWeight: 700,
+      color: S.action.quietInk, textDecoration: "none", cursor: "pointer", fontFamily: "inherit",
+    }
     return shell(
       <>
         {contacts.length === 0 ? (
           // The loudest state on purpose. A company on the board with nobody at
           // it is the one thing on this card worth fixing, and it is the whole
           // point of linking in the first place.
-          <>
-            <p style={{ fontSize: 14.5, color: S.text.muted, lineHeight: "21px", margin: "10px 0 0" }}>
-              No one at {companyName} yet. One person inside is worth more than ten applications.
-            </p>
-            {/* CARRIES THE COMPANY, AND THE WAY BACK. This used to be a bare
-                link to the contacts list, so the screen that knew the company
-                forgot it one navigation later and the user had to retype it,
-                then find their own way back. The form reads all four params. */}
-            <a
-              href={addContactHref}
-              data-testid="add-contact-here"
-              style={{
-                ...actionStyle(S, "primary"), textDecoration: "none", display: "inline-block",
-                marginTop: 14, borderRadius: 10, padding: "10px 18px", fontSize: 14,
-              }}
-            >
-              Add someone at {companyName} →
-            </a>
-          </>
+          <p style={{ fontSize: 14.5, color: S.text.muted, lineHeight: "21px", margin: "10px 0 0" }}>
+            No one at {companyName} yet. One person inside is worth more than ten applications.
+          </p>
         ) : (
-          <>
           <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
             {contacts.map((c) => {
               const st = statusStyle(S, stageMeaning(c.stage))
@@ -244,23 +266,60 @@ export function NetworkAtCompany({
               )
             })}
           </div>
-          {/* ONE CONTACT IS NOT DONE. This branch used to render the people and
-              nothing else, so the moment a company had a single contact the
-              only way to add a second was to leave for the contacts list and
-              retype the company — the exact retyping the empty state was built
-              to avoid. Same href, same four params; quieter, because here the
-              people are the content and this is not the headline. */}
-          <a
-            href={addContactHref}
+        )}
+
+        {/* ADD IN PLACE, and the board one click away. Adding used to leave
+            this page for the contacts list; the pop-up keeps you on the job,
+            with the company already filled in. Primary while nobody is here,
+            quieter once people are, because then they are the content. */}
+        <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 14, flexWrap: "wrap" }}>
+          <button
+            onClick={() => setAddOpen(true)}
             data-testid="add-contact-here"
-            style={{
-              display: "inline-block", marginTop: 14, fontSize: 13.5,
-              fontWeight: 700, color: S.action.quietInk, textDecoration: "none",
-            }}
+            style={contacts.length === 0
+              ? { ...actionStyle(S, "primary"), borderRadius: 10, padding: "10px 18px", fontSize: 14, fontFamily: "inherit", cursor: "pointer" }
+              : quietBtn}
           >
-            Add someone else at {companyName} →
+            Add a contact at {companyName}
+          </button>
+          <a
+            href={`/dashboard/network?company_id=${encodeURIComponent(companyId)}`}
+            data-testid="open-in-networking"
+            style={quietBtn}
+          >
+            Open {companyName} in Networking →
           </a>
-          </>
+        </div>
+
+        {/* REQUEST A CONTACT FROM MY COACH. Only with a coach to ask, and only
+            once the read has said what is already asked, so a second press
+            cannot look like the first. */}
+        {reqState?.hasCoach && (
+          <div data-testid="contact-request" style={{ marginTop: 14, fontSize: 13.5, color: S.text.muted, lineHeight: "20px" }}>
+            {open ? (
+              <span>Contact requested from {coach} on {shortDay(open.requested_at)}.</span>
+            ) : (
+              <>
+                {lastDone && (
+                  <div style={{ marginBottom: 6 }}>
+                    {lastDone.coach_name || "Your coach"} added{" "}
+                    {lastDone.contact_id ? (
+                      <a href={`/dashboard/network/contacts/${lastDone.contact_id}`} style={{ color: S.action.quietInk, fontWeight: 700, textDecoration: "none" }}>
+                        {lastDone.contact_name || "a contact"}
+                      </a>
+                    ) : (lastDone.contact_name || "a contact")}
+                    {lastDone.notified_at ? ` on ${shortDay(lastDone.notified_at)}` : ""}.
+                  </div>
+                )}
+                <button onClick={() => void requestContact()} disabled={requesting} data-testid="request-contact" style={{ ...quietBtn, opacity: requesting ? 0.6 : 1 }}>
+                  {requesting ? "Sending…" : "Request a contact from my coach"}
+                </button>
+              </>
+            )}
+            {reqErr && (
+              <p style={{ fontSize: 13.5, fontWeight: 700, color: S.meaning.error.ink, margin: "8px 0 0" }}>{reqErr}</p>
+            )}
+          </div>
         )}
 
         {/* Quiet, never peach. Undoing a mistake is not the action the screen
@@ -274,13 +333,21 @@ export function NetworkAtCompany({
           disabled={busy}
           data-testid="unlink-company"
           style={{
-            background: "none", border: "none", padding: "14px 0 0",
+            background: "none", border: "none", padding: "14px 0 0", display: "block",
             color: S.action.quietInk, fontSize: 13.5, fontWeight: 700,
             cursor: busy ? "default" : "pointer", fontFamily: "inherit", opacity: busy ? 0.6 : 1,
           }}
         >
           {busy ? "Working…" : "Unlink"}
         </button>
+
+        {addOpen && (
+          <AddContactForm
+            initialCompany={companyName}
+            onClose={() => setAddOpen(false)}
+            onCreated={() => void load()}
+          />
+        )}
       </>,
     )
   }
