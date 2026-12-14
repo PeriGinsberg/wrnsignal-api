@@ -48,12 +48,14 @@ type BoardCompany = { id: string; name: string; contact_count?: number }
 /** GET /api/network/contact-requests?application_id=, newest first. */
 type ContactRequest = {
   id: string
-  status: "requested" | "notified"
+  status: "requested" | "notified" | "closed"
   requested_at: string
   notified_at: string | null
+  closed_at: string | null
   contact_id: string | null
   contact_name: string | null
   coach_name: string | null
+  closed_by_name: string | null
 }
 type RequestState = { hasCoach: boolean; coachName: string | null; requests: ContactRequest[] }
 
@@ -225,7 +227,8 @@ export function NetworkAtCompany({
   // ── Linked ────────────────────────────────────────────────────────────────
   if (companyId) {
     const open = reqState?.requests.find((r) => r.status === "requested") ?? null
-    const lastDone = reqState?.requests.find((r) => r.status === "notified") ?? null
+    // The newest finished request, notified or closed, when nothing is open.
+    const lastDone = open ? null : reqState?.requests[0] ?? null
     const coach = reqState?.coachName || "your coach"
     const quietBtn: React.CSSProperties = {
       background: "none", border: "none", padding: 0, fontSize: 13.5, fontWeight: 700,
@@ -300,7 +303,13 @@ export function NetworkAtCompany({
               <span>Contact requested from {coach} on {shortDay(open.requested_at)}.</span>
             ) : (
               <>
-                {lastDone && (
+                {lastDone?.status === "closed" && (
+                  <div style={{ marginBottom: 6 }} data-testid="request-closed">
+                    Request closed by {lastDone.closed_by_name || "your coach"}
+                    {lastDone.closed_at ? ` on ${shortDay(lastDone.closed_at)}` : ""}.
+                  </div>
+                )}
+                {lastDone?.status === "notified" && (
                   <div style={{ marginBottom: 6 }}>
                     {lastDone.coach_name || "Your coach"} added{" "}
                     {lastDone.contact_id ? (

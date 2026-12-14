@@ -17,9 +17,11 @@ import { AddContactForm } from "../../../network/AddContactForm"
 
 type Request = {
   id: string
-  status: "requested" | "notified"
+  status: "requested" | "notified" | "closed"
   requested_at: string
   notified_at: string | null
+  closed_at: string | null
+  closed_by_name: string | null
   contact_id: string | null
   contact_name: string | null
 }
@@ -69,6 +71,11 @@ export function JobNetworkActions({ clientProfileId, applicationId, company, aut
             <>
               <strong style={{ color: T.TEXT }}>Contact requested</strong> by the client on {day(request.requested_at)}.
               Add the contact (a suggested message is optional), then press Notify client on the contact&apos;s page.
+            </>
+          ) : request.status === "closed" ? (
+            <>
+              Request closed{request.closed_by_name ? ` by ${request.closed_by_name}` : ""}
+              {request.closed_at ? ` on ${day(request.closed_at)}` : ""}.
             </>
           ) : (
             <>

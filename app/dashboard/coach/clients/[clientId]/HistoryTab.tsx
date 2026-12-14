@@ -229,6 +229,10 @@ export const LABELS: Record<CoachClientEventType, (e: CoachClientEvent) => strin
     const who = e.context?.contact ? `${e.context.contact} at ${e.context?.company ?? "the company"}` : e.context?.company
     return who ? `Contact added and client notified: ${who}` : "Contact added and client notified"
   },
+  contact_request_closed: (e) => {
+    const job = [e.context?.title, e.context?.company].filter(Boolean).join(" at ")
+    return job ? `Contact request closed: ${job}` : "Contact request closed"
+  },
   workbook_sent_for_review: (e) => {
     const n = Number(e.context?.open_questions ?? 0)
     return n > 0 ? `Workbook sent for review, ${n} question${n === 1 ? "" : "s"}` : "Workbook sent for review"

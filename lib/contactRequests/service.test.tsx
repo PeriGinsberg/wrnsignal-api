@@ -26,7 +26,7 @@ vi.mock("@/lib/collab/delegation", () => ({
   resolveDelegation: async (_db: unknown, id: string) => ({ actingIds: [id] }),
 }))
 
-import { createContactRequest, leadCoachLink, listForCoach, notifyContactRequest } from "./service"
+import { closeContactRequest, createContactRequest, leadCoachLink, listForClient, listForCoach, notifyContactRequest } from "./service"
 
 type Row = Record<string, any>
 
@@ -221,5 +221,45 @@ describe("listForCoach", () => {
     const mine = await listForCoach(db, COACH)
     expect(mine.map((r) => [r.client_name, r.job_title, r.company_name, r.status])).toEqual([["Lily Chen", "Operations Analyst", "Globex", "requested"]])
     expect(await listForCoach(db, "stranger")).toEqual([])
+  })
+})
+
+describe("closeContactRequest", () => {
+  async function opened() {
+    const db = makeFake(seed())
+    const made = await createContactRequest(db, { clientId: CLIENT, applicationId: "app-1", appUrl: "x" })
+    if (!made.ok) throw new Error("setup")
+    events.length = 0; sentToClient.length = 0
+    return { db, id: made.value.request.id }
+  }
+
+  it("closes with who and when, logs History, emails nobody", async () => {
+    const { db, id } = await opened()
+    const out = await closeContactRequest(db, { requestId: id, clientId: CLIENT, actorId: COACH })
+    expect(out.ok).toBe(true)
+    if (!out.ok) return
+    expect(out.value.request.status).toBe("closed")
+    expect(out.value.request.closed_by).toBe(COACH)
+    expect(out.value.request.closed_at).toBeTruthy()
+    expect(events.map((e) => e.eventType)).toEqual(["contact_request_closed"])
+    expect(sentToClient).toHaveLength(0)
+    const view = await listForClient(db, { clientId: CLIENT, applicationId: "app-1" })
+    expect(view.requests[0].closed_by_name).toBe("Erin Coach")
+  })
+
+  it("lets the client ask again once closed", async () => {
+    const { db, id } = await opened()
+    await closeContactRequest(db, { requestId: id, clientId: CLIENT, actorId: COACH })
+    const again = await createContactRequest(db, { clientId: CLIENT, applicationId: "app-1", appUrl: "x" })
+    expect(again.ok && !again.value.already).toBe(true)
+  })
+
+  it("refuses a request that is no longer open, and another client's", async () => {
+    const { db, id } = await opened()
+    await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH, appUrl: "x" })
+    const late = await closeContactRequest(db, { requestId: id, clientId: CLIENT, actorId: COACH })
+    expect(late.ok ? 0 : late.status).toBe(409)
+    const theirs = await closeContactRequest(db, { requestId: id, clientId: OTHER, actorId: COACH })
+    expect(theirs.ok ? 0 : theirs.status).toBe(404)
   })
 })

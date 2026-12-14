@@ -247,4 +247,13 @@ describe("NetworkAtCompany, request a contact from my coach", () => {
     const link = await screen.findByRole("link", { name: "Pat Lee" })
     expect(link.getAttribute("href")).toBe("/dashboard/network/contacts/ct-9")
   })
+
+  it("says who closed a request, and offers the button again", async () => {
+    authFetchMock.mockImplementation(routeFetch({ requests: { ok: true, has_coach: true, coach_name: "Erin", requests: [
+      { id: "rq-2", status: "closed", requested_at: "2026-12-10T12:00:00Z", notified_at: null, closed_at: "2026-12-12T12:00:00Z", contact_id: null, contact_name: null, coach_name: "Erin", closed_by_name: "Erin" },
+    ] } }))
+    render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
+    expect((await screen.findByTestId("request-closed")).textContent).toBe("Request closed by Erin on Dec 12.")
+    expect(screen.getByTestId("request-contact")).toBeTruthy()
+  })
 })
