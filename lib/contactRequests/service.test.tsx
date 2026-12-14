@@ -169,7 +169,7 @@ describe("notifyContactRequest", () => {
     if (!out.ok) return
     expect(out.value.request.status).toBe("notified")
     expect(out.value.request.message_action_id).toBe("na-1")
-    expect(sentToClient[0]).toMatchObject({ to: "lily@example.com", company: "Globex", contactName: "Pat Lee", contactUrl: "https://app.test/dashboard/network/contacts/ct-1" })
+    expect(sentToClient[0]).toMatchObject({ to: "lily@example.com", company: "Globex", contactName: "Pat Lee", hasMessage: true, contactUrl: "https://app.test/dashboard/network/contacts/ct-1" })
     expect(events.map((e) => e.eventType)).toEqual(["contact_request_fulfilled"])
   })
 
@@ -180,11 +180,13 @@ describe("notifyContactRequest", () => {
     expect(sentToClient).toHaveLength(0)
   })
 
-  it("refuses until a suggested message is saved", async () => {
+  it("notifies without a suggested message, and says so", async () => {
     const { db, id } = await withRequest({ network_actions: [] })
     const out = await notifyContactRequest(db, { requestId: id, clientId: CLIENT, contactId: "ct-1", actorId: COACH, appUrl: "https://app.test" })
-    expect(out.ok ? 0 : out.status).toBe(409)
-    expect(sentToClient).toHaveLength(0)
+    expect(out.ok).toBe(true)
+    if (!out.ok) return
+    expect(out.value.request.message_action_id).toBeNull()
+    expect(sentToClient[0].hasMessage).toBe(false)
   })
 
   it("a second notify sends nothing", async () => {

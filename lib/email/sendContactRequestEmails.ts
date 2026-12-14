@@ -55,6 +55,8 @@ export async function sendContactAddedToClient(args: {
   jobTitle: string
   company: string
   contactName: string
+  /** A suggested message is saved on the contact; the email says which. */
+  hasMessage: boolean
   contactUrl: string
   coachClientId: string | null
   actor: string | null
@@ -70,6 +72,7 @@ export async function sendContactAddedToClient(args: {
       company: args.company,
       contact_name: args.contactName,
       contact_url: args.contactUrl,
+      has_message: args.hasMessage,
     },
   })
   return r.ok ? { ok: true, to: r.to } : { ok: false, error: r.error }

@@ -5,10 +5,10 @@
 //   create   the client asks, from a job linked to a company on their board.
 //            One open request per job; the LEAD coach is emailed; History
 //            gets contact_requested.
-//   notify   a coach, once a contact at that company and a suggested message
-//            (a draft on the contact) are on the client's board, emails the
-//            client a link to the contact. History gets
-//            contact_request_fulfilled.
+//   notify   a coach, once a contact at that company is on the client's
+//            board, emails the client a link to the contact. A suggested
+//            message (a draft on the contact) is optional: the email says
+//            which. History gets contact_request_fulfilled.
 //   list     per job or per company for the job page and the contact page;
 //            across every client a coach can reach for the coach dashboard.
 //
@@ -287,14 +287,14 @@ export async function notifyContactRequest(
     return { ok: false, status: 400, error: "That contact is not at the requested company." }
   }
 
-  // The suggested message: the newest draft with a body on this contact.
+  // The suggested message, if there is one: the newest draft with a body.
+  // Optional: without one the email asks the client to write their own.
   const { data: draft, error: dErr } = await db
     .from("network_actions")
     .select("id")
     .eq("contact_id", contactId).eq("status", "draft").not("body", "is", null)
     .order("created_at", { ascending: false }).limit(1).maybeSingle()
   if (dErr) return { ok: false, status: 500, error: `Message lookup failed: ${dErr.message}` }
-  if (!draft) return { ok: false, status: 409, error: "Save a suggested message on this contact first." }
 
   const [{ data: app }, { data: co }, client, coach] = await Promise.all([
     db.from("signal_applications").select("job_title, company_name").eq("id", req.application_id).maybeSingle(),
@@ -311,7 +311,7 @@ export async function notifyContactRequest(
   const now = new Date().toISOString()
   const { data: claimed, error: uErr } = await db
     .from("contact_requests")
-    .update({ status: "notified", contact_id: contactId, message_action_id: draft.id, notified_at: now, notified_by: args.actorId })
+    .update({ status: "notified", contact_id: contactId, message_action_id: draft?.id ?? null, notified_at: now, notified_by: args.actorId })
     .eq("id", requestId).eq("status", "requested")
     .select(COLS)
   if (uErr) return { ok: false, status: 500, error: `Update failed: ${uErr.message}` }
@@ -328,6 +328,7 @@ export async function notifyContactRequest(
     jobTitle,
     company,
     contactName,
+    hasMessage: !!draft,
     // Straight to the contact. A signed-out client signs in on that page
     // and is brought back to it (lib/auth/returnAfterSignIn.ts).
     contactUrl: `${args.appUrl}/dashboard/network/contacts/${encodeURIComponent(contactId)}`,
@@ -347,7 +348,7 @@ export async function notifyContactRequest(
       coachClientId: req.coach_client_id,
       eventType: "contact_request_fulfilled",
       actorProfileId: args.actorId,
-      context: { request_id: requestId, title: jobTitle, company, contact: contactName, emailed_to: client.email },
+      context: { request_id: requestId, title: jobTitle, company, contact: contactName, emailed_to: client.email, with_message: !!draft },
     })
   }
 
