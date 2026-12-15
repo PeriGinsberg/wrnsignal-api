@@ -136,8 +136,9 @@ function ContactsInner() {
   const fCompany = sp.get("standalone") ? STANDALONE : (sp.get("company_id") ?? "")
   // Sort is not a filter: "Clear filters" leaves it alone. Empty = attention.
   const fSort = sp.get("sort") === "segment" ? "segment" : ""
-  // Nor is the view: the same people, as one list or grouped by company.
-  const byCompany = sp.get("view") === "company"
+  // Nor is the view: the same people, grouped by company (the default) or as
+  // one list (?view=all).
+  const byCompany = sp.get("view") !== "all"
 
   // `replace`, not `push`, so tweaking a filter does not stack history entries
   // the back button has to chew through.
@@ -558,15 +559,15 @@ function ContactsInner() {
 
       {contacts.length > 0 && (
         <div role="group" aria-label="View" style={viewToggleStyle}>
-          {([["", "All contacts"], ["company", "By company"]] as const).map(([value, label]) => {
-            const on = byCompany === (value === "company")
+          {([["", "By company"], ["all", "All contacts"]] as const).map(([value, label]) => {
+            const on = byCompany === (value === "")
             return (
               <button
                 key={label}
                 type="button"
                 aria-pressed={on}
                 onClick={() => setView(value)}
-                data-testid={`contacts-view-${value || "all"}`}
+                data-testid={`contacts-view-${value || "company"}`}
                 style={{ ...viewBtn, ...(on ? viewBtnOn : null) }}
               >
                 {label}
