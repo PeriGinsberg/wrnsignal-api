@@ -15,7 +15,7 @@ import { render, screen, waitFor, cleanup, within } from "@testing-library/react
 import { NetworkLanding as ContactsPage } from "../NetworkLanding"
 import { ContactCard } from "./ContactCard"
 
-const params = new URLSearchParams()
+const params = new URLSearchParams("view=all")
 vi.mock("next/navigation", () => ({
   useSearchParams: () => params,
   useRouter: () => ({ replace: vi.fn(), push: vi.fn(), back: vi.fn() }),

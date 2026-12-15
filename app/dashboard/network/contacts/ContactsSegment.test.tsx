@@ -119,7 +119,7 @@ describe("Segment filter merges spellings", () => {
 
 describe("Segment sort", () => {
   it("orders A to Z, case-insensitive, blank segments last, with segment headings", async () => {
-    await renderWith("sort=segment")
+    await renderWith("view=all&sort=segment")
     await waitFor(() => expect(screen.queryAllByTestId("contact-card").length).toBe(6))
     const order = names()
     expect(order.slice(0, 2).sort()).toEqual(["Ada", "Bea"])

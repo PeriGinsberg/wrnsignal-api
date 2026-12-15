@@ -67,8 +67,14 @@ async function renderWith(qs: string) {
 const bands = () => screen.queryAllByTestId("company-band").map((b) => b.textContent)
 
 describe("By company view", () => {
-  it("defaults to the full list, with no company headings", async () => {
+  it("is the default", async () => {
     await renderWith("")
+    expect(bands().length).toBe(5)
+    expect(screen.getByTestId("contacts-view-company").getAttribute("aria-pressed")).toBe("true")
+  })
+
+  it("All contacts is one list, most urgent first, with no company headings", async () => {
+    await renderWith("view=all")
     expect(names()[0]).toBe("Bea")
     expect(bands()).toEqual([])
     expect(screen.getByTestId("contacts-view-all").getAttribute("aria-pressed")).toBe("true")
@@ -87,20 +93,20 @@ describe("By company view", () => {
     expect(zed()).not.toContain("Zenith")
     expect(screen.queryAllByTestId("open-company-panel")).toEqual([])
     cleanup()
-    await renderWith("")
+    await renderWith("view=all")
     expect(zed()).toContain("Zenith")
     expect(screen.queryAllByTestId("open-company-panel").length).toBe(5)
   })
 
   it("the switch writes the URL both ways and keeps the filters", async () => {
     await renderWith("segment=Alumni")
-    fireEvent.click(screen.getByTestId("contacts-view-company"))
+    fireEvent.click(screen.getByTestId("contacts-view-all"))
     let url = String(replaceMock.mock.calls.at(-1)?.[0])
-    expect(url).toContain("view=company")
+    expect(url).toContain("view=all")
     expect(url).toContain("segment=Alumni")
     cleanup()
-    await renderWith("view=company&segment=Alumni")
-    fireEvent.click(screen.getByTestId("contacts-view-all"))
+    await renderWith("view=all&segment=Alumni")
+    fireEvent.click(screen.getByTestId("contacts-view-company"))
     url = String(replaceMock.mock.calls.at(-1)?.[0])
     expect(url).not.toContain("view=")
     expect(url).toContain("segment=Alumni")
@@ -110,7 +116,9 @@ describe("By company view", () => {
     await renderWith("view=company&segment=Alumni")
     expect(bands()).toEqual(["acme · 1 person"])
     expect(shows("Ada")).toBe(false)
+    cleanup()
+    await renderWith("view=all&segment=Alumni")
     fireEvent.click(screen.getByText("Clear filters"))
-    expect(String(replaceMock.mock.calls.at(-1)?.[0])).toContain("view=company")
+    expect(String(replaceMock.mock.calls.at(-1)?.[0])).toContain("view=all")
   })
 })
