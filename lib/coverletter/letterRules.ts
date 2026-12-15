@@ -250,7 +250,7 @@ export function unsupportedQualifiers(s: string, sources: string): string[] {
     const q = m[1].toLowerCase()
     const heads = (m[2].toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !QUAL_STOP.has(w)).map(qualStem)
     if (!heads.length) continue
-    const backed = lines.some((l) => new RegExp(`\\b${q}\\b`).test(l) && heads.every((h) => (l.match(/[a-z]{3,}/g) ?? []).some((w) => qualStem(w) === h)))
+    const backed = lines.some((l) => new RegExp(`\\b${escRe(q)}\\b`).test(l) && heads.every((h) => (l.match(/[a-z]{3,}/g) ?? []).some((w) => qualStem(w) === h)))
     if (!backed) out.push(m[1])
   }
   return out
@@ -271,8 +271,11 @@ export function addedQualifiers(before: string, after: string): string[] {
   return [...out]
 }
 
+// Every character that means something in a pattern.
+const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
 function dropQualifier(s: string, word: string): string {
-  return s.replace(new RegExp(`(\\b(?:a|an)\\s+)?\\b${word}\\s+`, "i"), (m: string, art: string | undefined) => {
+  return s.replace(new RegExp(`(\\b(?:a|an)\\s+)?\\b${escRe(word)}\\s+`, "i"), (m: string, art: string | undefined) => {
     if (!art) return ""
     const rest = s.slice(s.indexOf(m) + m.length)
     const a = art.trim()
