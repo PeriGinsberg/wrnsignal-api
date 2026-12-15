@@ -8420,7 +8420,7 @@
     "id": "prod-04f90305-a550-4e75-abda-68d5a713ca25",
     "label": "prod 04f90305 — Quantitative Investment Engineer @ HarbourVest (2026-05-17)",
     "decision": "Pass",
-    "score": 32,
+    "score": 39,
     "gateType": "force_pass",
     "traceMissing": false,
     "requirement_units": [
@@ -8985,11 +8985,6 @@
     "why_codes": [],
     "risk_codes": [
       {
-        "code": "RISK_EXPERIENCE",
-        "severity": "medium",
-        "weight": -7
-      },
-      {
         "code": "RISK_FAMILY_MISMATCH",
         "severity": "high",
         "weight": -30
@@ -9073,7 +9068,7 @@
             "power bi"
           ]
         ],
-        "yearsRequired": 1,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -9165,12 +9160,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -7,
-          "note": "7"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 32,
-      "clamped_score": 32
+      "raw_score": 39,
+      "clamped_score": 39
     }
   },
   "prod-05929d4e-1bfb-4f38-87be-c049f771c064": {
@@ -36833,7 +36828,7 @@
             "crm"
           ]
         ],
-        "yearsRequired": 1,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -119410,7 +119405,7 @@
         "softCredentialDetail": null,
         "targetsStudents": false,
         "toolAlternatives": [],
-        "yearsRequired": 1,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -127098,8 +127093,8 @@
     "schema_version": 2,
     "id": "prod-58d67b4c-27dc-4eab-8c92-b99209c8285b",
     "label": "prod 58d67b4c — Coordinator, Digital Marketing @ Paul Hastings (2026-04-19)",
-    "decision": "Apply",
-    "score": 90,
+    "decision": "Priority Apply",
+    "score": 97,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -128530,11 +128525,6 @@
     ],
     "risk_codes": [
       {
-        "code": "RISK_EXPERIENCE",
-        "severity": "medium",
-        "weight": -7
-      },
-      {
         "code": "RISK_MISSING_TOOLS",
         "severity": "low",
         "weight": 0
@@ -128603,7 +128593,7 @@
             "google analytics"
           ]
         ],
-        "yearsRequired": 2,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -128678,26 +128668,26 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "penalty_sum",
-          "points": -7,
-          "note": "7"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 90,
-      "clamped_score": 90
+      "raw_score": 97,
+      "clamped_score": 97
     }
   },
   "prod-59ff6eea-f491-4109-b6db-1702e356d02e": {
@@ -165964,11 +165954,6 @@
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
         "weight": -8.399999999999999
-      },
-      {
-        "code": "RISK_SENIORITY_MISMATCH",
-        "severity": "medium",
-        "weight": 0
       }
     ],
     "scalars": {
@@ -166031,7 +166016,7 @@
             "google slides"
           ]
         ],
-        "yearsRequired": 2,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -166125,7 +166110,7 @@
     "id": "prod-770621dd-c0a9-4e62-8bbb-54bc3d0e5dd4",
     "label": "prod 770621dd — Adjustments Analyst @ Human Interest (2026-05-11)",
     "decision": "Pass",
-    "score": 49,
+    "score": 55,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -166496,11 +166481,6 @@
     ],
     "risk_codes": [
       {
-        "code": "RISK_EXPERIENCE",
-        "severity": "medium",
-        "weight": -7
-      },
-      {
         "code": "RISK_FAMILY_MISMATCH",
         "severity": "medium",
         "weight": -12
@@ -166557,7 +166537,7 @@
         "softCredentialDetail": null,
         "targetsStudents": false,
         "toolAlternatives": [],
-        "yearsRequired": 2,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -166644,12 +166624,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -7,
-          "note": "7"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 49,
-      "clamped_score": 49
+      "raw_score": 56,
+      "clamped_score": 55
     }
   },
   "prod-788f5c06-cce5-4bc0-a195-5640c677bcfe": {
@@ -170605,8 +170585,8 @@
     "schema_version": 2,
     "id": "prod-7bc15d27-fa72-4b68-a137-0b6920bda8d0",
     "label": "prod 7bc15d27 — Coordinator, Digital Marketing and Content @ Make-A-Wish (2026-06-08)",
-    "decision": "Apply",
-    "score": 90,
+    "decision": "Priority Apply",
+    "score": 97,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -171004,11 +170984,6 @@
     ],
     "risk_codes": [
       {
-        "code": "RISK_EXPERIENCE",
-        "severity": "medium",
-        "weight": -7
-      },
-      {
         "code": "RISK_MISSING_TOOLS",
         "severity": "low",
         "weight": 0
@@ -171070,7 +171045,7 @@
         "softCredentialDetail": null,
         "targetsStudents": true,
         "toolAlternatives": [],
-        "yearsRequired": 1,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -171137,26 +171112,26 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "penalty_sum",
-          "points": -7,
-          "note": "7"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 90,
-      "clamped_score": 90
+      "raw_score": 97,
+      "clamped_score": 97
     }
   },
   "prod-7be369d0-af7b-427c-b768-1c1f3b930320": {
@@ -207469,7 +207444,7 @@
         "softCredentialDetail": null,
         "targetsStudents": false,
         "toolAlternatives": [],
-        "yearsRequired": 1,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -213685,7 +213660,7 @@
         "softCredentialDetail": null,
         "targetsStudents": false,
         "toolAlternatives": [],
-        "yearsRequired": 0,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -217285,7 +217260,7 @@
         "softCredentialDetail": null,
         "targetsStudents": false,
         "toolAlternatives": [],
-        "yearsRequired": 1,
+        "yearsRequired": null,
         "bachelorRequired": true,
         "mbaRequired": false
       },
@@ -236698,7 +236673,7 @@
     "id": "prod-a8b4a5f8-4134-410d-90dc-f853730206db",
     "label": "prod a8b4a5f8 — Power Generation Engineer @ We Energies (WEC Energy Group) (2026-05-03)",
     "decision": "Pass",
-    "score": 19,
+    "score": 33,
     "gateType": "force_pass",
     "traceMissing": false,
     "requirement_units": [
@@ -236817,11 +236792,6 @@
     "why_codes": [],
     "risk_codes": [
       {
-        "code": "RISK_EXPERIENCE",
-        "severity": "high",
-        "weight": -14
-      },
-      {
         "code": "RISK_FAMILY_MISMATCH",
         "severity": "high",
         "weight": -30
@@ -236830,11 +236800,6 @@
         "code": "RISK_MISSING_PROOF",
         "severity": "high",
         "weight": -3.9199999999999995
-      },
-      {
-        "code": "RISK_SENIORITY_MISMATCH",
-        "severity": "medium",
-        "weight": 0
       }
     ],
     "scalars": {
@@ -236885,7 +236850,7 @@
         "softCredentialDetail": null,
         "targetsStudents": false,
         "toolAlternatives": [],
-        "yearsRequired": 5,
+        "yearsRequired": null,
         "bachelorRequired": true,
         "mbaRequired": false
       },
@@ -236970,12 +236935,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -18,
-          "note": "17.919999999999998"
+          "points": -4,
+          "note": "3.9199999999999995"
         }
       ],
-      "raw_score": 19,
-      "clamped_score": 19
+      "raw_score": 33,
+      "clamped_score": 33
     }
   },
   "prod-a8c2dc35-1474-4f82-aed1-c056893f43be": {
@@ -292523,8 +292488,8 @@
     "schema_version": 2,
     "id": "prod-d1fbf908-78ab-4265-aac8-6f2c9b372b7f",
     "label": "prod d1fbf908 — Coordinator, Digital Marketing @ Paul Hastings (2026-04-20)",
-    "decision": "Apply",
-    "score": 90,
+    "decision": "Priority Apply",
+    "score": 97,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -293316,11 +293281,6 @@
     ],
     "risk_codes": [
       {
-        "code": "RISK_EXPERIENCE",
-        "severity": "medium",
-        "weight": -7
-      },
-      {
         "code": "RISK_MISSING_TOOLS",
         "severity": "low",
         "weight": 0
@@ -293389,7 +293349,7 @@
             "google analytics"
           ]
         ],
-        "yearsRequired": 2,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -293457,26 +293417,26 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "penalty_sum",
-          "points": -7,
-          "note": "7"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 90,
-      "clamped_score": 90
+      "raw_score": 97,
+      "clamped_score": 97
     }
   },
   "prod-d21ffd34-9492-4b0f-8177-a66a9346e9ce": {
@@ -344590,8 +344550,8 @@
     "schema_version": 2,
     "id": "prod-eef8edae-4889-4278-ae45-bd7fd6cc35ae",
     "label": "prod eef8edae — Coordinator, Digital Marketing @ Paul Hastings (2026-04-20)",
-    "decision": "Apply",
-    "score": 90,
+    "decision": "Priority Apply",
+    "score": 97,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -345383,11 +345343,6 @@
     ],
     "risk_codes": [
       {
-        "code": "RISK_EXPERIENCE",
-        "severity": "medium",
-        "weight": -7
-      },
-      {
         "code": "RISK_MISSING_TOOLS",
         "severity": "low",
         "weight": 0
@@ -345456,7 +345411,7 @@
             "google analytics"
           ]
         ],
-        "yearsRequired": 2,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -345524,26 +345479,26 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "penalty_sum",
-          "points": -7,
-          "note": "7"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 90,
-      "clamped_score": 90
+      "raw_score": 97,
+      "clamped_score": 97
     }
   },
   "prod-ef2678e3-5a03-4936-8aab-e142d4ff6414": {

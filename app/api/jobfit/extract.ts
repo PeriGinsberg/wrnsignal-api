@@ -2359,6 +2359,8 @@ const SECTION_HEADER_RULES: Array<{ pattern: RegExp; kind: SectionKind }> = [
   // eligibility and "standing out" headers.
   { pattern: /^eligibility( requirements| criteria)?$/, kind: "qualifications" },
   { pattern: /^standing out( as a (top|strong) (candidate|applicant))?$/, kind: "qualifications" },
+  // DEF-070 (C026, Molex): "What Will Put You Ahead", "What Sets You Apart"
+  { pattern: /^what (will )?(puts?|sets?) you (ahead|apart)$/, kind: "qualifications" },
   { pattern: /^successful (students|candidates|applicants|interns) (have|will have|possess)$/, kind: "qualifications" },
 
   // OVERVIEW — role-level, placed after more specific rules
@@ -3485,7 +3487,27 @@ function expandWrittenNumbers(text: string): string {
 const ACADEMIC_YEARS_AFTER =
   /^\s*(?:completed\b|(?:of\s+)?(?:completed\s+)?(?:towards?|in)\s+(?:a|an|the|your|their)?\s*(?:\w+\s+){0,2}(?:degree|bachelor'?s?|undergraduate|college|university|studies|study|school|major)|of\s+(?:\w+\s+){0,2}(?:college|university|undergraduate|graduate\s+(?:study|school)|study|studies|coursework|course\s*work|school|academic))/i
 
-function extractYearsRequired(jobText: string): number | null {
+// Preferred wording for a years clause (DEF-070). No bare "plus": "2 years
+// of experience, plus strong writing" is still a requirement. No
+// "preferably" / "ideally": they qualify the field ("8-10 years leasing
+// experience, preferably representing retail tenants"), not the years.
+const YEARS_SOFT_WORDS = /\b(preferred|desired|desirable|helpful|advantageous|an advantage|a plus|nice[- ]to[- ]haves?|bonus|not required)\b/i
+const YEARS_HARD_WORDS = /\b(required|requires?|must|minimum|mandatory|essential)\b/i
+
+// Lines of the posting that sit under a preferred heading ("Preferred
+// Qualifications", "Nice to have", "What Will Put You Ahead"), squashed the
+// way extractYearsRequired squashes its own lines. Only when the posting
+// also has a list that is not preferred: a "Desired Background and
+// Experience" list that is the only one is the requirements list.
+function preferredSectionText(jobTextRaw: string): string[] {
+  const squash = (x: string) => expandWrittenNumbers(norm(x)).replace(/[^a-z0-9]+/g, " ").trim()
+  const quals = segmentJobText(jobTextRaw).filter((sec) => sec.kind === "qualifications")
+  const isSoft = (sec: { headerText: string | null }) => TOOL_SOFT_SECTION.test(sec.headerText ?? "") && !TOOL_HARD_SECTION.test(sec.headerText ?? "")
+  if (!quals.some((sec) => !isSoft(sec))) return []
+  return quals.filter(isSoft).map((sec) => squash(sec.lines.join("\n")))
+}
+
+function extractYearsRequired(jobText: string, jobTextRaw?: string): number | null {
   const patterns: RegExp[] = Array.isArray((POLICY as any)?.extraction?.years?.patterns)
     ? ((POLICY as any).extraction.years.patterns as RegExp[])
     : []
@@ -3496,6 +3518,8 @@ function extractYearsRequired(jobText: string): number | null {
   // way — the parenthetical pattern consumes the parens and reads "(4)", and
   // the expansion gives the patterns a second shot at the bare "4".
   const matchText = expandWrittenNumbers(jobText)
+  let softSections: string[] | null = null
+  let rawLines: string[] | null = null
 
   for (const r of patterns) {
     // Every match, not just the first: a skipped academic clause must not hide
@@ -3508,6 +3532,33 @@ function extractYearsRequired(jobText: string): number | null {
       // on a Dow Jones internship (prod run 9875d6c0).
       const after = matchText.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 60)
       if (ACADEMIC_YEARS_AFTER.test(after)) continue
+      // Preferred years are not a requirement (DEF-070, C026: "One to three
+      // years of relevant work experience highly preferred" under "What Will
+      // Put You Ahead" cost a student 7 points as "requires 1+ years"). Same
+      // rule as preferred tools (DEF-067): the clause decides first, then the
+      // section heading; a hard word in the clause keeps it required.
+      // jobText is norm()ed onto one line, so the clause is read from the
+      // posting line that holds this match; without the raw text, from the
+      // sentence around it.
+      if (rawLines === null) rawLines = jobTextRaw ? jobTextRaw.split(/\r?\n/).map((l) => expandWrittenNumbers(norm(l))).filter(Boolean) : []
+      const hit = m[0].trim()
+      const line = rawLines.find((l) => l.includes(hit))
+      const scope = line ?? matchText
+      const at = line ? line.indexOf(hit) : (m.index ?? 0)
+      let cStart = 0
+      let cEnd = scope.length
+      for (const b of scope.matchAll(/;|\.\s+|,|\s[-\u2013\u2014]\s|[\u2013\u2014\ufffd]/g)) {
+        const bi = b.index ?? 0
+        if (bi < at) cStart = bi + b[0].length
+        else if (bi >= at + hit.length) { cEnd = bi; break }
+      }
+      const clause = scope.slice(cStart, cEnd)
+      if (!YEARS_HARD_WORDS.test(clause)) {
+        if (YEARS_SOFT_WORDS.test(clause)) continue
+        if (softSections === null) softSections = jobTextRaw ? preferredSectionText(jobTextRaw) : []
+        const sq = (line ?? clause).replace(/[^a-z0-9]+/gi, " ").trim().toLowerCase()
+        if (line && sq.length >= 12 && softSections.some((t) => t.includes(sq))) continue
+      }
       const v = parseInt(String(m[1]), 10)
       // 0 is accepted: "0-2 years" is an explicit entry-level floor, which is
       // a real (and useful) signal, not the absence of one. Every downstream
@@ -3668,7 +3719,7 @@ function flaggableToolsFromLine(line: string, tools: string[]): string[] {
 //      "Qualifications" heading or none, is preferred.
 //   4. A tool the duties name ("Build reports in Tableau") and the
 //      qualifications also name is required, however the ask is worded.
-const TOOL_SOFT_SECTION = /preferred|nice|bonus|plus|ideal|standing out|successful|desired|additional/i
+const TOOL_SOFT_SECTION = /preferred|nice|bonus|plus|ideal|standing out|successful|desired|additional|ahead|apart/i
 const TOOL_HARD_SECTION = /required|requirements|minimum|basic|must/i
 const TOOL_SOFT_WORDS = /\b(preferred|preferably|ideally|desired|desirable|helpful|advantageous|an advantage|a plus|plus|nice[- ]to[- ]haves?|bonus|not required)\b/i
 const TOOL_HARD_WORDS = /\b(required|requires?|must|minimum|mandatory|essential)\b/i
@@ -4882,6 +4933,18 @@ export function extractJobSignals(
   const jobTitleSlice = userTitleNorm
     ? userTitleNorm + "\n" + normalized.slice(0, 1500)
     : normalized.slice(0, 1500)
+  // A rotational / trainee programme lists the departments it rotates
+  // through ("Outside Sales", "Business Development", "business
+  // operations"), and those words fire the sales / strategy-ops / operations
+  // title rules from the body slice. For a programme title those rules read
+  // the title only (DEF-068: C025 Cintas Management Trainee read Consulting,
+  // C026 Molex Leadership Development Program read Sales). Every other
+  // posting keeps the body slice: on strategy and corporate-development
+  // internships the body words are a real signal.
+  const titleTextForProgramme = userTitleNorm || norm(jobTitle || "")
+  const titleIsProgramme =
+    /\b(graduate (training )?(programme|program|scheme)|(rotational|development|leadership|training|trainee) (programme|program)|(leadership|management) (development|training) (programme|program)|graduate trainees?|(management|sales|leadership|executive|operations) trainees?)\b/i.test(titleTextForProgramme)
+  const businessTitleText = titleIsProgramme ? titleTextForProgramme : jobTitleSlice
   const FINANCE_TITLE_RX =
     /\b(finance intern|financial analyst|fp&a|fpa intern|fpa analyst|fpa associate|treasury analyst|treasury associate|treasury|investment banking|accounting intern|financial intern|finance associate|finance coordinator|corporate finance|financial planning|financial reporting|project finance|investor relations|investment analyst|investment associate|capital markets|private equity analyst|private equity associate|private equity|venture capital analyst|vc analyst|asset management analyst|asset management|portfolio analyst|portfolio associate|wealth management|wealth advisor|financial advisor|financial professional|financial consultant|financial planner|client associate|client service associate|advisor development|wealth relationship|relationship manager|series 7|finra|securities|broker dealer|credit analyst|credit associate|risk analyst|risk associate|controller|assistant controller|budget analyst|financial coordinator)\b/i
   const jobTitleIsFinance = FINANCE_TITLE_RX.test(jobTitleSlice)
@@ -4898,7 +4961,7 @@ export function extractJobSignals(
     !/\b(broker[- ]dealer|customs broker|data broker|mortgage broker)\b/i.test(brokerTitle)
   const jobTitleIsSales =
     jobTitleIsBrokerage ||
-    /\b(sales intern|account executive|account manager|business development|territory manager|sales representative|sales associate|insurance agent|insurance sales|sales agent|sales consultant)\b/i.test(jobTitleSlice)
+    /\b(sales intern|account executive|account manager|business development|territory manager|sales representative|sales associate|insurance agent|insurance sales|sales agent|sales consultant)\b/i.test(businessTitleText)
 
   // Marketing title detection — prevents BD-support language in marketing roles
   // from triggering sales classification
@@ -4927,7 +4990,7 @@ export function extractJobSignals(
   // Consulting is the closest family in the current JobFamily type; a
   // dedicated Operations family would be better but is out of scope here.
   const jobTitleIsStrategyOps =
-    /\b(chief of staff|strategy (and|&) (business )?operations|business operations|business ops|strategy (and|&) operations|strategic operations|strategy manager|strategy director|strategy associate|strategy consultant|management consultant|management consulting|operations manager|operations director|director of operations|head of operations|vp of operations|business strategy|corporate strategy|internal operations|people operations|hr business partner|hrbp)\b/i.test(jobTitleSlice) ||
+    /\b(chief of staff|strategy (and|&) (business )?operations|business operations|business ops|strategy (and|&) operations|strategic operations|strategy manager|strategy director|strategy associate|strategy consultant|management consultant|management consulting|operations manager|operations director|director of operations|head of operations|vp of operations|business strategy|corporate strategy|internal operations|people operations|hr business partner|hrbp)\b/i.test(businessTitleText) ||
     // "Associate to the Chairman / CEO / Founder / President" — these are
     // Chief-of-Staff archetype roles at founder-led or privately-held
     // companies. The title doesn't literally say "Chief of Staff" but the
@@ -5031,7 +5094,7 @@ export function extractJobSignals(
   const jobTitleIsPRCommsAgency = hasAccountTitle && hasPRCommsAgencyContext
 
   const jobTitleIsOperations =
-    /\b(operations analyst|operations associate|operations coordinator|operations manager|operations specialist|operations intern|ops analyst|ops associate|supply chain analyst|supply chain coordinator|supply chain manager|logistics coordinator|logistics analyst|logistics manager|program coordinator|program manager|project coordinator|project manager|process analyst|process improvement|business operations|biz ops)\b/i.test(jobTitleSlice)
+    /\b(operations analyst|operations associate|operations coordinator|operations manager|operations specialist|operations intern|ops analyst|ops associate|supply chain analyst|supply chain coordinator|supply chain manager|logistics coordinator|logistics analyst|logistics manager|program coordinator|program manager|project coordinator|project manager|process analyst|process improvement|business operations|biz ops)\b/i.test(businessTitleText)
 
   const jobTitleIsAnalytics =
     /\b(data analyst|business analyst|business intelligence|bi analyst|bi developer|analytics analyst|analytics associate|analytics engineer|analytics coordinator|analytics intern|data scientist|quantitative analyst|quant analyst|research analyst|insights analyst|insights associate|reporting analyst|decision science)\b/i.test(jobTitleSlice)
@@ -5251,7 +5314,7 @@ export function extractJobSignals(
 
   const analytics = detectAnalytics(jobTextRaw, functionTags, requirementUnits)
   const location = detectLocationMode(jobTextRaw)
-  const yearsRequired = extractYearsRequired(normalized)
+  const yearsRequired = extractYearsRequired(normalized, jobTextRaw)
   const gradYearHint = extractGradYearHint(normalized)
   const gradWindow = parseGradWindow(jobTextRaw)
   const targetsStudents = postingTargetsStudents(jobTextRaw, gradWindow)
