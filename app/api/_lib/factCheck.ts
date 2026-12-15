@@ -1229,10 +1229,10 @@ function rolesNamed(sentence: string, roles: RoleBlock[]): RoleBlock[] {
   return roles.filter((r) =>
     r.names.some((n) => {
       const words = n.toLowerCase().match(/[a-z0-9][a-z0-9'&.+]*/g) ?? []
-      if (words.length === 1) return words[0].length >= 5 && new RegExp(`\\b${words[0].replace(/[.+]/g, "\\$&")}\\b`).test(s)
+      if (words.length === 1) return words[0].length >= 5 && new RegExp(`\\b${esc(words[0])}\\b`).test(s)
       // Its first word alone, as written ("at Riverside"), unless generic.
       const first = n.split(/\s+/)[0]
-      if (first.length >= 5 && !GENERIC_ORG_WORDS.has(first.toLowerCase()) && new RegExp(`\\b${first.replace(/[.+]/g, "\\$&")}\\b`).test(sentence)) return true
+      if (first.length >= 5 && !GENERIC_ORG_WORDS.has(first.toLowerCase()) && new RegExp(`\\b${esc(first)}\\b`).test(sentence)) return true
       // Any two consecutive words of the employer name ("High Point", "Scouting Combine").
       for (let i = 0; i + 1 < words.length; i++) {
         if (words[i].length < 3 && words[i + 1].length < 3) continue
