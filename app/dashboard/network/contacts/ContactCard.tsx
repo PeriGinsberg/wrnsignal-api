@@ -107,6 +107,7 @@ export function ContactCard({
   onToggle,
   flash = false,
   onOpenCompany,
+  hideCompany = false,
 }: {
   contact: Contact
   selectMode?: boolean
@@ -116,6 +117,8 @@ export function ContactCard({
   /** Opens the company side panel. Absent on surfaces with no panel to open,
    *  in which case the company stays plain text in the subtitle. */
   onOpenCompany?: (companyId: string) => void
+  /** By company view: the heading above already names the company. */
+  hideCompany?: boolean
 }) {
   const [hover, setHover] = useState(false)
 
@@ -256,7 +259,7 @@ export function ContactCard({
               whiteSpace: "nowrap",
             }}
           >
-            {subtitle(c) || "No title yet"}
+            {(hideCompany ? c.title?.trim() : subtitle(c)) || "No title yet"}
           </span>
           {attributionLabel(c) ? (
             <span
@@ -275,7 +278,7 @@ export function ContactCard({
           click. This sits beside the status instead, and only when there is a
           company and somewhere to open it. Contacts with no company render
           nothing here, which is the majority case the merge exists to support. */}
-      {onOpenCompany && c.company_id && c.network_companies?.name ? (
+      {!hideCompany && onOpenCompany && c.company_id && c.network_companies?.name ? (
         <button
           type="button"
           onClick={() => onOpenCompany(c.company_id as string)}

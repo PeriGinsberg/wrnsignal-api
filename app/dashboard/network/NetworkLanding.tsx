@@ -790,6 +790,7 @@ function ContactsInner() {
                 onToggle={() => toggleOne(item.contact.id)}
                 flash={flashId === item.contact.id}
                 onOpenCompany={(id) => setPanelCompanyId(id)}
+                hideCompany={byCompany}
               />
             ),
           )}

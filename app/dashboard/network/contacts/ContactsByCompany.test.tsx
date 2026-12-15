@@ -37,7 +37,7 @@ const DUE = "2020-01-01T12:00:00Z"
 
 const ROSTER = [
   c({ first_name: "Nora" }),
-  c({ first_name: "Zed", ...at("z", "Zenith") }),
+  c({ first_name: "Zed", title: "Analyst", ...at("z", "Zenith") }),
   c({ first_name: "Ada", ...at("a", "acme") }),
   c({ first_name: "Bea", ...at("a", "acme"), next_due_at: DUE, segment: "Alumni" }),
   c({ first_name: "Moe", ...at("m", "Mercer") }),
@@ -78,6 +78,18 @@ describe("By company view", () => {
     await renderWith("view=company")
     expect(bands()).toEqual(["acme · 2 people", "Mercer · 1 person", "Mercer · 1 person", "Zenith · 1 person", "No company · 1 person"])
     expect(names()).toEqual(["Bea", "Ada", "Moe", "Ike", "Zed", "Nora"])
+  })
+
+  it("cards drop the company under a company heading, and keep it in the full list", async () => {
+    const zed = () => screen.getAllByTestId("contact-card").find((r) => r.textContent?.includes("Zed"))?.textContent
+    await renderWith("view=company")
+    expect(zed()).toContain("Analyst")
+    expect(zed()).not.toContain("Zenith")
+    expect(screen.queryAllByTestId("open-company-panel")).toEqual([])
+    cleanup()
+    await renderWith("")
+    expect(zed()).toContain("Zenith")
+    expect(screen.queryAllByTestId("open-company-panel").length).toBe(5)
   })
 
   it("the switch writes the URL both ways and keeps the filters", async () => {
