@@ -30,7 +30,7 @@ import { safeReturn, safeReturnLabel } from "../../../lib/network-tracker/safeRe
 import { STAGE_LABELS, VIEW_LABELS } from "./vocab"
 import { dueOf, type Contact } from "./contacts/ContactRow"
 import { ContactCard } from "./contacts/ContactCard"
-import { sortForAttention, attentionRank, BAND_LABELS, sortBySegment, segmentKey, segmentOptions, NO_SEGMENT_LABEL, type AttentionRank } from "./contacts/contactOrder"
+import { sortForAttention, attentionRank, BAND_LABELS, sortBySegment, segmentKey, segmentOptions, NO_SEGMENT_LABEL, sortByCompany, NO_COMPANY_LABEL, type AttentionRank } from "./contacts/contactOrder"
 import { matchesQuery } from "./contacts/search"
 import { inActivityWindow, ACTIVITY_LABELS, type ActivityWindow } from "./contacts/activityWindow"
 import { EmptyCompanyStrip, type EmptyCompany } from "./EmptyCompanyStrip"
@@ -136,6 +136,8 @@ function ContactsInner() {
   const fCompany = sp.get("standalone") ? STANDALONE : (sp.get("company_id") ?? "")
   // Sort is not a filter: "Clear filters" leaves it alone. Empty = attention.
   const fSort = sp.get("sort") === "segment" ? "segment" : ""
+  // Nor is the view: the same people, as one list or grouped by company.
+  const byCompany = sp.get("view") === "company"
 
   // `replace`, not `push`, so tweaking a filter does not stack history entries
   // the back button has to chew through.
@@ -152,6 +154,7 @@ function ContactsInner() {
   const setFQuery = useCallback((v: string) => setParam("q", v), [setParam])
   const setFSegment = useCallback((v: string) => setParam("segment", v), [setParam])
   const setFSort = useCallback((v: string) => setParam("sort", v), [setParam])
+  const setView = useCallback((v: string) => setParam("view", v), [setParam])
   const setFCompany = useCallback((v: string) => {
     const next = new URLSearchParams(sp.toString())
     next.delete("standalone"); next.delete("company_id")
@@ -295,8 +298,11 @@ function ContactsInner() {
     }
     // Segment sort on top of the attention order: stable, so inside a segment
     // the most urgent person is still first.
-    return fSort === "segment" ? sortBySegment(rows) : rows
-  }, [filtered, orderIds, fSort])
+    const sorted = fSort === "segment" ? sortBySegment(rows) : rows
+    // Grouping goes on last and is stable, so the chosen sort still orders the
+    // people inside each company.
+    return byCompany ? sortByCompany(sorted) : sorted
+  }, [filtered, orderIds, fSort, byCompany])
 
   /**
    * The ordered list with a heading inserted wherever the band changes.
@@ -314,10 +320,26 @@ function ContactsInner() {
   type Banded =
     | { kind: "heading"; rank: AttentionRank; count: number }
     | { kind: "segment"; label: string; index: number; count: number }
+    | { kind: "company"; id: string | null; label: string; count: number }
     | { kind: "card"; contact: Contact }
 
   const banded = useMemo(() => {
     const out: Banded[] = []
+    // By company, the headings are the companies ("No company" last).
+    if (byCompany) {
+      let group: Extract<Banded, { kind: "company" }> | null = null
+      for (const c of ordered) {
+        const name = c.network_companies?.name?.trim()
+        const id = name ? c.company_id : null
+        if (!group || group.id !== id) {
+          group = { kind: "company", id, label: name || NO_COMPANY_LABEL, count: 0 }
+          out.push(group)
+        }
+        group.count++
+        out.push({ kind: "card", contact: c })
+      }
+      return out
+    }
     // Sorted by segment, the headings are the segments ("No segment" last).
     if (fSort === "segment") {
       let current: string | null = null
@@ -362,7 +384,7 @@ function ContactsInner() {
       h.count = n
     }
     return out
-  }, [ordered, frozenRanks, fSort])
+  }, [ordered, frozenRanks, fSort, byCompany])
 
   // The four filters that have no control on this screen. Each is still live via
   // the URL, so a dashboard deep-link works; each announces itself here so a
@@ -535,7 +557,27 @@ function ContactsInner() {
       )}
 
       {contacts.length > 0 && (
-        <div style={{ display: "flex", gap: 12, marginTop: 22, flexWrap: "wrap", alignItems: "center" }}>
+        <div role="group" aria-label="View" style={viewToggleStyle}>
+          {([["", "All contacts"], ["company", "By company"]] as const).map(([value, label]) => {
+            const on = byCompany === (value === "company")
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setView(value)}
+                data-testid={`contacts-view-${value || "all"}`}
+                style={{ ...viewBtn, ...(on ? viewBtnOn : null) }}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {contacts.length > 0 && (
+        <div style={{ display: "flex", gap: 12, marginTop: 14, flexWrap: "wrap", alignItems: "center" }}>
           <span style={{ position: "relative", flex: "1 1 320px", minWidth: 220, display: "flex", alignItems: "center" }}>
           <span style={{ position: "absolute", left: 14, display: "flex", pointerEvents: "none" }}>
             <SearchIcon size={19} />
@@ -692,7 +734,27 @@ function ContactsInner() {
       {filtered.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 18 }}>
           {banded.map((item) =>
-            item.kind === "segment" ? (
+            item.kind === "company" ? (
+              <h2
+                key={`company-${item.id ?? "none"}`}
+                data-testid="company-band"
+                style={{ margin: "14px 0 -2px", fontSize: 17, fontWeight: 800, color: S.text.primary }}
+              >
+                {item.id ? (
+                  <button
+                    type="button"
+                    onClick={() => setPanelCompanyId(item.id)}
+                    title={`About ${item.label}`}
+                    style={companyHeadingBtn}
+                  >
+                    {item.label}
+                  </button>
+                ) : item.label}
+                <span style={{ color: S.text.muted, fontSize: 13.5, fontWeight: 700 }}>
+                  {" · "}{item.count} {item.count === 1 ? "person" : "people"}
+                </span>
+              </h2>
+            ) : item.kind === "segment" ? (
               <h2
                 key={`segment-${item.index}`}
                 data-testid={`segment-band-${item.index}`}
@@ -814,6 +876,20 @@ const secondaryBtn: React.CSSProperties = {
 const quietBtn: React.CSSProperties = {
   background: "none", border: "none", color: S.action.quietInk,
   fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", padding: "6px 4px",
+}
+const viewToggleStyle: React.CSSProperties = {
+  display: "inline-flex", gap: 4, padding: 4, marginTop: 22, borderRadius: 12,
+  background: S.card, border: `1px solid ${S.border}`, boxShadow: S.shadow.card,
+}
+const viewBtn: React.CSSProperties = {
+  background: "none", border: "none", borderRadius: 8, padding: "8px 16px",
+  fontSize: 14, fontWeight: 700, color: S.text.muted, cursor: "pointer", fontFamily: "inherit",
+}
+const viewBtnOn: React.CSSProperties = {
+  background: S.meaning.replied.fill, color: S.meaning.replied.ink, fontWeight: 800,
+}
+const companyHeadingBtn: React.CSSProperties = {
+  background: "none", border: "none", padding: 0, font: "inherit", color: "inherit", cursor: "pointer",
 }
 const searchStyle: React.CSSProperties = {
   width: "100%", background: S.card, border: `1px solid ${S.border}`,

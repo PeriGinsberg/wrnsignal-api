@@ -184,3 +184,22 @@ export function segmentOptions(values: Array<string | null | undefined>): Array<
     }))
     .sort((a, b) => compareSegments(a.label, b.label))
 }
+
+/** Heading for contacts with no company when the list is organized by company. */
+export const NO_COMPANY_LABEL = "No company"
+
+/**
+ * Company A to Z, contacts with no company last. STABLE: within one company the
+ * incoming order (the chosen sort) is kept. Ties on name break on id, so two
+ * companies that share a name stay in two separate runs.
+ */
+export function sortByCompany(rows: Contact[]): Contact[] {
+  return rows
+    .map((c, i) => ({ c, i, id: c.company_id ?? "", name: (c.network_companies?.name ?? "").trim() }))
+    .sort((a, b) => {
+      if (!a.name !== !b.name) return a.name ? -1 : 1
+      if (!a.name) return a.i - b.i
+      return compareSegments(a.name, b.name) || a.id.localeCompare(b.id) || a.i - b.i
+    })
+    .map((x) => x.c)
+}
