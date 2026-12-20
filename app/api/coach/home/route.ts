@@ -257,6 +257,31 @@ async function fetchInChunks<T>(ids: string[], build: (chunk: string[]) => any):
   return out
 }
 
+// ── Optional client-list filter (Phase 2 Item 12, revised) ────────────
+//
+// The coach can drill into the Active Prospects or Active Clients tile from
+// Coach Home; the resulting My Clients view is filtered to the matching
+// lifecycle_status bucket. Metrics stay unfiltered (totals); only the
+// `clients` array shrinks.
+//
+// Application-count tiles (Total Apps / Interviewing / Offers) do NOT route
+// here: they go to /dashboard/coach/applications-recent because they're
+// per-application, not per-client.
+//
+// Allowlist: prospect | active. Invalid values are silently ignored, and the
+// response echoes null so the UI shows no chip.
+const ALLOWED_FILTERS = ["prospect", "active"] as const
+function appliedFilterParam(req: NextRequest): "prospect" | "active" | null {
+  const raw = req.nextUrl.searchParams.get("filter")
+  return raw && (ALLOWED_FILTERS as readonly string[]).includes(raw) ? (raw as "prospect" | "active") : null
+}
+function filterCards<T extends { lifecycle_status: string }>(cards: T[], req: NextRequest): T[] {
+  const f = appliedFilterParam(req)
+  if (f === "prospect") return cards.filter((c) => c.lifecycle_status === "Prospect")
+  if (f === "active") return cards.filter((c) => c.lifecycle_status === "Active")
+  return cards
+}
+
 export async function GET(req: NextRequest) {
   try {
     const { userId, email } = await getAuthedUser(req)
@@ -293,7 +318,7 @@ export async function GET(req: NextRequest) {
     // ── 1. Active coach-client relationships ──────────────────────────
     const { data: relRows, error: relErr } = await supabase
       .from("coach_clients")
-      .select("id, client_profile_id, invited_email, access_level, status, lifecycle_status, accepted_at, last_viewed_at, private_notes, name")
+      .select("id, client_profile_id, invited_email, access_level, status, lifecycle_status, accepted_at, last_viewed_at, name")
       .in("coach_profile_id", actingIds)
       .eq("status", "active")
     if (relErr) throw new Error(`Failed to fetch coach relationships: ${relErr.message}`)
@@ -527,6 +552,24 @@ export async function GET(req: NextRequest) {
       return (a.name || "").localeCompare(b.name || "")
     })
 
+    // CLIENTS ONLY. My Clients reads nothing but the client list, so it stops
+    // here: the prospects card, the needs-attention rules and the metric tiles
+    // below cost it about five seconds in production and it threw all of them
+    // away. Coach Home sends no `only` and gets the full response as before.
+    if (req.nextUrl.searchParams.get("only") === "clients") {
+      const clients = filterCards(clientCards, req).map(({ _user_id, _appIds, ...rest }) => rest)
+      mark("total")
+      console.log(
+        `[coach-home] ${JSON.stringify({ only: "clients", clients: relationships.length, apps: appRows.length, ...marks })}`
+      )
+      return withCorsJson(req, {
+        ok: true,
+        coach: { firstName: greetingName(coach.name), fullName: coach.name },
+        appliedFilter: appliedFilterParam(req),
+        clients,
+      })
+    }
+
     // ── 3.5 Prospect roster (Coach Home My Prospects section) ─────────
     //
     // Separate query rather than reusing clientCards because the prospect
@@ -641,6 +684,7 @@ export async function GET(req: NextRequest) {
       supabase,
       coachProfileId,
       clients: heuristicClients,
+      actingIds,
     })
 
     mark("heuristics")
@@ -814,30 +858,7 @@ export async function GET(req: NextRequest) {
 
     mark("metrics")
 
-    // ── 6. Optional client-list filter (Phase 2 Item 12, revised) ────
-    //
-    // The coach can drill into the Active Prospects or Active Clients
-    // tile from Coach Home; the resulting My Clients view is filtered to
-    // the matching lifecycle_status bucket. Metrics stay unfiltered
-    // (totals) — only the `clients` array shrinks.
-    //
-    // Application-count tiles (Total Apps / Interviewing / Offers) do
-    // NOT route here — they go to /dashboard/coach/applications-recent
-    // in Commit 2.3 because they're per-application, not per-client.
-    //
-    // Allowlist: prospect | active. Invalid values silently ignored.
-    const ALLOWED_FILTERS = ["prospect", "active"] as const
-    const filterParam = req.nextUrl.searchParams.get("filter")
-    const activeFilter = (filterParam && (ALLOWED_FILTERS as readonly string[]).includes(filterParam))
-      ? filterParam
-      : null
-
-    let filteredCards = clientCards
-    if (activeFilter === "prospect") {
-      filteredCards = clientCards.filter((c) => c.lifecycle_status === "Prospect")
-    } else if (activeFilter === "active") {
-      filteredCards = clientCards.filter((c) => c.lifecycle_status === "Active")
-    }
+    const filteredCards = filterCards(clientCards, req)
 
     // Strip internals (_user_id, _appIds) before response.
     const cleanClients = filteredCards.map(({ _user_id, _appIds, ...rest }) => rest)
@@ -865,7 +886,7 @@ export async function GET(req: NextRequest) {
       // validation). null when no filter was requested OR when the
       // requested value was invalid. Lets the UI decide whether to render
       // a chip without re-implementing the allowlist.
-      appliedFilter: activeFilter,
+      appliedFilter: appliedFilterParam(req),
       clients: cleanClients,
       recentProspects: prospectCards,
       requiresAction,

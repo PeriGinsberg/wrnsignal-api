@@ -223,9 +223,11 @@ export default function MyClientsFullPage() {
 
   const load = useCallback(async () => {
     setLoading(true)
+    // only=clients: this page reads just the client list, so the route skips
+    // the Coach Home panels (prospects, needs-attention, metric tiles).
     const url = filter
-      ? `/api/coach/home?filter=${encodeURIComponent(filter)}`
-      : "/api/coach/home"
+      ? `/api/coach/home?only=clients&filter=${encodeURIComponent(filter)}`
+      : "/api/coach/home?only=clients"
     const res = await authFetch(url)
     if (res.status === 403) { setForbidden(true); setLoading(false); return }
     if (res.ok) {

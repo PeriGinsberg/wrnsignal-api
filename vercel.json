@@ -1,5 +1,6 @@
 {
   "buildCommand": "chmod +x node_modules/.bin/next && next build",
+  "regions": ["pdx1"],
   "crons": [
     {
       "path": "/api/internal/monitor/artifact-writes",

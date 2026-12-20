@@ -67,6 +67,9 @@ export type RunHeuristicsOptions = {
   supabase: SupabaseClient
   coachProfileId: string
   clients: HeuristicClient[]
+  // The coaches this caller acts as, when the caller already resolved them.
+  // /api/coach/home does; passing it saves three coach_delegates reads.
+  actingIds?: string[]
 }
 
 export async function runHeuristics(
@@ -104,6 +107,7 @@ export async function runHeuristics(
 
   if (validClients.length === 0) return signals
   const clientProfileIds = validClients.map((c) => c.client_profile_id)
+  const actingIds = opts.actingIds ?? (await resolveDelegation(supabase, coachProfileId)).actingIds
 
   // Phase 3 Commit 3.2 — load this coach's dismissal set up front so we
   // can filter dismissed signal IDs at the end. signal_key = the engine's
@@ -116,7 +120,7 @@ export async function runHeuristics(
     const { data: dismissed } = await supabase
       .from("coach_engagement_signal_dismissals")
       .select("signal_key")
-      .in("coach_profile_id", (await resolveDelegation(supabase, coachProfileId)).actingIds)
+      .in("coach_profile_id", actingIds)
     for (const r of dismissed || []) {
       if (typeof r.signal_key === "string") dismissedKeys.add(r.signal_key)
     }
@@ -197,7 +201,7 @@ export async function runHeuristics(
     const { data: stale } = await supabase
       .from("coach_job_recommendations")
       .select("id, client_profile_id, created_at")
-      .in("coach_profile_id", (await resolveDelegation(supabase, coachProfileId)).actingIds)
+      .in("coach_profile_id", actingIds)
       .in("client_profile_id", clientProfileIds)
       .is("client_responded_at", null)
       .lt("created_at", daysAgoIso(3))
@@ -322,7 +326,7 @@ export async function runHeuristics(
     const { data: coachRecs } = await supabase
       .from("coach_job_recommendations")
       .select("client_profile_id, company_name, job_title")
-      .in("coach_profile_id", (await resolveDelegation(supabase, coachProfileId)).actingIds)
+      .in("coach_profile_id", actingIds)
       .in("client_profile_id", clientProfileIds)
     const recKey = (cpid: string, co: string, ti: string) =>
       `${cpid}|${(co || "").toLowerCase().trim()}|${(ti || "").toLowerCase().trim()}`
