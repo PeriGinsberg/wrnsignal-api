@@ -109,75 +109,122 @@ export async function runHeuristics(
   const clientProfileIds = validClients.map((c) => c.client_profile_id)
   const actingIds = opts.actingIds ?? (await resolveDelegation(supabase, coachProfileId)).actingIds
 
-  // Phase 3 Commit 3.2 — load this coach's dismissal set up front so we
-  // can filter dismissed signal IDs at the end. signal_key = the engine's
-  // emitted `id` directly (architectural lock from 3.0). Same filter
-  // applies in both cross-client and per-client modes — coach gestures
-  // on Coach Home propagate to Client Dashboard + Required Actions
-  // automatically on next read.
-  const dismissedKeys = new Set<string>()
-  {
-    const { data: dismissed } = await supabase
-      .from("coach_engagement_signal_dismissals")
-      .select("signal_key")
-      .in("coach_profile_id", actingIds)
-    for (const r of dismissed || []) {
-      if (typeof r.signal_key === "string") dismissedKeys.add(r.signal_key)
-    }
+  // EVERY READ AT ONCE, THEN THE RULES IN ORDER. The dismissal set and the
+  // R1-R6 reads do not depend on each other (only R3-R5's current-status read
+  // depends on R3-R5's history read, and it is chained inside that branch), so
+  // they go out together. The rules then run in the same order as before,
+  // R1, R2, R3-R5, R6, because `push` keeps the first signal per client and
+  // kind, and the final sort is stable: same order in, same list out.
+  const r1Candidates = validClients.filter((c) => c.user_id)
+
+  type Hist = {
+    id: string
+    application_id: string
+    to_status: string
+    changed_at: string
+    client_profile_id: string
+    company_name: string
+    job_title: string
   }
 
-  // R1 — client hasn't logged in 7+ days. auth.users.last_sign_in_at via the
-  // admin API, which only offers a per-user lookup.
-  //
-  // ISSUED IN PARALLEL, IN BOUNDED BATCHES, and that is the whole point. This
-  // was a plain `for` loop with the await inside it, so the lookups ran one
-  // after another: a coach with twenty-five clients paid twenty-five serial
-  // round trips to the auth service, which is a different service from
-  // PostgREST and a slower one. Measured on production that loop alone was most
-  // of an eleven-second page.
-  //
-  // It hid well. This module is called by /api/coach/home with the whole roster
-  // and by /api/coach/clients/[clientId]/needs-attention with exactly one
-  // client, so the per-client page stayed fast and made the landing pages look
-  // like they had a query-count problem rather than a serial-loop one.
-  //
-  // Bounded rather than unbounded: firing a roster of any size at the auth
-  // service at once invites rate limiting, and the difference between one round
-  // and three is not worth that risk. Twenty-five clients now cost three rounds
-  // instead of twenty-five.
-  //
-  // Order is preserved. Batches run in sequence and Promise.all keeps results in
-  // input order, so signals are pushed in the same order the loop produced them.
-  const r1Candidates = validClients.filter((c) => c.user_id)
-  if (r1Candidates.length > 0) {
-    // ONE SWEEP, NOT ONE CALL PER CLIENT. The admin API offers no bulk
-    // fetch-by-ids, so the choice is a lookup per client or a listing of
-    // everyone. Per client was sixty serial round trips to the auth service and
-    // most of an eleven-second page; batching them ten at a time still left six
-    // rounds. Listing is one call per thousand users.
-    //
-    // THE TRADE IS REAL AND WORTH NAMING: this scales with the total number of
-    // users in the project rather than with the size of this coach's roster. At
-    // a few hundred users it is a single request and strictly better. Somewhere
-    // north of ten thousand it stops being, and at that point the right answer
-    // is neither of these: denormalise last_sign_in_at onto client_profiles and
-    // read it with the roster, which removes the auth service from this page
-    // entirely.
-    const lastSignInByUserId = new Map<string, string>()
-    try {
-      const PER_PAGE = 1000
-      for (let page = 1; ; page++) {
-        const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: PER_PAGE })
-        if (error) break
-        const users = data?.users ?? []
-        for (const u of users) {
-          if (u.id && u.last_sign_in_at) lastSignInByUserId.set(u.id, u.last_sign_in_at)
+  const [dismissedRes, signInRes, staleRes, r35, poorFitRes, coachRecsRes] = await Promise.all([
+    // Phase 3 Commit 3.2: this coach's dismissal set, filtered at the end.
+    // signal_key = the engine's emitted `id` directly (architectural lock from
+    // 3.0). Same filter in cross-client and per-client modes, so a dismissal on
+    // Coach Home carries to Client Dashboard + Required Actions.
+    supabase
+      .from("coach_engagement_signal_dismissals")
+      .select("signal_key")
+      .in("coach_profile_id", actingIds),
+
+    // R1: last sign-in for THESE clients only (coach_home_last_sign_in,
+    // migration 20261230). The admin API has no fetch-by-ids, so this used to
+    // page through every account in the project on each load, a cost that grew
+    // with every new user rather than with the roster.
+    r1Candidates.length > 0
+      ? supabase.rpc("coach_home_last_sign_in", { p_user_ids: r1Candidates.map((c) => c.user_id) })
+      : Promise.resolve({ data: [] as { user_id: string; last_sign_in_at: string | null }[], error: null }),
+
+    // R2: coach recs pending client review 3+ days.
+    supabase
+      .from("coach_job_recommendations")
+      .select("id, client_profile_id, created_at")
+      .in("coach_profile_id", actingIds)
+      .in("client_profile_id", clientProfileIds)
+      .is("client_responded_at", null)
+      .lt("created_at", daysAgoIso(3))
+      .order("created_at", { ascending: true }),
+
+    // R3, R4, R5: all relevant transitions in one shot, then the current
+    // status of those applications, to check nothing moved past it.
+    (async () => {
+      const { data: histRows } = await supabase
+        .from("signal_applications_status_history")
+        .select("id, application_id, to_status, changed_at, signal_applications!inner(profile_id, company_name, job_title)")
+        .in("to_status", ["interviewing", "rejected", "offer"])
+        .in("signal_applications.profile_id", clientProfileIds)
+        .order("changed_at", { ascending: false })
+
+      const latestPerClient = new Map<string, Hist>()
+      for (const r of (histRows || []) as any[]) {
+        const cpid = r.signal_applications?.profile_id
+        if (!cpid) continue
+        const key = `${cpid}:${r.to_status}:${r.application_id}`
+        if (!latestPerClient.has(key)) {
+          latestPerClient.set(key, {
+            id: r.id,
+            application_id: r.application_id,
+            to_status: r.to_status,
+            changed_at: r.changed_at,
+            client_profile_id: cpid,
+            company_name: r.signal_applications?.company_name ?? "",
+            job_title: r.signal_applications?.job_title ?? "",
+          })
         }
-        if (users.length < PER_PAGE) break
       }
-    } catch {
-      // Non-fatal, exactly as the per-client lookup was: an auth failure drops
-      // R1 for this render rather than failing the page.
+
+      const candidateAppIds = Array.from(latestPerClient.values()).map((h) => h.application_id)
+      const currentStatusByApp = new Map<string, string>()
+      if (candidateAppIds.length > 0) {
+        const { data: currentApps } = await supabase
+          .from("signal_applications")
+          .select("id, application_status")
+          .in("id", candidateAppIds)
+        for (const a of currentApps || []) currentStatusByApp.set(a.id as string, a.application_status as string)
+      }
+      return { latestPerClient, currentStatusByApp }
+    })(),
+
+    // R6: poor-fit apps added 5+ days ago...
+    supabase
+      .from("signal_applications")
+      .select("id, profile_id, company_name, job_title, signal_score, created_at, application_status")
+      .in("profile_id", clientProfileIds)
+      .not("signal_score", "is", null)
+      .lt("signal_score", 60)
+      .lt("created_at", daysAgoIso(5))
+      // Closed and Not Interested jobs are hidden from every next-action queue.
+      .not("application_status", "in", "(rejected,withdrawn,closed,not_interested)"),
+
+    // ...and the coach recs that already answer them.
+    supabase
+      .from("coach_job_recommendations")
+      .select("client_profile_id, company_name, job_title")
+      .in("coach_profile_id", actingIds)
+      .in("client_profile_id", clientProfileIds),
+  ])
+
+  const dismissedKeys = new Set<string>()
+  for (const r of dismissedRes.data || []) {
+    if (typeof r.signal_key === "string") dismissedKeys.add(r.signal_key)
+  }
+
+  // R1 — client hasn't logged in 7+ days. A failed lookup drops R1 for this
+  // render rather than failing the page, as it always has.
+  if (r1Candidates.length > 0 && !signInRes.error) {
+    const lastSignInByUserId = new Map<string, string>()
+    for (const u of (signInRes.data || []) as { user_id: string; last_sign_in_at: string | null }[]) {
+      if (u.user_id && u.last_sign_in_at) lastSignInByUserId.set(u.user_id, u.last_sign_in_at)
     }
 
     for (const c of r1Candidates) {
@@ -198,14 +245,7 @@ export async function runHeuristics(
 
   // R2 — coach rec pending client review 3+ days
   {
-    const { data: stale } = await supabase
-      .from("coach_job_recommendations")
-      .select("id, client_profile_id, created_at")
-      .in("coach_profile_id", actingIds)
-      .in("client_profile_id", clientProfileIds)
-      .is("client_responded_at", null)
-      .lt("created_at", daysAgoIso(3))
-      .order("created_at", { ascending: true })
+    const stale = staleRes.data
     for (const rec of stale || []) {
       const c = validClients.find((x) => x.client_profile_id === rec.client_profile_id)
       if (!c) continue
@@ -222,52 +262,9 @@ export async function runHeuristics(
   }
 
   // R3, R4, R5 — status-history-driven (interviewing / rejected / offer).
-  // Pull all relevant transitions in one shot, then verify the transition
-  // is STILL the current status (nothing moved past it).
+  // The transition must STILL be the current status (nothing moved past it).
   {
-    const { data: histRows } = await supabase
-      .from("signal_applications_status_history")
-      .select("id, application_id, to_status, changed_at, signal_applications!inner(profile_id, company_name, job_title)")
-      .in("to_status", ["interviewing", "rejected", "offer"])
-      .in("signal_applications.profile_id", clientProfileIds)
-      .order("changed_at", { ascending: false })
-
-    type Hist = {
-      id: string
-      application_id: string
-      to_status: string
-      changed_at: string
-      client_profile_id: string
-      company_name: string
-      job_title: string
-    }
-    const latestPerClient = new Map<string, Hist>()
-    for (const r of (histRows || []) as any[]) {
-      const cpid = r.signal_applications?.profile_id
-      if (!cpid) continue
-      const key = `${cpid}:${r.to_status}:${r.application_id}`
-      if (!latestPerClient.has(key)) {
-        latestPerClient.set(key, {
-          id: r.id,
-          application_id: r.application_id,
-          to_status: r.to_status,
-          changed_at: r.changed_at,
-          client_profile_id: cpid,
-          company_name: r.signal_applications?.company_name ?? "",
-          job_title: r.signal_applications?.job_title ?? "",
-        })
-      }
-    }
-
-    const candidateAppIds = Array.from(latestPerClient.values()).map((h) => h.application_id)
-    const currentStatusByApp = new Map<string, string>()
-    if (candidateAppIds.length > 0) {
-      const { data: currentApps } = await supabase
-        .from("signal_applications")
-        .select("id, application_status")
-        .in("id", candidateAppIds)
-      for (const a of currentApps || []) currentStatusByApp.set(a.id as string, a.application_status as string)
-    }
+    const { latestPerClient, currentStatusByApp } = r35
 
     const baselineThresholds: Record<string, number> = {
       interviewing: 2,
@@ -313,21 +310,8 @@ export async function runHeuristics(
 
   // R6 — poor-fit app added 5+ days ago with no coach rec from this coach
   {
-    const { data: poorFit } = await supabase
-      .from("signal_applications")
-      .select("id, profile_id, company_name, job_title, signal_score, created_at, application_status")
-      .in("profile_id", clientProfileIds)
-      .not("signal_score", "is", null)
-      .lt("signal_score", 60)
-      .lt("created_at", daysAgoIso(5))
-      // Closed and Not Interested jobs are hidden from every next-action queue.
-      .not("application_status", "in", "(rejected,withdrawn,closed,not_interested)")
-
-    const { data: coachRecs } = await supabase
-      .from("coach_job_recommendations")
-      .select("client_profile_id, company_name, job_title")
-      .in("coach_profile_id", actingIds)
-      .in("client_profile_id", clientProfileIds)
+    const poorFit = poorFitRes.data
+    const coachRecs = coachRecsRes.data
     const recKey = (cpid: string, co: string, ti: string) =>
       `${cpid}|${(co || "").toLowerCase().trim()}|${(ti || "").toLowerCase().trim()}`
     const recSet = new Set(
