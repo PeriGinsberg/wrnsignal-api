@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { T, headline, eyebrow, card, selectDark, selectDarkOption } from "../../../../lib/dashboard-theme"
 import { DeliverPanel } from "./DeliverPanel"
+import { CompanyChoices, type CompanyChoice } from "./CompanyChoices"
 import { authFetch, getToken, subjectId, withSubject } from "../authFetch"
 import { IMPORT_FIELDS, type ImportField } from "../../../../lib/network-tracker/import-fields"
 import { resolveImportedName, displayName } from "../../../../lib/network-tracker/parse-name"
@@ -24,7 +25,7 @@ type DryRow = {
   disposition: Disposition
   display: string
   company: string
-  companyAction: "none" | "match_domain" | "match_name" | "create"
+  companyAction: "none" | "match_domain" | "match_name" | "match_alias" | "match_chosen" | "create"
   emailDropped: boolean
   detail: string | null
 }
@@ -33,7 +34,10 @@ type DryRun = {
   rows: DryRow[]
   companiesToCreate: { name: string; domain: string | null }[]
   domainBackfills: { name: string; domain: string | null }[]
+  companyChoices?: CompanyChoice[]
+  aliasesToSave?: { companyName: string; alias: string }[]
 }
+
 type Preview = {
   subject: Subject
   sheets: string[]
@@ -93,6 +97,9 @@ export default function ImportPage() {
   const [err, setErr] = useState<string | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const [confirmed, setConfirmed] = useState(false)
+  // The coach's answer per workbook company that looks like one on the board:
+  // lowercased workbook name -> company id, or "create".
+  const [choices, setChoices] = useState<Record<string, string>>({})
 
   // WHICH CAMPAIGN THIS LIST IS FOR.
   //
@@ -159,7 +166,7 @@ export default function ImportPage() {
   }, [])
 
   const runPreview = useCallback(
-    async (f: File, opts: { sheet?: string; headerRow?: number; mapping?: (ImportField | null)[] } = {}) => {
+    async (f: File, opts: { sheet?: string; headerRow?: number; mapping?: (ImportField | null)[]; choices?: Record<string, string> } = {}) => {
       setBusy(true); setErr(null)
       try {
         const form = new FormData()
@@ -167,6 +174,7 @@ export default function ImportPage() {
         if (opts.sheet) form.append("sheet", opts.sheet)
         if (opts.headerRow != null) form.append("headerRow", String(opts.headerRow))
         if (opts.mapping) form.append("mapping", JSON.stringify(opts.mapping))
+        if (opts.choices) form.append("choices", JSON.stringify(opts.choices))
         const { res, j } = await authForm("/api/network/import/preview", form)
         if (!res.ok || !j?.ok) throw new Error(j?.error || `Preview failed (${res.status})`)
         setPreview(j)
@@ -181,7 +189,7 @@ export default function ImportPage() {
   )
 
   function onPick(f: File | null) {
-    setResult(null); setPreview(null); setErr(null); setConfirmed(false)
+    setResult(null); setPreview(null); setErr(null); setConfirmed(false); setChoices({})
     setFile(f)
     if (f) void runPreview(f)
   }
@@ -195,6 +203,7 @@ export default function ImportPage() {
       form.append("sheet", preview.sheet)
       form.append("headerRow", String(preview.headerRow))
       form.append("mapping", JSON.stringify(mapping))
+      form.append("choices", JSON.stringify(choices))
       if (preview.subject.name) form.append("confirmName", preview.subject.name)
       // Sent only when the coach chose one. Empty means "work it out", which
       // is the most recent open campaign.
@@ -216,7 +225,17 @@ export default function ImportPage() {
   // With no name column every row is skipped as "not enough to file", and an
   // import of 0 reads as success. Usually the header row is wrong.
   const hasNameColumn = mapping.some((m) => m === "first_name" || m === "last_name" || m === "name")
-  const canCommit = Boolean(dry) && hasNameColumn && (!isCoachView || confirmed) && !busy
+  const unanswered = (dry?.companyChoices ?? []).filter((q) => q.choice === null)
+  const canCommit = Boolean(dry) && hasNameColumn && unanswered.length === 0 && (!isCoachView || confirmed) && !busy
+
+  // One answer re-checks the import, so the counts and the rows below show
+  // what the answer does before anything is written.
+  function answer(name: string, value: string) {
+    if (!file || !preview) return
+    const next = { ...choices, [name.trim().toLowerCase()]: value }
+    setChoices(next)
+    void runPreview(file, { sheet: preview.sheet, headerRow: preview.headerRow, mapping, choices: next })
+  }
 
   return (
     <main style={{ padding: "24px", maxWidth: 1100, margin: "0 auto" }}>
@@ -370,7 +389,7 @@ export default function ImportPage() {
           {/* dry run */}
           {!dry && (
             <div style={{ marginTop: 20, display: "flex", gap: 12, alignItems: "center" }}>
-              <button onClick={() => file && runPreview(file, { sheet: preview.sheet, headerRow: preview.headerRow, mapping })} disabled={busy} style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}>
+              <button onClick={() => file && runPreview(file, { sheet: preview.sheet, headerRow: preview.headerRow, mapping, choices })} disabled={busy} style={{ ...primaryBtn, opacity: busy ? 0.6 : 1 }}>
                 {busy ? "Checking…" : "Check this import"}
               </button>
               <span style={{ color: T.DIM, fontSize: 12 }}>Reads the board and shows what would happen. Writes nothing.</span>
@@ -379,6 +398,10 @@ export default function ImportPage() {
 
           {dry && (
             <>
+              {(dry.companyChoices?.length ?? 0) > 0 && (
+                <CompanyChoices questions={dry.companyChoices!} boardName={boardName} busy={busy} onAnswer={answer} />
+              )}
+
               <div style={{ ...eyebrow, color: T.MUTED, marginTop: 24, marginBottom: 10 }}>What this import would do</div>
               <div style={{ ...card, padding: 16 }}>
                 <div style={{ fontSize: 15, fontWeight: 900, color: T.TEXT }}>
@@ -396,6 +419,11 @@ export default function ImportPage() {
                     ? <li>Relationship: <strong>affinity</strong> for alums, <strong>recruiter</strong> for the Recruiter message set, otherwise <strong>cold</strong>. Stage <strong>identified</strong>.</li>
                     : <li>Every new contact gets relationship <strong>cold</strong>, stage <strong>identified</strong>, priority blank.</li>}
                 </ul>
+                {(dry.aliasesToSave?.length ?? 0) > 0 && (
+                  <div style={{ color: T.MUTED, fontSize: 12.5, marginTop: 8 }}>
+                    Remembered for next time: {dry.aliasesToSave!.map((a) => `"${a.alias}" is ${a.companyName}`).join("; ")}
+                  </div>
+                )}
                 {dry.companiesToCreate.length > 0 && (
                   <div style={{ color: T.MUTED, fontSize: 12.5, marginTop: 8 }}>
                     New companies: {dry.companiesToCreate.map((c) => c.name + (c.domain ? ` (${c.domain})` : "")).join(", ")}
@@ -459,6 +487,11 @@ export default function ImportPage() {
                 </button>
                 <span style={{ color: T.DIM, fontSize: 12 }}>Existing contacts are never overwritten.</span>
               </div>
+              {unanswered.length > 0 && (
+                <div style={{ marginTop: 10, color: T.WRN_ORANGE, fontSize: 13 }} data-testid="choices-pending">
+                  Import is off until you choose Match or Create new for {unanswered.length === 1 ? "1 company" : `${unanswered.length} companies`} above.
+                </div>
+              )}
               {!hasNameColumn && (
                 <div style={{ marginTop: 10, color: T.WRN_ORANGE, fontSize: 13 }}>
                   Import is off: no column is mapped to First name, Last name or Name, so every row would be skipped. Check that the Header row above is the row with your column names, then map a name column.

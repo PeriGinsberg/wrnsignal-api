@@ -32,7 +32,7 @@ import { resolveRequestScope } from "@/lib/collab/scope"
 import { parseFile, detectHeaderRow, dataRows, MAX_ROWS } from "@/lib/network-tracker/import-parse"
 import { guessMapping, type ImportField } from "@/lib/network-tracker/import-fields"
 import { buildSourceRows, loadBoardState, loadSubjectName } from "@/lib/network-tracker/import-load"
-import { preferredChannelFor, resolveImport } from "@/lib/network-tracker/import-resolve"
+import { preferredChannelFor, readChoices, resolveImport } from "@/lib/network-tracker/import-resolve"
 import { readClientWorkbook } from "@/lib/network-tracker/client-workbook-load"
 import { validateWorkbook } from "@/lib/network-tracker/client-workbook"
 
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
         return withCorsJson(req, { ok: false, error: "Bad mapping." }, 400)
       }
       const board = await loadBoardState(supabase, scope.subjectId)
-      const resolved = resolveImport({ rows: buildSourceRows(rows, mapping, headerRow), ...board })
+      const resolved = resolveImport({ rows: buildSourceRows(rows, mapping, headerRow), ...board, choices: readChoices(form) })
       dryRun = {
         summary: resolved.summary,
         // Every row, so the coach can scroll the skips rather than trust a count.
@@ -125,6 +125,10 @@ export async function POST(req: NextRequest) {
         })),
         companiesToCreate: resolved.companiesToCreate.map((c) => ({ name: c.name, domain: c.domain })),
         domainBackfills: resolved.domainBackfills.map((b) => ({ name: b.name, domain: b.domain })),
+        // Workbook companies that look like one on the board. The coach
+        // answers each once; the answers come back as `choices`.
+        companyChoices: resolved.companyChoices,
+        aliasesToSave: resolved.aliasesToSave.map((a) => ({ companyName: a.companyName, alias: a.alias })),
       }
     }
 

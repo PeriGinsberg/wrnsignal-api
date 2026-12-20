@@ -7,6 +7,8 @@
 //
 // See docs/network-tracker/coach-contacts-import.md.
 
+import { similarCompanyName } from "./company-similarity"
+
 export type Disposition =
   | "create"
   | "skip_duplicate_email"
@@ -15,7 +17,14 @@ export type Disposition =
   | "skip_invalid"
 
 /** A company as it exists on the board today. */
-export type ExistingCompany = { id: string; name: string; domain: string | null }
+export type ExistingCompany = {
+  id: string
+  name: string
+  domain: string | null
+  /** Other names this company goes by on this board: workbook names a coach
+   *  matched to it once, so later imports match them without asking. */
+  aliases?: string[] | null
+}
 /** A contact as it exists on the board today. */
 export type ExistingContact = {
   first_name: string
@@ -96,7 +105,22 @@ export function preferredChannelFor(raw: string | undefined): "email" | "linkedi
 
 /** How a row's company was resolved. `ref` is an existing id, or `new:<key>`
  *  for a company this import will create — commit swaps it for the real id. */
-export type CompanyAction = "none" | "match_domain" | "match_name" | "create"
+export type CompanyAction = "none" | "match_domain" | "match_name" | "match_alias" | "match_chosen" | "create"
+
+/** A workbook company that is not on the board by name but looks like one that
+ *  is. The coach answers once per name: match it, or create it. */
+export type CompanySuggestion = { id: string; name: string; reason: "name" | "domain" | "name_and_domain" }
+export type CompanyChoice = {
+  name: string // as the workbook spells it
+  rows: number
+  suggestions: CompanySuggestion[]
+  /** The coach's answer: an existing company id, "create", or null (not yet). */
+  choice: string | null
+}
+/** The coach's answers, keyed by the workbook name lowercased. */
+export type CompanyChoices = Record<string, string>
+/** A workbook name to remember on a company the coach matched it to. */
+export type AliasToSave = { id: string; companyName: string; alias: string }
 
 export type CompanyPlan = {
   key: string // `new:<k>` correlation key
@@ -144,6 +168,8 @@ export type ResolveResult = {
   rows: ResolvedRow[]
   companiesToCreate: CompanyPlan[]
   domainBackfills: DomainBackfill[]
+  companyChoices: CompanyChoice[]
+  aliasesToSave: AliasToSave[]
   summary: {
     total: number
     create: number
@@ -155,6 +181,8 @@ export type ResolveResult = {
     companiesMatched: number
     companiesCreated: number
     domainsBackfilled: number
+    /** Workbook company names still waiting for the coach's answer. Commit refuses while > 0. */
+    needsChoice: number
   }
 }
 
@@ -209,6 +237,21 @@ export function sameCompanyName(a: string, b: string): boolean {
   return x.every((w) => longer.has(w))
 }
 
+/** The coach's company answers from a preview or commit form (`choices`, JSON
+ *  of lowercased workbook name -> company id or "create"). Junk reads as none. */
+export function readChoices(form: { get(name: string): unknown }): CompanyChoices {
+  try {
+    const raw = JSON.parse(String(form.get("choices") ?? "{}"))
+    const out: CompanyChoices = {}
+    if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+      for (const [k, v] of Object.entries(raw)) if (typeof v === "string" && v) out[lc(k)] = v
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
 /**
  * Resolve a whole file at once.
  *
@@ -221,17 +264,68 @@ export function resolveImport(args: {
   rows: SourceRow[]
   companies: ExistingCompany[]
   contacts: ExistingContact[]
+  /** The coach's answers to companyChoices, from the preview. */
+  choices?: CompanyChoices
 }): ResolveResult {
   const { rows, companies, contacts } = args
+  const choices = args.choices ?? {}
 
   // ── existing state, indexed ──
+  const byId = new Map(companies.map((c) => [c.id, c]))
   const byDomain = new Map<string, ExistingCompany>()
   const byName = new Map<string, ExistingCompany>()
+  const byAlias = new Map<string, ExistingCompany>()
+  // Every domain a company is known by: its own, and its contacts' email
+  // domains ("UNC School of Law" has no domain, but its people are @unc.edu).
+  const companiesByDomain = new Map<string, Set<string>>()
+  const knownBy = (d: string | null, id: string) => {
+    if (!d) return
+    if (!companiesByDomain.has(d)) companiesByDomain.set(d, new Set())
+    companiesByDomain.get(d)!.add(id)
+  }
   for (const c of companies) {
     const d = normalizeDomain(c.domain ?? "")
     if (d && !byDomain.has(d)) byDomain.set(d, c)
+    knownBy(d, c.id)
     byName.set(lc(c.name), c)
+    for (const a of c.aliases ?? []) if (lc(a)) byAlias.set(lc(a), c)
   }
+  for (const c of contacts) if (c.company_id && byId.has(c.company_id)) knownBy(normalizeDomain(c.email ?? ""), c.company_id)
+
+  // ── which workbook names need the coach's answer ──
+  // Collected over the whole file first, so a name's suggestions use every
+  // domain its rows carry, and the question is asked once per name.
+  const nameDomains = new Map<string, { name: string; rows: number; domains: Set<string> }>()
+  for (const row of rows) {
+    const name = row.company.trim()
+    if (!name || byName.has(lc(name)) || byAlias.has(lc(name))) continue
+    const entry = nameDomains.get(lc(name)) ?? { name, rows: 0, domains: new Set<string>() }
+    entry.rows++
+    for (const d of [normalizeDomain(row.domain), normalizeDomain(row.email)]) if (d) entry.domains.add(d)
+    nameDomains.set(lc(name), entry)
+  }
+  const companyChoices: CompanyChoice[] = []
+  const choiceFor = new Map<string, CompanyChoice>()
+  for (const [key, entry] of nameDomains) {
+    const viaDomain = new Set<string>()
+    for (const d of entry.domains) for (const id of companiesByDomain.get(d) ?? []) viaDomain.add(id)
+    const suggestions: CompanySuggestion[] = []
+    for (const c of companies) {
+      const byNameToo = similarCompanyName(entry.name, c.name) || (c.aliases ?? []).some((a) => similarCompanyName(entry.name, a))
+      const byDom = viaDomain.has(c.id)
+      if (byNameToo || byDom) suggestions.push({ id: c.id, name: c.name, reason: byNameToo && byDom ? "name_and_domain" : byNameToo ? "name" : "domain" })
+    }
+    if (!suggestions.length) continue
+    const rank = { name_and_domain: 0, name: 1, domain: 2 } as const
+    suggestions.sort((a, b) => rank[a.reason] - rank[b.reason] || a.name.localeCompare(b.name))
+    const raw = choices[key]
+    // An answer naming a company that is not on this board is no answer.
+    const choice = raw === "create" || (raw && byId.has(raw)) ? raw : null
+    const q: CompanyChoice = { name: entry.name, rows: entry.rows, suggestions: suggestions.slice(0, 5), choice }
+    companyChoices.push(q)
+    choiceFor.set(key, q)
+  }
+  const aliases = new Map<string, AliasToSave>() // `${id}|${alias}` -> save
   const existingEmails = new Map<string, ExistingContact>()
   const existingNameKeys = new Set<string>()
   for (const c of contacts) {
@@ -289,15 +383,17 @@ export function resolveImport(args: {
     let companyRef: string | null = null
 
     if (companyName) {
-      // NAME FIRST. The file names the company; a domain only decides when the
-      // names plainly agree ("Arc" and "Arc Worldwide"). A university or a
-      // holding company shares one domain across many departments, and filing
-      // "UNC School of Law" under "UNC-Chapel Hill" because both are unc.edu
-      // put people at the wrong company, or skipped them as a conflict
-      // (Gillian Faski, 2026-12-16 and 12-18).
+      // NAME FIRST, and never a guess. An exact name (or a name the coach
+      // matched before, saved as an alias) matches. A name that only LOOKS
+      // like a company on the board (similar name, shared domain) is a
+      // question for the coach, answered once per name in the preview. A
+      // university shares one domain across many departments, and guessing
+      // filed Gillian Faski's NC State and UNC contacts at the wrong company.
       const hitName = byName.get(lc(companyName))
-      const domainHit = domain ? byDomain.get(domain) : undefined
-      const hitDomain = domainHit && sameCompanyName(companyName, domainHit.name) ? domainHit : undefined
+      const hitAlias = hitName ? undefined : byAlias.get(lc(companyName))
+      const asked = choiceFor.get(lc(companyName))
+      const chosen = asked?.choice && asked.choice !== "create" ? byId.get(asked.choice) : undefined
+      const domainHolder = domain ? byDomain.get(domain) : undefined
 
       if (hitName) {
         companyAction = "match_name"
@@ -306,13 +402,19 @@ export function resolveImport(args: {
         // One write to an existing row, reported on its own line. Not when
         // another company already holds that domain: two rows with one domain
         // would make every later domain match a coin toss.
-        if (domain && !normalizeDomain(hitName.domain ?? "") && !domainHit && !backfills.has(hitName.id)) {
+        if (domain && !normalizeDomain(hitName.domain ?? "") && !domainHolder && !backfills.has(hitName.id)) {
           backfills.set(hitName.id, { id: hitName.id, name: hitName.name, domain })
         }
-      } else if (hitDomain) {
-        companyAction = "match_domain"
-        companyRef = hitDomain.id
+      } else if (hitAlias) {
+        companyAction = "match_alias"
+        companyRef = hitAlias.id
         companiesMatched++
+      } else if (chosen) {
+        companyAction = "match_chosen"
+        companyRef = chosen.id
+        companiesMatched++
+        const k = `${chosen.id}|${lc(companyName)}`
+        if (!aliases.has(k)) aliases.set(k, { id: chosen.id, companyName: chosen.name, alias: companyName })
       } else {
         // Not on the board. Has this file already planned it?
         // Same rule as the board: by name, or by domain when the names agree.
@@ -408,7 +510,11 @@ export function resolveImport(args: {
       disposition: "create",
       emailDropped: Boolean(emailRaw) && !emailValid,
       contactMethod: emailRaw && !emailValid ? emailRaw : null,
-      detail: emailRaw && !emailValid ? `"${emailRaw}" is not an email address; left blank.` : null,
+      detail: emailRaw && !emailValid
+        ? `"${emailRaw}" is not an email address; left blank.`
+        : companyName && choiceFor.get(lc(companyName))?.choice === null
+          ? "Company not confirmed yet: match it or create it above."
+          : null,
       insert: {
         first_name: first,
         last_name: last,
@@ -432,6 +538,8 @@ export function resolveImport(args: {
     rows: out,
     companiesToCreate: [...plannedCompanies.values()],
     domainBackfills: [...backfills.values()],
+    companyChoices,
+    aliasesToSave: [...aliases.values()],
     summary: {
       total: rows.length,
       create: count("create"),
@@ -443,6 +551,7 @@ export function resolveImport(args: {
       companiesMatched,
       companiesCreated: plannedCompanies.size,
       domainsBackfilled: backfills.size,
+      needsChoice: companyChoices.filter((q) => q.choice === null).length,
     },
   }
 }
