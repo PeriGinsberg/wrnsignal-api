@@ -29,6 +29,8 @@ export type ContactRequestRow = {
   closed_at: string | null
   closed_by_name: string | null
   contact_id: string | null
+  /** The contact this request was notified with. */
+  contact_name?: string | null
 }
 
 type Fetcher = (url: string, opts?: RequestInit) => Promise<Response>
@@ -187,9 +189,23 @@ export function ContactRequestsBlock({ open, done, error, authFetch, onChanged }
                     <tr key={r.id} style={{ borderTop: `1px solid ${T.BORDER_SOFT}` }}>
                       <Cells r={r} />
                       <td style={{ ...td, whiteSpace: "nowrap", color: T.MUTED }}>
-                        {r.status === "notified"
-                          ? `Notified${r.notified_at ? ` ${day(r.notified_at)}` : ""}`
-                          : `Closed${r.closed_by_name ? ` by ${r.closed_by_name}` : ""}${r.closed_at ? ` ${day(r.closed_at)}` : ""}`}
+                        {r.status === "notified" ? (
+                          <>
+                            {`Notified${r.notified_at ? ` ${day(r.notified_at)}` : ""}`}
+                            {/* Which contact, per request: two jobs at one
+                                company can each have their own. */}
+                            {r.contact_id && (
+                              <>
+                                {": "}
+                                <a href={rowHref(r)} style={{ color: T.INK_LINK, textDecoration: "none" }} data-testid="request-contact-link">
+                                  {r.contact_name || "the contact"}
+                                </a>
+                              </>
+                            )}
+                          </>
+                        ) : (
+                          `Closed${r.closed_by_name ? ` by ${r.closed_by_name}` : ""}${r.closed_at ? ` ${day(r.closed_at)}` : ""}`
+                        )}
                       </td>
                     </tr>
                   ))}

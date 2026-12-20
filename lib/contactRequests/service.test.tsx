@@ -203,6 +203,43 @@ describe("notifyContactRequest", () => {
     expect(out.ok ? 0 : out.status).toBe(404)
   })
 
+  it("two jobs at one company: each request takes its own contact, email and History entry", async () => {
+    const base = seed()
+    const db = makeFake(seed({
+      signal_applications: [...base.signal_applications, { id: "app-4", profile_id: CLIENT, job_title: "Brand Manager", company_name: "Globex", company_id: "co-1" }],
+      network_contacts: [...base.network_contacts, { id: "ct-3", client_profile_id: CLIENT, company_id: "co-1", first_name: "Dana", last_name: "Ruiz" }],
+    }))
+    const a = await createContactRequest(db, { clientId: CLIENT, applicationId: "app-1", appUrl: "x" })
+    const b = await createContactRequest(db, { clientId: CLIENT, applicationId: "app-4", appUrl: "x" })
+    if (!a.ok || !b.ok) throw new Error("setup")
+    events.length = 0
+
+    // The panel on a Globex contact lists both, each with its job.
+    const listed = await listForClient(db, { clientId: CLIENT, companyId: "co-1" })
+    expect(listed.requests.filter((r) => r.status === "requested").map((r) => r.job_title).sort()).toEqual(["Brand Manager", "Operations Analyst"])
+
+    const first = await notifyContactRequest(db, { requestId: a.value.request.id, clientId: CLIENT, contactId: "ct-1", actorId: COACH, appUrl: "https://app.test" })
+    expect(first.ok).toBe(true)
+    // The other request is still open.
+    const mid = await listForClient(db, { clientId: CLIENT, companyId: "co-1" })
+    expect(mid.requests.find((r) => r.id === b.value.request.id)?.status).toBe("requested")
+
+    const second = await notifyContactRequest(db, { requestId: b.value.request.id, clientId: CLIENT, contactId: "ct-3", actorId: COACH, appUrl: "https://app.test" })
+    expect(second.ok).toBe(true)
+
+    const after = await listForClient(db, { clientId: CLIENT, companyId: "co-1" })
+    const byJob = Object.fromEntries(after.requests.map((r) => [r.job_title, [r.status, r.contact_id, r.contact_name, r.message_action_id]]))
+    expect(byJob).toEqual({
+      "Operations Analyst": ["notified", "ct-1", "Pat Lee", "na-1"],
+      "Brand Manager": ["notified", "ct-3", "Dana Ruiz", null],
+    })
+    expect(sentToClient.map((e) => [e.jobTitle, e.contactName])).toEqual([["Operations Analyst", "Pat Lee"], ["Brand Manager", "Dana Ruiz"]])
+    expect(events.map((e) => [e.eventType, e.context.title, e.context.contact])).toEqual([
+      ["contact_request_fulfilled", "Operations Analyst", "Pat Lee"],
+      ["contact_request_fulfilled", "Brand Manager", "Dana Ruiz"],
+    ])
+  })
+
   it("puts the request back when the email fails", async () => {
     const { db, id } = await withRequest()
     clientEmailFails = true
