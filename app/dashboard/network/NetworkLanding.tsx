@@ -32,6 +32,7 @@ import { dueOf, type Contact } from "./contacts/ContactRow"
 import { ContactCard } from "./contacts/ContactCard"
 import { sortForAttention, attentionRank, BAND_LABELS, sortBySegment, segmentKey, segmentOptions, NO_SEGMENT_LABEL, sortByCompany, NO_COMPANY_LABEL, type AttentionRank } from "./contacts/contactOrder"
 import { matchesQuery } from "./contacts/search"
+import { SearchBox } from "./contacts/SearchBox"
 import { inActivityWindow, ACTIVITY_LABELS, type ActivityWindow } from "./contacts/activityWindow"
 import { EmptyCompanyStrip, type EmptyCompany } from "./EmptyCompanyStrip"
 import { CampaignBriefPanel } from "./CampaignBriefPanel"
@@ -583,15 +584,7 @@ function ContactsInner() {
           <span style={{ position: "absolute", left: 14, display: "flex", pointerEvents: "none" }}>
             <SearchIcon size={19} />
           </span>
-          <input
-            type="search"
-            value={fQuery}
-            onChange={(e) => setFQuery(e.target.value)}
-            placeholder="Search by name, company, title"
-            aria-label="Search contacts"
-            data-testid="contacts-search"
-            style={searchStyle}
-          />
+          <SearchBox value={fQuery} onCommit={setFQuery} style={searchStyle} />
           </span>
           <select
             value={fStage}
