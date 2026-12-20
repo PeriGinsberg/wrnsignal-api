@@ -213,7 +213,10 @@ export default function ImportPage() {
   const nameColIndex = mapping.indexOf("name")
   const showSplit = nameColIndex >= 0 && mapping.indexOf("first_name") < 0 && mapping.indexOf("last_name") < 0
   const dry = preview?.dryRun ?? null
-  const canCommit = Boolean(dry) && (!isCoachView || confirmed) && !busy
+  // With no name column every row is skipped as "not enough to file", and an
+  // import of 0 reads as success. Usually the header row is wrong.
+  const hasNameColumn = mapping.some((m) => m === "first_name" || m === "last_name" || m === "name")
+  const canCommit = Boolean(dry) && hasNameColumn && (!isCoachView || confirmed) && !busy
 
   return (
     <main style={{ padding: "24px", maxWidth: 1100, margin: "0 auto" }}>
@@ -456,6 +459,11 @@ export default function ImportPage() {
                 </button>
                 <span style={{ color: T.DIM, fontSize: 12 }}>Existing contacts are never overwritten.</span>
               </div>
+              {!hasNameColumn && (
+                <div style={{ marginTop: 10, color: T.WRN_ORANGE, fontSize: 13 }}>
+                  Import is off: no column is mapped to First name, Last name or Name, so every row would be skipped. Check that the Header row above is the row with your column names, then map a name column.
+                </div>
+              )}
             </>
           )}
         </div>

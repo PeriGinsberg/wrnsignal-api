@@ -7,6 +7,7 @@
 
 import readXlsxFile from "read-excel-file/node"
 import Papa from "papaparse"
+import { guessMapping } from "./import-fields"
 
 export const MAX_ROWS = 1000 // reject bigger files with a clear message (IMPORT.md §1)
 
@@ -54,6 +55,14 @@ export function dataRows(grid: string[][], headerRow: number): string[][] {
 // Header-row detection (IMPORT.md §2): scan the first ~10 rows and pick the one
 // that most looks like headers — many short-text cells, few long sentences, and
 // followed by a similarly-filled row. Never assume row 1.
+//
+// A cell that IS a known column name ("First Name", "Email", "Company") counts
+// far more than any shape signal. Shape alone lost on Jasyn Altchek's
+// workbook: the real header sat over a row with three optional cells blank, so
+// it missed the follow bonus, and a fully-filled alum row further down scored
+// higher. That row became the "header", nothing mapped to a name, and all 51
+// contacts were skipped. Data rows rarely hold column names; a header row is
+// made of them.
 export function detectHeaderRow(grid: string[][]): number {
   const limit = Math.min(10, grid.length)
   let best = 0
@@ -70,7 +79,8 @@ export function detectHeaderRow(grid: string[][]): number {
     const next = grid[i + 1] ?? []
     const nextNonEmpty = next.filter((c) => (c ?? "").trim() !== "").length
     const followBonus = nextNonEmpty >= Math.max(1, nonEmpty - 1) ? 2 : 0
-    const score = shortCells - longCells * 3 + followBonus
+    const knownHeaders = guessMapping(row.map((c) => c ?? "")).filter(Boolean).length
+    const score = shortCells - longCells * 3 + followBonus + knownHeaders * 3
     if (score > bestScore) { bestScore = score; best = i }
   }
   return best
