@@ -716,8 +716,6 @@ export async function GET(req: NextRequest) {
 
     const aiProfileIds: string[] = []          // Active + Inactive
     const aiaProfileIds: string[] = []         // Active + Inactive + Archived
-    const aiAppIds: string[] = []              // app IDs for A+I scope
-    const aiaAppIds: string[] = []             // app IDs for A+I+A scope
     let activeProspectsCount = 0
     let activeClientsCount = 0
     for (const c of clientCards) {
@@ -732,124 +730,34 @@ export async function GET(req: NextRequest) {
       // Commit 3 / FRD §6.3.
       if (c.client_profile_id && (ls === "Active" || ls === "Inactive")) {
         aiProfileIds.push(c.client_profile_id)
-        aiAppIds.push(...c._appIds)
       }
       if (c.client_profile_id && (ls === "Active" || ls === "Inactive" || ls === "Archived")) {
         aiaProfileIds.push(c.client_profile_id)
-        aiaAppIds.push(...c._appIds)
       }
     }
 
-    // Total Applications: A+I scope, created within the active window
-    // (or all-time when windowSince is null).
+    // The three counted tiles, in the database (coach_home_metric_tiles,
+    // migration 20261230). This used to read every status-history row for every
+    // application on the roster, twice: about 44 calls and the slowest, least
+    // predictable phase of the page. The function applies the same rules,
+    // including the fallback for applications with no history row.
     let totalApplications = 0
-    if (aiProfileIds.length > 0) {
-      let q = supabase
-        .from("signal_applications")
-        .select("id", { count: "exact", head: true })
-        .in("profile_id", aiProfileIds)
-      if (windowSince) q = q.gte("created_at", windowSince)
-      const { count } = await q
-      totalApplications = count ?? 0
-    }
-
-    // Status-history rows (within the active window) for both scopes.
-    //
-    // Through fetchInChunks, which is doing three jobs here that the previous
-    // single `.in()` did none of: it chunks the id list so a scope of nine
-    // hundred application ids does not build a URL long enough to be rejected,
-    // it pages so a scope with more than a thousand history rows is not
-    // silently truncated into a wrong metric, and it issues the chunks
-    // together instead of one after another.
-    //
-    // Ordered by id, the table's own key, rather than by application_id: a
-    // non-unique sort column does not give pages a stable boundary, so rows
-    // land in two pages or in none. That would have been a quiet way to
-    // miscount exactly the coaches with the most history.
-    async function transitionedAppIds(scopeAppIds: string[], toStatus: string): Promise<Set<string>> {
-      if (scopeAppIds.length === 0) return new Set()
-      const rows = await fetchInChunks<{ id: string; application_id: string }>(scopeAppIds, (chunk) => {
-        let q = supabase
-          .from("signal_applications_status_history")
-          .select("id, application_id")
-          .in("application_id", chunk)
-          .eq("to_status", toStatus)
-        if (windowSince) q = q.gte("changed_at", windowSince)
-        return q.order("id", { ascending: true })
+    let totalInterviewing = 0
+    let totalOffers = 0
+    if (aiProfileIds.length > 0 || aiaProfileIds.length > 0) {
+      const { data: tiles, error: tilesErr } = await supabase.rpc("coach_home_metric_tiles", {
+        p_ai_profile_ids: aiProfileIds,
+        p_aia_profile_ids: aiaProfileIds,
+        p_since: windowSince,
       })
-      return new Set(rows.map((r) => r.application_id))
+      if (tilesErr) throw new Error(`Metric tiles failed: ${tilesErr.message}`)
+      const row = (Array.isArray(tiles) ? tiles[0] : tiles) as
+        | { total_applications: number; total_interviewing: number; total_offers: number }
+        | undefined
+      totalApplications = row?.total_applications ?? 0
+      totalInterviewing = row?.total_interviewing ?? 0
+      totalOffers = row?.total_offers ?? 0
     }
-
-    // For the fallback path (apps with no history row), we also need the
-    // set of apps that have ANY history row, so we know which apps to
-    // fall back on.
-    async function appsWithAnyHistory(scopeAppIds: string[]): Promise<Set<string>> {
-      if (scopeAppIds.length === 0) return new Set()
-      const rows = await fetchInChunks<{ id: string; application_id: string }>(scopeAppIds, (chunk) =>
-        supabase
-          .from("signal_applications_status_history")
-          .select("id, application_id")
-          .in("application_id", chunk)
-          .order("id", { ascending: true })
-      )
-      return new Set(rows.map((r) => r.application_id))
-    }
-
-    // Apps in A+I scope with current status + created_at for the fallback.
-    // Reused for the "currently at status X with no history" branch.
-    const appsByScope: Record<string, Array<{ id: string; application_status: string; created_at: string }>> = {
-      ai: [],
-      aia: [],
-    }
-    // Built from the rows the card phase already read, not re-fetched. These
-    // were two more queries over the same nine hundred applications, selecting
-    // the same three columns that appRows already holds, so the round trips
-    // bought nothing at all. Every id here came from _appIds, which came from
-    // appRows, so every lookup resolves.
-    const appById = new Map(appRows.map((a) => [a.id, a]))
-    const scopeRows = (scopeIds: string[]) =>
-      scopeIds
-        .map((id) => appById.get(id))
-        .filter(Boolean)
-        .map((a) => ({
-          id: a!.id,
-          application_status: a!.application_status,
-          created_at: a!.created_at,
-        }))
-    appsByScope.ai = scopeRows(aiAppIds)
-    appsByScope.aia = scopeRows(aiaAppIds)
-
-    function countWithFallback(
-      apps: Array<{ id: string; application_status: string; created_at: string }>,
-      transitioned: Set<string>,
-      anyHistory: Set<string>,
-      targetStatus: string,
-    ): number {
-      let n = 0
-      for (const a of apps) {
-        if (transitioned.has(a.id)) n++
-        else if (
-          !anyHistory.has(a.id) &&
-          a.application_status === targetStatus &&
-          (windowSince === null || a.created_at >= windowSince)
-        ) n++
-      }
-      return n
-    }
-
-    const [aiInterviewing, aiAnyHistory, aiaOffers, aiaAnyHistory] = await Promise.all([
-      transitionedAppIds(aiAppIds, "interviewing"),
-      appsWithAnyHistory(aiAppIds),
-      transitionedAppIds(aiaAppIds, "offer"),
-      appsWithAnyHistory(aiaAppIds),
-    ])
-
-    const totalInterviewing = countWithFallback(
-      appsByScope.ai, aiInterviewing, aiAnyHistory, "interviewing",
-    )
-    const totalOffers = countWithFallback(
-      appsByScope.aia, aiaOffers, aiaAnyHistory, "offer",
-    )
 
     const avgInterviewRate: number | null =
       totalApplications > 0
