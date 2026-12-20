@@ -46,9 +46,34 @@ check("domain: empty", normalizeDomain(""), null)
 // ── company matching ────────────────────────────────────────────────────────
 {
   const companies: ExistingCompany[] = [{ id: "c1", name: "Arc Worldwide", domain: "arcww.com" }]
-  const r = run([row(2, { company: "Arc", first: "Jon", last: "Britt", domain: "www.arcww.com" })], companies)
-  check("company: domain matches when the names agree (Arc / Arc Worldwide)", [r.rows[0].companyAction, r.rows[0].companyRef], ["match_domain", "c1"])
-  check("company: no create when domain matched", r.companiesToCreate.length, 0)
+  const one = (choices?: Record<string, string>) =>
+    resolveImport({ rows: [row(2, { company: "Arc", first: "Jon", last: "Britt", domain: "www.arcww.com" })], companies, contacts: [], choices })
+  const asked = one()
+  check("suggest: a similar name on the same domain is asked, not matched", asked.companyChoices, [
+    { name: "Arc", rows: 1, suggestions: [{ id: "c1", name: "Arc Worldwide", reason: "name_and_domain" }], choice: null },
+  ])
+  check("suggest: unanswered, the import waits", asked.summary.needsChoice, 1)
+  check("suggest: the row says why", asked.rows[0].detail, "Company not confirmed yet: match it or create it above.")
+  const matched = one({ arc: "c1" })
+  check("suggest: Match files it under the chosen company", [matched.rows[0].companyAction, matched.rows[0].companyRef, matched.summary.needsChoice], ["match_chosen", "c1", 0])
+  check("suggest: and remembers the workbook name on it", matched.aliasesToSave, [{ id: "c1", companyName: "Arc Worldwide", alias: "Arc" }])
+  check("suggest: no company created", matched.companiesToCreate.length, 0)
+  const created = one({ arc: "create" })
+  check("suggest: Create new makes the company and saves no alias", [created.rows[0].companyAction, created.companiesToCreate.map((c) => c.name), created.aliasesToSave], ["create", ["Arc"], []])
+  check("suggest: an answer naming a company not on the board is no answer", one({ arc: "someone-elses-id" }).summary.needsChoice, 1)
+}
+{
+  // Default stays Create new when nothing on the board looks like it.
+  const r = run([row(2, { company: "Globex", first: "Ann", last: "Lee", domain: "globex.com" })], [{ id: "c1", name: "Arc Worldwide", domain: "arcww.com" }])
+  check("suggest: nothing similar, nothing asked", [r.companyChoices, r.summary.needsChoice, r.rows[0].companyAction], [[], 0, "create"])
+}
+{
+  // An alias saved by an earlier import matches on its own, case-insensitively.
+  const r = run(
+    [row(2, { company: "arc", first: "Jon", last: "Britt" })],
+    [{ id: "c1", name: "Arc Worldwide", domain: "arcww.com", aliases: ["Arc"] }],
+  )
+  check("alias: matches without asking", [r.rows[0].companyAction, r.rows[0].companyRef, r.companyChoices, r.aliasesToSave], ["match_alias", "c1", [], []])
 }
 {
   const companies: ExistingCompany[] = [{ id: "c1", name: "Barkley OKRP", domain: null }]
@@ -66,31 +91,64 @@ check("domain: empty", normalizeDomain(""), null)
   check("company: no backfill of a domain another company holds", r.domainBackfills, [])
 }
 {
-  // Gillian Faski's board, 2026-12-16: "NC State University" (no domain) and
-  // "NC State LIVE" (ncsu.edu). Her rows said NC State University, ncsu.edu, and
-  // were skipped as a conflict.
+  // Gillian Faski's board as it is in prod (2026-12-20), and the names her
+  // workbooks used. Contacts carry the board's email domains: the law school
+  // has no domain of its own, but its people are @unc.edu.
   const companies: ExistingCompany[] = [
-    { id: "nc1", name: "NC State University", domain: null },
-    { id: "nc2", name: "NC State LIVE", domain: "ncsu.edu" },
+    { id: "nc-live", name: "NC State LIVE", domain: "ncsu.edu" },
+    { id: "nc-u", name: "NC State University", domain: null },
+    { id: "ncsu", name: "North Carolina State University", domain: null },
     { id: "unc", name: "UNC-Chapel Hill", domain: "unc.edu" },
+    { id: "unc-law", name: "University of North Carolina at Chapel Hill - School of Law", domain: null },
+    { id: "unc-health", name: "UNC Health", domain: null },
   ]
-  const r = run([
-    row(2, { company: "NC State University", first: "Debbie", last: "Acker", domain: "ncsu.edu" }),
-    // 2026-12-18: a department on the university's domain went to NC State LIVE.
-    row(3, { company: "NC State Shelton Leadership Center", first: "Tiffany", last: "McLean", domain: "ncsu.edu" }),
-    row(4, { company: "UNC School of Law", first: "Kelly", last: "Kirby", domain: "unc.edu" }),
-    row(5, { company: "UNC School of Law", first: "Kaela", last: "Inman", domain: "unc.edu" }),
-    row(6, { company: "NC State Poole College", first: "Ann", last: "Lee", domain: "ncsu.edu" }),
-  ], companies)
-  check("shared domain: every row is created", dispositions(r), ["create", "create", "create", "create", "create"])
-  check("shared domain: the named company wins", r.rows[0].companyRef, "nc1")
-  check(
-    "shared domain: a department is its own company, not the domain's",
-    r.companiesToCreate.map((c) => [c.name, c.domain]),
-    [["NC State Shelton Leadership Center", "ncsu.edu"], ["UNC School of Law", "unc.edu"], ["NC State Poole College", "ncsu.edu"]],
-  )
-  check("shared domain: two law-school rows share one new company", r.rows[3].companyRef, r.rows[2].companyRef)
-  check("shared domain: two departments on one domain stay apart", r.rows[4].companyRef === r.rows[1].companyRef, false)
+  const contacts: ExistingContact[] = [
+    { first_name: "Debbie", last_name: "Acker", company_id: "ncsu", email: "dlreno@ncsu.edu" },
+    { first_name: "Kelly", last_name: "Kirby", company_id: "unc-law", email: "Kelly_Kirby@unc.edu" },
+  ]
+  const rows = [
+    row(2, { company: "NC State University", first: "Liza", last: "Green", email: "lwgreen@ncsu.edu", domain: "ncsu.edu" }),
+    row(3, { company: "NC State Shelton Leadership Center", first: "Tiffany", last: "McLean", email: "tiffany_mclean@ncsu.edu", domain: "ncsu.edu" }),
+    row(4, { company: "UNC School of Law", first: "Kaela", last: "Inman", email: "kaela.inman@unc.edu", domain: "unc.edu" }),
+    row(5, { company: "UNC School of Law", first: "Sam", last: "Okafor", email: "sam.okafor@unc.edu", domain: "unc.edu" }),
+    row(6, { company: "UNC Chapel Hill", first: "Shea", last: "Fitzgerald", email: "shea@unc.edu", domain: "unc.edu" }),
+    row(7, { company: "U of North Carolina Health", first: "Roc", last: "Johnson" }),
+  ]
+  const ask = resolveImport({ rows, companies, contacts })
+  const q = Object.fromEntries(ask.companyChoices.map((c) => [c.name, c.suggestions.map((x) => `${x.id}:${x.reason}`)]))
+  check("gillian: an exact name is not asked", "NC State University" in q, false)
+  check("gillian: NC State University matches by name, no guess", [ask.rows[0].companyAction, ask.rows[0].companyRef], ["match_name", "nc-u"])
+  check("gillian: a department on ncsu.edu is asked, every NC State company that shares the domain suggested",
+    q["NC State Shelton Leadership Center"], ["nc-live:domain", "ncsu:domain"])
+  check("gillian: UNC School of Law suggests the law school first (name and domain), then UNC-Chapel Hill (domain)",
+    q["UNC School of Law"], ["unc-law:name_and_domain", "unc:domain"])
+  check("gillian: asked once for two rows", ask.companyChoices.find((c) => c.name === "UNC School of Law")?.rows, 2)
+  check("gillian: UNC Chapel Hill suggests UNC-Chapel Hill first", q["UNC Chapel Hill"][0], "unc:name_and_domain")
+  check("gillian: 'U of North Carolina Health' suggests UNC Health", q["U of North Carolina Health"], ["unc-health:name"])
+  check("gillian: four names wait for an answer", ask.summary.needsChoice, 4)
+
+  const answered = resolveImport({ rows, companies, contacts, choices: {
+    "nc state shelton leadership center": "create",
+    "unc school of law": "unc-law",
+    "unc chapel hill": "unc",
+    "u of north carolina health": "unc-health",
+  } })
+  check("gillian: answered, nothing waits", answered.summary.needsChoice, 0)
+  check("gillian: Shelton Center created on its own", answered.companiesToCreate.map((c) => [c.name, c.domain]), [["NC State Shelton Leadership Center", "ncsu.edu"]])
+  check("gillian: both law-school rows go to the law school", [answered.rows[2].companyRef, answered.rows[3].companyRef], ["unc-law", "unc-law"])
+  check("gillian: each chosen name saved once as an alias", answered.aliasesToSave, [
+    { id: "unc-law", companyName: "University of North Carolina at Chapel Hill - School of Law", alias: "UNC School of Law" },
+    { id: "unc", companyName: "UNC-Chapel Hill", alias: "UNC Chapel Hill" },
+    { id: "unc-health", companyName: "UNC Health", alias: "U of North Carolina Health" },
+  ])
+
+  // Next import: the saved aliases answer for themselves.
+  const withAliases = companies.map((c) => ({
+    ...c, aliases: answered.aliasesToSave.filter((a) => a.id === c.id).map((a) => a.alias),
+  }))
+  const next = resolveImport({ rows, companies: withAliases, contacts, choices: { "nc state shelton leadership center": "create" } })
+  check("gillian: next import asks nothing it already knows", [next.summary.needsChoice, next.rows.slice(2, 6).map((r) => r.companyAction)],
+    [0, ["match_alias", "match_alias", "match_alias", "match_alias"]])
 }
 check("names agree: Brookview House / Brookview House, Inc.", sameCompanyName("Brookview House", "Brookview House, Inc."), true)
 check("names agree: Live Nation / Live Nation Entertainment", sameCompanyName("Live Nation", "Live Nation Entertainment"), true)
@@ -224,6 +282,7 @@ check(
     companiesMatched: 1,
     companiesCreated: 1,
     domainsBackfilled: 0,
+    needsChoice: 0,
   })
 }
 

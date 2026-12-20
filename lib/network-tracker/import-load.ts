@@ -63,7 +63,7 @@ export async function loadBoardState(
   subjectId: string,
 ): Promise<{ companies: ExistingCompany[]; contacts: ExistingContact[] }> {
   const [{ data: companies, error: coErr }, { data: contacts, error: cErr }] = await Promise.all([
-    supabase.from("network_companies").select("id, name, domain").eq("client_profile_id", subjectId),
+    supabase.from("network_companies").select("id, name, domain, aliases").eq("client_profile_id", subjectId),
     supabase.from("network_contacts").select("first_name, last_name, company_id, email").eq("client_profile_id", subjectId),
   ])
   // A failed read must not read as an empty board: that would turn every

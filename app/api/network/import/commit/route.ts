@@ -27,7 +27,7 @@ import { sourceHash } from "@/lib/networking-plan/job"
 import { resolveBriefId } from "@/lib/briefs/resolve"
 import { matchOrCreateCompany } from "@/lib/network-tracker/company"
 import { buildSourceRows, loadBoardState, loadSubjectName } from "@/lib/network-tracker/import-load"
-import { resolveImport } from "@/lib/network-tracker/import-resolve"
+import { readChoices, resolveImport, type AliasToSave } from "@/lib/network-tracker/import-resolve"
 import type { ImportField } from "@/lib/network-tracker/import-fields"
 import { readClientWorkbook, saveClientWorkbookLibrary } from "@/lib/network-tracker/client-workbook-load"
 
@@ -97,7 +97,18 @@ export async function POST(req: NextRequest) {
     const resolved = resolveImport({
       rows: buildSourceRows(rows, mapping, Number.isFinite(headerRow) ? headerRow : 0),
       ...board,
+      choices: readChoices(form),
     })
+    // A company that only looks like one on the board is the coach's call, made
+    // in the preview. Refused before anything is written if one is unanswered,
+    // which also catches a company added to the board since the preview.
+    if (resolved.summary.needsChoice > 0) {
+      const names = resolved.companyChoices.filter((q) => q.choice === null).map((q) => q.name)
+      return withCorsJson(req, {
+        ok: false,
+        error: `Choose Match or Create new for ${names.length === 1 ? "this company" : "these companies"} first: ${names.join(", ")}. Nothing was changed.`,
+      }, 409)
+    }
 
     // ── 1. companies this file introduces ──
     const attribution = createdBy(scope)
@@ -118,6 +129,24 @@ export async function POST(req: NextRequest) {
         .is("domain", null) // never overwrite a domain someone already set
       if (error) console.warn("[import/commit] domain backfill failed:", b.name, error.message)
       else domainsBackfilled++
+    }
+
+    // ── 2b. the workbook's name, remembered on a company the coach matched ──
+    // So the next import matches it without asking. Best effort: the contacts
+    // are filed correctly either way.
+    let aliasesSaved = 0
+    for (const [id, names] of groupAliases(resolved.aliasesToSave)) {
+      const current = board.companies.find((c) => c.id === id)?.aliases ?? []
+      const have = new Set(current.map((a) => a.trim().toLowerCase()))
+      const add = names.filter((n) => !have.has(n.trim().toLowerCase()))
+      if (!add.length) continue
+      const { error } = await supabase
+        .from("network_companies")
+        .update({ aliases: [...current, ...add] })
+        .eq("id", id)
+        .eq("client_profile_id", scope.subjectId)
+      if (error) console.warn("[import/commit] alias not saved:", id, error.message)
+      else aliasesSaved += add.length
     }
 
     // ── 3. contacts ──
@@ -248,7 +277,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       subject: { id: String(scope.subjectId), name: subjectName, isCoachView: scope.actorRole === "coach" },
       imported,
-      summary: { ...resolved.summary, domainsBackfilled },
+      summary: { ...resolved.summary, domainsBackfilled, aliasesSaved },
       companiesCreated: resolved.companiesToCreate.map((c) => ({ name: c.name, domain: c.domain })),
       domainBackfills: resolved.domainBackfills.map((b) => ({ name: b.name, domain: b.domain })),
       skipped: resolved.rows
@@ -324,4 +353,10 @@ async function savePlanSource(
   // CHECKED, not assumed. The first version of this did not look at the
   // error, which is how a save that never happened looked like one that had.
   if (error) throw new Error(`networking_plan_sources upsert failed: ${error.message}`)
+}
+
+function groupAliases(list: AliasToSave[]): Map<string, string[]> {
+  const out = new Map<string, string[]>()
+  for (const a of list) out.set(a.id, [...(out.get(a.id) ?? []), a.alias])
+  return out
 }
