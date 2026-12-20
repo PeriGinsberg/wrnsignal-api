@@ -209,54 +209,6 @@ function calendarBetaAllowlist(): string[] {
     .filter((s) => CALENDAR_BETA_UUID_RE.test(s))
 }
 
-/**
- * Read every row matching an `IN (...)` filter, chunking the id list and paging
- * the results.
- *
- * Two silent truncations to defend against, and both bite hardest on the
- * accounts with the most data. PostgREST caps a response at a thousand rows and
- * says nothing when it does, so an unpaged read quietly loses a busy coach's
- * later applications. And an `.in()` list goes into the query string, so a few
- * thousand ids build a URL something in the middle will reject.
- *
- * `build` is a factory rather than a builder because a Supabase query builder is
- * single-use: it has to be rebuilt for every chunk and every page. It must set
- * its own `.order()`, or the pages do not partition the set and rows are both
- * duplicated and skipped.
- */
-async function fetchInChunks<T>(ids: string[], build: (chunk: string[]) => any): Promise<T[]> {
-  const ID_CHUNK = 200
-  const PAGE = 1000
-  // Chunks are independent, so they go out together. Walking them one at a
-  // time was measured at 1.7s for 920 application ids: five round trips where
-  // one would do. Bounded rather than unbounded so a very large id set cannot
-  // open an unreasonable number of sockets at once.
-  const CHUNK_CONCURRENCY = 6
-
-  const chunks: string[][] = []
-  for (let i = 0; i < ids.length; i += ID_CHUNK) chunks.push(ids.slice(i, i + ID_CHUNK))
-
-  // Pagination stays sequential WITHIN a chunk: there is no way to know how
-  // many pages a chunk has until a short one comes back.
-  const readChunk = async (chunk: string[]): Promise<T[]> => {
-    const rows: T[] = []
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await build(chunk).range(from, from + PAGE - 1)
-      if (error) throw new Error(`Batched read failed: ${error.message}`)
-      const page = (data ?? []) as T[]
-      rows.push(...page)
-      if (page.length < PAGE) return rows
-    }
-  }
-
-  const out: T[] = []
-  for (let i = 0; i < chunks.length; i += CHUNK_CONCURRENCY) {
-    const batch = await Promise.all(chunks.slice(i, i + CHUNK_CONCURRENCY).map(readChunk))
-    for (const rows of batch) out.push(...rows)
-  }
-  return out
-}
-
 // ── Optional client-list filter (Phase 2 Item 12, revised) ────────────
 //
 // The coach can drill into the Active Prospects or Active Clients tile from
@@ -325,18 +277,6 @@ export async function GET(req: NextRequest) {
     const relationships = relRows || []
     const clientProfileIds = relationships.map((r) => r.client_profile_id).filter(Boolean) as string[]
 
-    // ── 2. Client profile details ─────────────────────────────────────
-    const profileMap: Record<string, any> = {}
-    if (clientProfileIds.length > 0) {
-      const { data: profs } = await supabase
-        .from("client_profiles")
-        .select("id, user_id, name, email, target_roles")
-        .in("id", clientProfileIds)
-      for (const p of profs || []) profileMap[p.id] = p
-    }
-
-    mark("roster")
-
     // Fall back: when last_viewed_at is null, treat accepted_at as the
     // baseline so "since last visit" doesn't show "all time."
     const visitBaselineByRel = new Map<string, string>()  // rel.id → ISO
@@ -344,171 +284,87 @@ export async function GET(req: NextRequest) {
       visitBaselineByRel.set(r.id, r.last_viewed_at || r.accepted_at || new Date(0).toISOString())
     }
 
-    // ── 3. Per-client stats ───────────────────────────────────────────
+    // ── 2 + 3. Profiles, per-client stats and nightly search, together ─
     //
-    // BATCHED, and that is the whole point of this block's shape. It used to
-    // run four queries per client, sequentially awaited inside a per-client
-    // async function: applications, pending recommendations, status-history
-    // count, then recommendation responses. Twenty-five clients meant a hundred
-    // round trips, four deep, to render one page, and measured against
-    // production it was the difference between eleven seconds and the two the
-    // already-batched client record takes.
+    // The three reads depend only on the roster, so they go out at once.
     //
-    // Now it is four queries total, whatever the roster size, and the per-client
-    // work below is pure computation with no awaits in it.
-    //
-    // THE BASELINE IS THE AWKWARD PART. updates_since_visit compares against
-    // each client's own last-viewed time, so there is no single `.gt()` that
-    // serves every client. The batched queries therefore ask for everything
-    // since the EARLIEST baseline on the roster and each client's own cut is
-    // applied in memory. One client who has never been viewed widens those two
-    // reads to all-time, which is the same total volume the old per-client
-    // query would have fetched for that client, spread across the others; the
-    // pagination in fetchInChunks is what keeps that safe rather than silently
-    // truncated.
-    const earliestBaseline =
-      relationships.length > 0
-        ? [...visitBaselineByRel.values()].sort()[0]
-        : new Date(0).toISOString()
-
-    // A. Applications for every client at once, grouped by owner.
-    type AppRow = { id: string; profile_id: string; application_status: string; created_at: string }
-    const appRows =
-      clientProfileIds.length === 0
-        ? []
-        : await fetchInChunks<AppRow>(clientProfileIds, (chunk) =>
-            supabase
-              .from("signal_applications")
-              .select("id, profile_id, application_status, created_at")
-              .in("profile_id", chunk)
-              .order("id", { ascending: true })
-          )
-    const appsByClient = new Map<string, AppRow[]>()
-    for (const a of appRows) {
-      const list = appsByClient.get(a.profile_id)
-      if (list) list.push(a)
-      else appsByClient.set(a.profile_id, [a])
+    // The per-client numbers are counted in the database
+    // (coach_home_client_stats, migration 20261230). This used to download
+    // every application on the roster, their status history and the
+    // practice's recommendations, then count in memory: 2,200 rows and a
+    // dozen calls on a 127-client roster. The function takes one position per
+    // relationship with a SIGNAL profile, each with its own baseline, so a
+    // client on two acting coaches' rosters is still counted against each
+    // relationship's own last visit.
+    type StatsRow = {
+      idx: number
+      app_count: number
+      applications: number
+      interviewing: number
+      offers: number
+      rejected: number
+      applied_count: number
+      last_activity: string | null
+      new_apps: number
+      status_changes: number
+      pending_recs: number
+      rec_responses: number
     }
+    const statRels = relationships.filter((r) => r.client_profile_id)
+    const profileMap: Record<string, any> = {}
+    const [profileRes, statsRes, nightly] = await Promise.all([
+      clientProfileIds.length > 0
+        ? supabase.from("client_profiles").select("id, user_id, name, email, target_roles").in("id", clientProfileIds)
+        : Promise.resolve({ data: [] as any[] }),
+      statRels.length > 0
+        ? supabase.rpc("coach_home_client_stats", {
+            p_profile_ids: statRels.map((r) => r.client_profile_id),
+            p_baselines: statRels.map((r) => visitBaselineByRel.get(r.id)),
+            p_practice_ids: practiceIds,
+          })
+        : Promise.resolve({ data: [] as StatsRow[], error: null }),
+      nightlySearchClientIds(supabase, clientProfileIds),
+    ])
+    for (const p of profileRes.data || []) profileMap[p.id] = p
+    if (statsRes.error) throw new Error(`Client stats failed: ${statsRes.error.message}`)
+    const statsByRel = new Map<string, StatsRow>()
+    for (const row of (statsRes.data || []) as StatsRow[]) statsByRel.set(statRels[row.idx - 1].id, row)
+    const totalApps = [...statsByRel.values()].reduce((n, r) => n + r.app_count, 0)
 
-    // B. Pending recommendations, counted per client.
-    const pendingRecRows =
-      clientProfileIds.length === 0
-        ? []
-        : await fetchInChunks<{ id: string; client_profile_id: string }>(clientProfileIds, (chunk) =>
-            supabase
-              .from("coach_job_recommendations")
-              .select("id, client_profile_id")
-              .in("coach_profile_id", practiceIds)
-              .in("client_profile_id", chunk)
-              .eq("client_status", "new")
-              .order("id", { ascending: true })
-          )
-    const pendingRecsByClient = new Map<string, number>()
-    for (const r of pendingRecRows) {
-      pendingRecsByClient.set(r.client_profile_id, (pendingRecsByClient.get(r.client_profile_id) ?? 0) + 1)
-    }
-
-    // C. Status changes, keyed by application so each client can apply its own
-    //    baseline to the rows belonging to its own applications.
-    const allAppIds = appRows.map((a) => a.id)
-    const historyRows =
-      allAppIds.length === 0
-        ? []
-        : await fetchInChunks<{ application_id: string; changed_at: string }>(allAppIds, (chunk) =>
-            supabase
-              .from("signal_applications_status_history")
-              .select("application_id, changed_at")
-              .in("application_id", chunk)
-              .gt("changed_at", earliestBaseline)
-              .order("application_id", { ascending: true })
-          )
-    const historyByApp = new Map<string, string[]>()
-    for (const h of historyRows) {
-      const list = historyByApp.get(h.application_id)
-      if (list) list.push(h.changed_at)
-      else historyByApp.set(h.application_id, [h.changed_at])
-    }
-
-    // D. Recommendation responses, same per-client baseline treatment.
-    //    A null client_responded_at never matches a `.gt()`, which is the
-    //    behaviour the per-client query had and the reason unanswered
-    //    recommendations do not count as updates.
-    const responseRows =
-      clientProfileIds.length === 0
-        ? []
-        : await fetchInChunks<{ id: string; client_profile_id: string; client_responded_at: string }>(
-            clientProfileIds,
-            (chunk) =>
-              supabase
-                .from("coach_job_recommendations")
-                .select("id, client_profile_id, client_responded_at")
-                .in("coach_profile_id", practiceIds)
-                .in("client_profile_id", chunk)
-                .gt("client_responded_at", earliestBaseline)
-                .order("id", { ascending: true })
-          )
-    const responsesByClient = new Map<string, string[]>()
-    for (const r of responseRows) {
-      const list = responsesByClient.get(r.client_profile_id)
-      if (list) list.push(r.client_responded_at)
-      else responsesByClient.set(r.client_profile_id, [r.client_responded_at])
-    }
-
-    // D. Which clients the nightly job search includes: one query for all of them.
-    const nightly = await nightlySearchClientIds(supabase, clientProfileIds)
+    mark("roster")
 
     // No awaits past this point: every card is assembled from the reads
     // above, so the roster size costs CPU rather than round trips.
     const clientCards = relationships.map((rel) => {
       // cpid is null for prospect-lifecycle rows (Prospects v0.1 Commit 3 /
-      // FRD §6.3 NULL hardening). Prospects have no apps or recs, so they
-      // simply find nothing in the maps.
+      // FRD §6.3 NULL hardening). Prospects have no apps or recs: all zeros.
       const cpid = rel.client_profile_id as string | null
       const profile = cpid ? profileMap[cpid] : null
-      const baseline = visitBaselineByRel.get(rel.id)!
-
-      const apps = cpid ? appsByClient.get(cpid) ?? [] : []
+      const st = statsByRel.get(rel.id)
 
       // Per-client stats. `pending_recs` was removed Phase 1 (tile) + Phase 2
       // (API surface). attention_level is recomputed below from the same
       // pending-recommendation count, no longer surfaced in stats.
       const stats = {
         // Closed and Not Interested jobs are hidden from the active count.
-        applications: apps.filter((a) => a.application_status !== "closed" && a.application_status !== "not_interested").length,
-        interviewing: apps.filter((a) => a.application_status === "interviewing").length,
+        applications: st?.applications ?? 0,
+        interviewing: st?.interviewing ?? 0,
         // offers + rejected added 2026-05-08 for the redesigned coach
         // landing's per-client mini-cells + top-level metrics aggregation.
-        offers: apps.filter((a) => a.application_status === "offer").length,
-        rejected: apps.filter((a) => a.application_status === "rejected").length,
+        offers: st?.offers ?? 0,
+        rejected: st?.rejected ?? 0,
         interview_rate: 0,
       }
-      const appliedCount = apps.filter((a) =>
-        ["applied", "interviewing", "offer", "rejected", "withdrawn"].includes(a.application_status)
-      ).length
+      const appliedCount = st?.applied_count ?? 0
       stats.interview_rate = appliedCount > 0 ? Math.round((stats.interviewing / appliedCount) * 100) : 0
 
-      const pendingRecsCount = cpid ? pendingRecsByClient.get(cpid) ?? 0 : 0
+      const pendingRecsCount = st?.pending_recs ?? 0
 
-      const lastActivity = apps.map((a) => a.created_at).sort().reverse()[0] || null
+      const lastActivity = st?.last_activity ?? null
 
       // updates_since_visit: status changes + new apps + rec responses since
       // the coach last viewed this client.
-      const appIds = apps.map((a) => a.id)
-
-      let statusChangesCount = 0
-      for (const appId of appIds) {
-        const changes = historyByApp.get(appId)
-        if (!changes) continue
-        for (const changedAt of changes) if (changedAt > baseline) statusChangesCount++
-      }
-
-      const newAppsCount = apps.filter((a) => a.created_at > baseline).length
-
-      const recResponseCount = cpid
-        ? (responsesByClient.get(cpid) ?? []).filter((at) => at > baseline).length
-        : 0
-
-      const updates_since_visit = statusChangesCount + newAppsCount + recResponseCount
+      const updates_since_visit = (st?.status_changes ?? 0) + (st?.new_apps ?? 0) + (st?.rec_responses ?? 0)
 
       // Attention level: same intent as pre-Phase-2 (pending coach recs OR
       // interviewing apps → "medium").
@@ -533,10 +389,7 @@ export async function GET(req: NextRequest) {
         last_activity: lastActivity,
         last_viewed_at: rel.last_viewed_at,
         updates_since_visit,
-        // Internal-only: app IDs feed the 30-day aggregation queries below.
-        // Stripped before response.
-        _appIds: appIds,
-        // user_id reused below for R1 last-login lookup
+        // user_id reused below for R1 last-login lookup. Stripped before response.
         _user_id: profile?.user_id || null,
       }
     })
@@ -557,10 +410,10 @@ export async function GET(req: NextRequest) {
     // below cost it about five seconds in production and it threw all of them
     // away. Coach Home sends no `only` and gets the full response as before.
     if (req.nextUrl.searchParams.get("only") === "clients") {
-      const clients = filterCards(clientCards, req).map(({ _user_id, _appIds, ...rest }) => rest)
+      const clients = filterCards(clientCards, req).map(({ _user_id, ...rest }) => rest)
       mark("total")
       console.log(
-        `[coach-home] ${JSON.stringify({ only: "clients", clients: relationships.length, apps: appRows.length, ...marks })}`
+        `[coach-home] ${JSON.stringify({ only: "clients", clients: relationships.length, apps: totalApps, ...marks })}`
       )
       return withCorsJson(req, {
         ok: true,
@@ -768,15 +621,15 @@ export async function GET(req: NextRequest) {
 
     const filteredCards = filterCards(clientCards, req)
 
-    // Strip internals (_user_id, _appIds) before response.
-    const cleanClients = filteredCards.map(({ _user_id, _appIds, ...rest }) => rest)
+    // Strip internals (_user_id) before response.
+    const cleanClients = filteredCards.map(({ _user_id, ...rest }) => rest)
 
     const firstName = greetingName(coach.name)
 
     mark("total")
     // One line, one request. Grep it out of `vercel logs` with [coach-home].
     console.log(
-      `[coach-home] ${JSON.stringify({ clients: relationships.length, apps: appRows.length, ...marks })}`
+      `[coach-home] ${JSON.stringify({ clients: relationships.length, apps: totalApps, ...marks })}`
     )
 
     return withCorsJson(req, {
