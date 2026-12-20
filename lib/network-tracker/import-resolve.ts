@@ -195,6 +195,20 @@ export function displayFor(first: string, last: string): string {
   return [first.trim(), last.trim()].filter(Boolean).join(" ")
 }
 
+// Words that do not tell one company from another.
+const NAME_NOISE = new Set(["the", "inc", "llc", "ltd", "co", "corp", "corporation", "company", "group", "and", "of"])
+const nameWords = (s: string) => lc(s).split(/[^a-z0-9]+/).filter((w) => w && !NAME_NOISE.has(w))
+
+/** Every word of the shorter name is in the longer one: "Arc" / "Arc Worldwide",
+ *  "Brookview House" / "Brookview House, Inc.". Not "NC State Shelton
+ *  Leadership Center" / "NC State LIVE". */
+export function sameCompanyName(a: string, b: string): boolean {
+  const [x, y] = [nameWords(a), nameWords(b)].sort((p, q) => p.length - q.length)
+  if (!x.length) return false
+  const longer = new Set(y)
+  return x.every((w) => longer.has(w))
+}
+
 /**
  * Resolve a whole file at once.
  *
@@ -275,34 +289,37 @@ export function resolveImport(args: {
     let companyRef: string | null = null
 
     if (companyName) {
-      const hitDomain = domain ? byDomain.get(domain) : undefined
+      // NAME FIRST. The file names the company; a domain only decides when the
+      // names plainly agree ("Arc" and "Arc Worldwide"). A university or a
+      // holding company shares one domain across many departments, and filing
+      // "UNC School of Law" under "UNC-Chapel Hill" because both are unc.edu
+      // put people at the wrong company, or skipped them as a conflict
+      // (Gillian Faski, 2026-12-16 and 12-18).
       const hitName = byName.get(lc(companyName))
+      const domainHit = domain ? byDomain.get(domain) : undefined
+      const hitDomain = domainHit && sameCompanyName(companyName, domainHit.name) ? domainHit : undefined
 
-      if (hitDomain && hitName && hitDomain.id !== hitName.id) {
-        out.push({
-          ...base,
-          disposition: "skip_conflict",
-          detail: `Domain ${domain} is "${hitDomain.name}" but the row says "${companyName}".`,
-        })
-        continue
-      }
-
-      if (hitDomain) {
-        companyAction = "match_domain"
-        companyRef = hitDomain.id
-        companiesMatched++
-      } else if (hitName) {
+      if (hitName) {
         companyAction = "match_name"
         companyRef = hitName.id
         companiesMatched++
-        // One write to an existing row, reported on its own line.
-        if (domain && !normalizeDomain(hitName.domain ?? "") && !backfills.has(hitName.id)) {
+        // One write to an existing row, reported on its own line. Not when
+        // another company already holds that domain: two rows with one domain
+        // would make every later domain match a coin toss.
+        if (domain && !normalizeDomain(hitName.domain ?? "") && !domainHit && !backfills.has(hitName.id)) {
           backfills.set(hitName.id, { id: hitName.id, name: hitName.name, domain })
         }
+      } else if (hitDomain) {
+        companyAction = "match_domain"
+        companyRef = hitDomain.id
+        companiesMatched++
       } else {
         // Not on the board. Has this file already planned it?
+        // Same rule as the board: by name, or by domain when the names agree.
+        const byPlannedDomain = domain ? plannedByDomain.get(domain) : undefined
         const plannedKey =
-          (domain ? plannedByDomain.get(domain) : undefined) ?? plannedByName.get(lc(companyName))
+          plannedByName.get(lc(companyName)) ??
+          (byPlannedDomain && sameCompanyName(companyName, plannedCompanies.get(byPlannedDomain)!.name) ? byPlannedDomain : undefined)
         if (plannedKey) {
           companyAction = "create"
           companyRef = plannedKey

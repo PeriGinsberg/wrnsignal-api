@@ -5,6 +5,7 @@
 import {
   resolveImport,
   normalizeDomain,
+  sameCompanyName,
   type ExistingCompany,
   type ExistingContact,
   type SourceRow,
@@ -46,7 +47,7 @@ check("domain: empty", normalizeDomain(""), null)
 {
   const companies: ExistingCompany[] = [{ id: "c1", name: "Arc Worldwide", domain: "arcww.com" }]
   const r = run([row(2, { company: "Arc", first: "Jon", last: "Britt", domain: "www.arcww.com" })], companies)
-  check("company: domain beats a different name", [r.rows[0].companyAction, r.rows[0].companyRef], ["match_domain", "c1"])
+  check("company: domain matches when the names agree (Arc / Arc Worldwide)", [r.rows[0].companyAction, r.rows[0].companyRef], ["match_domain", "c1"])
   check("company: no create when domain matched", r.companiesToCreate.length, 0)
 }
 {
@@ -61,8 +62,40 @@ check("domain: empty", normalizeDomain(""), null)
     { id: "c2", name: "Arc", domain: null },
   ]
   const r = run([row(2, { company: "Arc", first: "Jon", last: "Britt", domain: "arcww.com" })], companies)
-  check("company: domain and name disagree -> conflict", dispositions(r), ["skip_conflict"])
+  check("company: name and domain point at two companies -> the name wins, no skip", [dispositions(r), r.rows[0].companyRef], [["create"], "c2"])
+  check("company: no backfill of a domain another company holds", r.domainBackfills, [])
 }
+{
+  // Gillian Faski's board, 2026-12-16: "NC State University" (no domain) and
+  // "NC State LIVE" (ncsu.edu). Her rows said NC State University, ncsu.edu, and
+  // were skipped as a conflict.
+  const companies: ExistingCompany[] = [
+    { id: "nc1", name: "NC State University", domain: null },
+    { id: "nc2", name: "NC State LIVE", domain: "ncsu.edu" },
+    { id: "unc", name: "UNC-Chapel Hill", domain: "unc.edu" },
+  ]
+  const r = run([
+    row(2, { company: "NC State University", first: "Debbie", last: "Acker", domain: "ncsu.edu" }),
+    // 2026-12-18: a department on the university's domain went to NC State LIVE.
+    row(3, { company: "NC State Shelton Leadership Center", first: "Tiffany", last: "McLean", domain: "ncsu.edu" }),
+    row(4, { company: "UNC School of Law", first: "Kelly", last: "Kirby", domain: "unc.edu" }),
+    row(5, { company: "UNC School of Law", first: "Kaela", last: "Inman", domain: "unc.edu" }),
+    row(6, { company: "NC State Poole College", first: "Ann", last: "Lee", domain: "ncsu.edu" }),
+  ], companies)
+  check("shared domain: every row is created", dispositions(r), ["create", "create", "create", "create", "create"])
+  check("shared domain: the named company wins", r.rows[0].companyRef, "nc1")
+  check(
+    "shared domain: a department is its own company, not the domain's",
+    r.companiesToCreate.map((c) => [c.name, c.domain]),
+    [["NC State Shelton Leadership Center", "ncsu.edu"], ["UNC School of Law", "unc.edu"], ["NC State Poole College", "ncsu.edu"]],
+  )
+  check("shared domain: two law-school rows share one new company", r.rows[3].companyRef, r.rows[2].companyRef)
+  check("shared domain: two departments on one domain stay apart", r.rows[4].companyRef === r.rows[1].companyRef, false)
+}
+check("names agree: Brookview House / Brookview House, Inc.", sameCompanyName("Brookview House", "Brookview House, Inc."), true)
+check("names agree: Live Nation / Live Nation Entertainment", sameCompanyName("Live Nation", "Live Nation Entertainment"), true)
+check("names differ: UNC School of Law / UNC-Chapel Hill", sameCompanyName("UNC School of Law", "UNC-Chapel Hill"), false)
+check("names differ: nothing but noise words", sameCompanyName("The Company", "Acme"), false)
 {
   const r = run([row(2, { company: "New Shop", first: "Ann", last: "Lee", domain: "newshop.com" })])
   check("company: created with its domain", r.companiesToCreate, [{ key: "new:0", name: "New Shop", domain: "newshop.com" }])
