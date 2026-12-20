@@ -86,9 +86,11 @@ async function arrive(qs = "") {
   return utils
 }
 
-// Type into the box, then re-render the way the router would after its replace.
+// Type into the box, wait for it to write ?q= (it does once typing pauses,
+// see SearchBox), then re-render the way the router would after its replace.
 async function type(term: string, rerender: (ui: React.ReactElement) => void) {
   fireEvent.change(box(), { target: { value: term } })
+  await waitFor(() => expect(params.get("q") ?? "").toBe(term))
   rerender(<ContactsPage />)
   await waitFor(() => expect(box().value).toBe(term))
 }
@@ -185,8 +187,13 @@ describe("the term round-trips through the URL", () => {
   it("typing writes ?q= rather than holding private state", async () => {
     await arrive()
     replaceMock.mockClear()
+    // A burst of keystrokes is one write, after the pause.
+    fireEvent.change(box(), { target: { value: "s" } })
+    fireEvent.change(box(), { target: { value: "sc" } })
     fireEvent.change(box(), { target: { value: "schr" } })
-    expect(replaceMock).toHaveBeenCalledTimes(1)
+    expect(box().value).toBe("schr")
+    expect(replaceMock).not.toHaveBeenCalled()
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledTimes(1))
     expect(String(replaceMock.mock.calls[0][0])).toContain("q=schr")
   })
 

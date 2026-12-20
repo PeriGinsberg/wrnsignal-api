@@ -55,4 +55,18 @@ describe("ContactRequestsBlock", () => {
     fireEvent.click(screen.getByText(/Completed \(1\)/))
     expect(screen.getByTestId("contact-requests-completed").textContent).toContain("Closed by Erin")
   })
+  it("two jobs at one company: each notified request names its own contact", () => {
+    const done = [
+      row({ id: "a", job_title: "Marketing Coordinator", status: "notified", notified_at: "2026-12-18T12:00:00Z", contact_id: "ct-1", contact_name: "Debbie Acker" }),
+      row({ id: "b", job_title: "Outreach Specialist", status: "notified", notified_at: "2026-12-18T13:00:00Z", contact_id: "ct-2", contact_name: "Tiffany McLean" }),
+    ]
+    render(<ContactRequestsBlock open={[]} done={done} error={null} authFetch={vi.fn()} onChanged={() => {}} />)
+    fireEvent.click(screen.getByText(/Completed \(2\)/))
+    const links = screen.getAllByTestId("request-contact-link")
+    expect(links.map((a) => a.textContent)).toEqual(["Debbie Acker", "Tiffany McLean"])
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "/dashboard/network/contacts/ct-1?client_profile_id=client-1",
+      "/dashboard/network/contacts/ct-2?client_profile_id=client-1",
+    ])
+  })
 })
