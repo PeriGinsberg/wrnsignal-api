@@ -2,7 +2,9 @@
 // Header-row detection for the contacts import. Pure, so no file and no database.
 // Run: npx tsx lib/network-tracker/import-parse.test.ts
 
-import { detectHeaderRow } from "./import-parse"
+import { detectHeaderRow, parseFile } from "./import-parse"
+import { readFileSync } from "fs"
+import { join } from "path"
 import { guessMapping } from "./import-fields"
 
 let pass = 0
@@ -55,5 +57,27 @@ check(
   0,
 )
 
-console.log(`\n${pass} passed, ${fail} failed`)
-if (fail) process.exit(1)
+// A workbook saved by openpyxl 3.1.5, the way build_signal_workbook.py saves
+// one: every text cell an inline string, and Dana's blank LinkedIn saved as
+// <c r="E2" t="inlineStr" /> with no text. read-excel-file threw on that cell
+// ("Couldn't read inline string cell value"), which was the "unusual
+// spreadsheet format" error on 2026-12-15..18. People are made up.
+const FIXTURE = join(__dirname, "__fixtures__", "openpyxl-empty-inline.xlsx")
+
+async function fileTests() {
+  try {
+    const { sheets, grid } = await parseFile(readFileSync(FIXTURE), "contacts.xlsx", "Contacts")
+    check("openpyxl empty inline cell: sheets read", sheets, ["Read Me", "Contacts"])
+    check("openpyxl empty inline cell: rows read, the blank stays blank", grid.slice(1), [
+      ["Coral Sharks", "Dana", "Ruiz", "dana@coralsharks.com", ""],
+      ["Coral Sharks", "Sam", "Okafor", "sam@coralsharks.com", "https://www.linkedin.com/in/sam-okafor/"],
+    ])
+  } catch (e) {
+    check("openpyxl empty inline cells: parses", String(e), "no error")
+  }
+}
+
+fileTests().then(() => {
+  console.log(`\n${pass} passed, ${fail} failed`)
+  if (fail) process.exit(1)
+})
