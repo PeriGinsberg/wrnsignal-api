@@ -274,6 +274,7 @@ check(
   check("summary", r.summary, {
     total: 3,
     create: 1,
+    update: 0,
     skip_duplicate_email: 1,
     skip_duplicate_name: 0,
     skip_conflict: 0,
@@ -284,6 +285,56 @@ check(
     domainsBackfilled: 0,
     needsChoice: 0,
   })
+}
+
+// ── a contact already on the board takes what the file adds ─────────────────
+// Eva Garcia / Victoria Clark: entered by hand, then a workbook with her
+// segment and messaging was imported and she was skipped.
+{
+  const companies: ExistingCompany[] = [{ id: "c1", name: "Marcus & Millichap", domain: "marcusmillichap.com" }]
+  const victoria: ExistingContact = {
+    id: "v1", first_name: "Victoria", last_name: "Clark", company_id: "c1",
+    email: "victoria.clark@marcusmillichap.com", title: "Senior Team Manager", segment: "Leader",
+    priority: "A", relationship: "cold", additional_info: null, message_set: null,
+  }
+  const r = run([row(2, {
+    company: "Marcus & Millichap", first: "Victoria", last: "Clark", email: "Victoria.Clark@marcusmillichap.com",
+    title: "", segment: "Field Marketing", priority: "a", additionalInfo: "Met at CREW", messageSet: "Alumni",
+  })], companies, [victoria])
+  check("update: matched by email, file adds fields", dispositions(r), ["update"])
+  check("update: filled cells replace, blanks erase nothing, same value is no change", r.rows[0].update, {
+    id: "v1",
+    set: { segment: "Field Marketing", additional_info: "Met at CREW", message_set: "Alumni" },
+    changes: [
+      { field: "segment", from: "Leader", to: "Field Marketing" },
+      { field: "additional_info", from: null, to: "Met at CREW" },
+      { field: "message_set", from: null, to: "Alumni" },
+    ],
+  })
+  check("update: counted", r.summary.update, 1)
+  check("update: not created", r.summary.create, 0)
+
+  const same = run([row(2, { company: "Marcus & Millichap", first: "Victoria", last: "Clark", segment: "Leader" })], companies, [victoria])
+  check("update: nothing new is still a skip", dispositions(same), ["skip_duplicate_name"])
+}
+{
+  const companies: ExistingCompany[] = [{ id: "c1", name: "Arc", domain: null }]
+  const jon: ExistingContact = { id: "j1", first_name: "Jon", last_name: "Britt", company_id: "c1", email: null, relationship: "personal" }
+  const r = run([row(2, { company: "Arc", first: "Jon", last: "Britt", email: "jon@arc.com", alum: "Yes" })], companies, [jon])
+  check("update: name match fills a blank email; inferred relationship does not replace a set one", r.rows[0].update?.set, { email: "jon@arc.com" })
+  const r2 = run([row(2, { company: "Arc", first: "Jon", last: "Britt", relationship: "Referred" })], companies, [jon])
+  check("update: an explicit Relationship column replaces", r2.rows[0].update?.set, { relationship: "referred" })
+  const r3 = run([
+    row(2, { company: "Arc", first: "Jon", last: "Britt", segment: "One" }),
+    row(3, { company: "Arc", first: "Jon", last: "Britt", segment: "Two" }),
+  ], companies, [jon])
+  check("update: a repeat row in the file does not update twice", dispositions(r3), ["update", "skip_duplicate_name"])
+}
+{
+  const companies: ExistingCompany[] = [{ id: "c1", name: "Arc", domain: "arcww.com" }, { id: "c2", name: "Other Co", domain: "other.com" }]
+  const jon: ExistingContact = { id: "j1", first_name: "Jon", last_name: "Britt", company_id: "c1", email: "jon@arcww.com" }
+  const r = run([row(2, { company: "Other Co", first: "Jon", last: "Britt", email: "jon@arcww.com", segment: "X" })], companies, [jon])
+  check("update: same email under another company is left alone", dispositions(r), ["skip_duplicate_email"])
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

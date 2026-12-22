@@ -11,6 +11,7 @@ import { similarCompanyName } from "./company-similarity"
 
 export type Disposition =
   | "create"
+  | "update"
   | "skip_duplicate_email"
   | "skip_duplicate_name"
   | "skip_conflict"
@@ -25,13 +26,48 @@ export type ExistingCompany = {
    *  matched to it once, so later imports match them without asking. */
   aliases?: string[] | null
 }
-/** A contact as it exists on the board today. */
+/** A contact as it exists on the board today. The fields after `email` are
+ *  what an import may update; optional so a caller that only dedupes can omit
+ *  them (an omitted field reads as blank). */
 export type ExistingContact = {
+  id?: string
   first_name: string
   last_name: string
   company_id: string | null
   email: string | null
+  title?: string | null
+  linkedin_url?: string | null
+  segment?: string | null
+  priority?: string | null
+  relationship?: string | null
+  additional_info?: string | null
+  message_set?: string | null
+  in_common?: string | null
+  preferred_channel?: string | null
+  email_status?: string | null
 }
+
+/** The contact fields an import may change on a contact already on the board.
+ *  Name and company never change: they are how the row found the contact. */
+export type UpdatableField =
+  | "email" | "title" | "linkedin_url" | "segment" | "priority" | "relationship"
+  | "additional_info" | "message_set" | "in_common" | "preferred_channel" | "email_status"
+
+export const UPDATABLE_LABEL: Record<UpdatableField, string> = {
+  email: "Email",
+  title: "Title",
+  linkedin_url: "LinkedIn",
+  segment: "Segment",
+  priority: "Priority",
+  relationship: "Relationship",
+  additional_info: "Additional info",
+  message_set: "Message set",
+  in_common: "In common",
+  preferred_channel: "Preferred channel",
+  email_status: "Email status",
+}
+
+export type FieldChange = { field: UpdatableField; from: string | null; to: string }
 
 /** One spreadsheet row, already mapped to fields and trimmed. */
 export type SourceRow = {
@@ -143,6 +179,8 @@ export type ResolvedRow = {
   // Text that was in the Email cell but is not an address ("call her", a phone
   // number). Kept so commit can log it against the contact instead of losing it.
   contactMethod: string | null
+  // Only present on `update`: the existing contact and what changes on it.
+  update?: { id: string; set: Partial<Record<UpdatableField, string>>; changes: FieldChange[] }
   // Only present on `create`, and only consumed by commit.
   insert?: {
     first_name: string
@@ -173,6 +211,7 @@ export type ResolveResult = {
   summary: {
     total: number
     create: number
+    update: number
     skip_duplicate_email: number
     skip_duplicate_name: number
     skip_conflict: number
@@ -327,10 +366,10 @@ export function resolveImport(args: {
   }
   const aliases = new Map<string, AliasToSave>() // `${id}|${alias}` -> save
   const existingEmails = new Map<string, ExistingContact>()
-  const existingNameKeys = new Set<string>()
+  const existingByName = new Map<string, ExistingContact>()
   for (const c of contacts) {
     if (c.email && isEmail(c.email)) existingEmails.set(lc(c.email), c)
-    existingNameKeys.add(`${lc(c.first_name)}|${lc(c.last_name)}|${c.company_id ?? ""}`)
+    existingByName.set(`${lc(c.first_name)}|${lc(c.last_name)}|${c.company_id ?? ""}`, c)
   }
 
   // ── within-batch state, so a file that repeats a person creates them once ──
@@ -452,15 +491,25 @@ export function resolveImport(args: {
       const already = existingEmails.get(key)
       if (already) {
         const elsewhere = already.company_id !== null && already.company_id !== companyRef
-        out.push({
-          ...base,
-          companyAction,
-          companyRef,
-          disposition: "skip_duplicate_email",
-          detail: elsewhere
-            ? `${email} is already on the board under a different company.`
-            : `${email} is already on the board.`,
-        })
+        // Same person, same company: take what the file adds. Under a different
+        // company it is left alone, because which company is right is a
+        // question the file cannot answer.
+        const upd = elsewhere ? null : updateFor(already, row, email)
+        batchEmails.add(key)
+        batchNameKeys.add(`${lc(first)}|${lc(last)}|${companyRef ?? ""}`)
+        out.push(
+          upd
+            ? { ...base, companyAction, companyRef, disposition: "update", detail: changeSummary(upd.changes), update: upd }
+            : {
+                ...base,
+                companyAction,
+                companyRef,
+                disposition: "skip_duplicate_email",
+                detail: elsewhere
+                  ? `${email} is already on the board under a different company.`
+                  : `${email} is already on the board, and the file has nothing new for them.`,
+              },
+        )
         continue
       }
       if (batchEmails.has(key)) {
@@ -479,14 +528,17 @@ export function resolveImport(args: {
     // Checked even when an email matched nothing, because the same person can
     // be on the board with no email at all.
     const nameKey = `${lc(first)}|${lc(last)}|${companyRef ?? ""}`
-    if (existingNameKeys.has(nameKey)) {
-      out.push({
-        ...base,
-        companyAction,
-        companyRef,
-        disposition: "skip_duplicate_name",
-        detail: companyName ? `${display} is already at ${companyName}.` : `${display} is already on the board.`,
-      })
+    const sameName = existingByName.get(nameKey)
+    if (sameName && !batchNameKeys.has(nameKey)) {
+      const upd = updateFor(sameName, row, email)
+      if (email) batchEmails.add(lc(email))
+      batchNameKeys.add(nameKey)
+      const where = companyName ? `${display} is already at ${companyName}` : `${display} is already on the board`
+      out.push(
+        upd
+          ? { ...base, companyAction, companyRef, disposition: "update", detail: changeSummary(upd.changes), update: upd }
+          : { ...base, companyAction, companyRef, disposition: "skip_duplicate_name", detail: `${where}, and the file has nothing new for them.` },
+      )
       continue
     }
     if (batchNameKeys.has(nameKey)) {
@@ -543,6 +595,7 @@ export function resolveImport(args: {
     summary: {
       total: rows.length,
       create: count("create"),
+      update: count("update"),
       skip_duplicate_email: count("skip_duplicate_email"),
       skip_duplicate_name: count("skip_duplicate_name"),
       skip_conflict: count("skip_conflict"),
@@ -554,4 +607,59 @@ export function resolveImport(args: {
       needsChoice: companyChoices.filter((q) => q.choice === null).length,
     },
   }
+}
+
+/**
+ * What a row changes on a contact already on the board, or null when nothing.
+ *
+ * A cell with a value replaces what is there; a blank cell never erases
+ * anything. Email is only filled, never replaced, because it is how the next
+ * import finds the person. Relationship from an explicit column replaces; one
+ * inferred from Alum or the message set only replaces the default "cold".
+ * The preview lists every change before commit, so the coach sees exactly
+ * what is overwritten. Needs `existing.id`: a caller that did not load ids
+ * gets no updates, only skips.
+ */
+export function updateFor(
+  existing: ExistingContact,
+  row: SourceRow,
+  email: string | null,
+): { id: string; set: Partial<Record<UpdatableField, string>>; changes: FieldChange[] } | null {
+  if (!existing.id) return null
+  const want: Partial<Record<UpdatableField, string>> = {}
+  const put = (f: UpdatableField, v: string | null | undefined) => {
+    const t = (v ?? "").trim()
+    if (t) want[f] = t
+  }
+  if (email && !(existing.email ?? "").trim()) put("email", email)
+  put("title", row.title)
+  put("linkedin_url", row.linkedin)
+  put("segment", row.segment)
+  const pr = row.priority.trim().toUpperCase()
+  if (PRIORITIES.has(pr)) put("priority", pr)
+  const rel = relationshipFor(row)
+  const explicitRel = RELATIONSHIPS.has(lc(row.relationship))
+  const boardRel = lc(existing.relationship ?? "")
+  if (explicitRel || (rel !== DEFAULT_RELATIONSHIP && (!boardRel || boardRel === DEFAULT_RELATIONSHIP))) put("relationship", rel)
+  put("additional_info", row.additionalInfo)
+  const wb = workbookColumns(row)
+  put("message_set", wb.message_set)
+  put("in_common", wb.in_common)
+  put("preferred_channel", wb.preferred_channel)
+  put("email_status", wb.email_status)
+
+  const set: Partial<Record<UpdatableField, string>> = {}
+  const changes: FieldChange[] = []
+  for (const [f, to] of Object.entries(want) as [UpdatableField, string][]) {
+    const from = (existing[f] ?? "").toString().trim() || null
+    if (from === to) continue
+    set[f] = to
+    changes.push({ field: f, from, to })
+  }
+  return changes.length ? { id: existing.id, set, changes } : null
+}
+
+/** "Updates Message set, In common" for the preview's detail column. */
+function changeSummary(changes: FieldChange[]): string {
+  return `Updates ${changes.map((c) => UPDATABLE_LABEL[c.field]).join(", ")}.`
 }

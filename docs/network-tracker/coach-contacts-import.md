@@ -113,13 +113,29 @@ kept as a `note_logged` system action against the contact, which is where the
 client-run importer has always put it. It is the one action row this path
 writes.
 
-**Existing contacts are never updated.** Every match is a skip.
+**A contact already on the board takes what the file adds** (changed
+2026-12-22; it used to be a skip). Eva Garcia's Victoria Clark was entered by
+hand, then a workbook with her segment and messaging was imported and she was
+skipped, so the new information never landed. Now a match (same email at the
+same company, or same name at the same company) is an `update` when the file
+has something new:
+
+- A cell with a value replaces what is there. A blank cell never erases.
+- Email is only filled when the contact has none; it is never replaced.
+- An explicit Relationship column replaces. A relationship inferred from Alum
+  or the message set only replaces the default `cold`.
+- Name and company never change: they are how the row found the contact.
+- The same email under a different company is still a skip.
+
+The preview lists every field change, old value and new, before commit. A
+match with nothing new stays a `skip_duplicate_*`.
 
 ## Dispositions
 
 | Disposition | Meaning |
 |---|---|
 | `create` | New contact |
+| `update` | Already on the board; the file changes at least one field |
 | `skip_duplicate_email` | Email already on the board |
 | `skip_duplicate_name` | Same name at the same company |
 | `skip_conflict` | Domain and name resolve to different companies |
@@ -140,7 +156,7 @@ time decides. Order of writes: create companies, backfill domains, insert
 contacts in chunks.
 
 There is no multi-row transaction, so a partial import is possible. Because
-every rule is a skip rather than an update, **re-running the same file is safe**,
+creates are deduped and a re-run update finds nothing new, **re-running the same file is safe**,
 which is the property that matters more than rollback.
 
 ## Confirm before commit

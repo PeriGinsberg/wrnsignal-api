@@ -17,9 +17,10 @@ import { CompanyChoices, type CompanyChoice } from "./CompanyChoices"
 import { authFetch, getToken, subjectId, withSubject } from "../authFetch"
 import { IMPORT_FIELDS, type ImportField } from "../../../../lib/network-tracker/import-fields"
 import { resolveImportedName, displayName } from "../../../../lib/network-tracker/parse-name"
+import { UPDATABLE_LABEL } from "../../../../lib/network-tracker/import-resolve"
 
 type Subject = { id: string; name: string | null; isCoachView: boolean }
-type Disposition = "create" | "skip_duplicate_email" | "skip_duplicate_name" | "skip_conflict" | "skip_invalid"
+type Disposition = "create" | "update" | "skip_duplicate_email" | "skip_duplicate_name" | "skip_conflict" | "skip_invalid"
 type DryRow = {
   rowNum: number
   disposition: Disposition
@@ -28,6 +29,8 @@ type DryRow = {
   companyAction: "none" | "match_domain" | "match_name" | "match_alias" | "match_chosen" | "create"
   emailDropped: boolean
   detail: string | null
+  /** On an update: each field the file changes, old value and new. */
+  changes?: { field: string; from: string | null; to: string }[] | null
 }
 type DryRun = {
   summary: Record<string, number>
@@ -63,6 +66,8 @@ type WorkbookPreview = {
 type Result = {
   subject: Subject
   imported: number
+  updated?: number
+  updateFailures?: { display: string; reason: string }[]
   summary: Record<string, number>
   companiesCreated: { name: string; domain: string | null }[]
   domainBackfills: { name: string; domain: string | null }[]
@@ -74,11 +79,15 @@ type Result = {
 
 const DISPOSITION_LABEL: Record<Disposition, string> = {
   create: "Will be created",
+  update: "Will be updated",
   skip_duplicate_email: "Skip: email already on the board",
   skip_duplicate_name: "Skip: same name at that company",
   skip_conflict: "Skip: domain and company name disagree",
   skip_invalid: "Skip: not enough to file it",
 }
+
+const CHANGE_LABEL: Record<string, string> = UPDATABLE_LABEL
+const clip = (s: string) => (s.length > 60 ? `${s.slice(0, 60)}…` : s)
 
 async function authForm(url: string, form: FormData) {
   const token = await getToken()
@@ -278,12 +287,14 @@ export default function ImportPage() {
         <div style={{ ...card, marginTop: 18, padding: 20 }}>
           <div style={{ color: T.TEXT, fontSize: 16, fontWeight: 900 }}>
             Imported {result.imported} contact{result.imported === 1 ? "" : "s"}
-            {result.subject.name ? ` into ${result.subject.name}'s board` : ""}.
+            {result.updated ? `, updated ${result.updated}` : ""}
+            {result.subject.name ? ` on ${result.subject.name}'s board` : ""}.
           </div>
           <ul style={{ color: T.MUTED, fontSize: 13, marginTop: 10, lineHeight: "22px", paddingLeft: 18 }}>
             {result.companiesCreated.length > 0 && <li>Companies created: {result.companiesCreated.length} ({result.companiesCreated.slice(0, 6).map((c) => c.name).join(", ")}{result.companiesCreated.length > 6 ? "…" : ""})</li>}
             {result.domainBackfills.length > 0 && <li>Domains filled in on existing companies: {result.domainBackfills.map((b) => `${b.name} → ${b.domain}`).join(", ")}</li>}
             {result.skipped.length > 0 && <li>Skipped: {result.skipped.length}</li>}
+            {(result.updateFailures?.length ?? 0) > 0 && <li style={{ color: T.WRN_ORANGE }}>Could not be updated: {result.updateFailures!.map((f) => `${f.display} (${f.reason})`).join("; ")}</li>}
             {result.insertFailures.length > 0 && <li style={{ color: T.WRN_ORANGE }}>Could not be written: {result.insertFailures.map((f) => `${f.display} (${f.reason})`).join("; ")}</li>}
             {result.library && "error" in result.library && <li style={{ color: T.WRN_ORANGE }}>{result.library.error}</li>}
             {result.library && "messages" in result.library && (
@@ -406,12 +417,14 @@ export default function ImportPage() {
               <div style={{ ...card, padding: 16 }}>
                 <div style={{ fontSize: 15, fontWeight: 900, color: T.TEXT }}>
                   {dry.summary.create} contact{dry.summary.create === 1 ? "" : "s"} created
-                  {boardName ? ` on ${boardName}'s board` : ""}, {dry.summary.total - dry.summary.create} skipped.
+                  {dry.summary.update ? `, ${dry.summary.update} updated` : ""}
+                  {boardName ? ` on ${boardName}'s board` : ""}, {dry.summary.total - dry.summary.create - (dry.summary.update ?? 0)} skipped.
                 </div>
                 <ul style={{ color: T.MUTED, fontSize: 13, marginTop: 10, lineHeight: "22px", paddingLeft: 18 }}>
                   <li>Companies: {dry.summary.companiesMatched} matched, {dry.summary.companiesCreated} created{dry.summary.domainsBackfilled ? `, ${dry.summary.domainsBackfilled} domain${dry.summary.domainsBackfilled === 1 ? "" : "s"} filled in` : ""}</li>
-                  {dry.summary.skip_duplicate_email > 0 && <li>Already on the board by email: {dry.summary.skip_duplicate_email}</li>}
-                  {dry.summary.skip_duplicate_name > 0 && <li>Already on the board by name: {dry.summary.skip_duplicate_name}</li>}
+                  {dry.summary.update > 0 && <li>Already on the board, updated with what the file adds: {dry.summary.update}. A filled cell replaces the old value; a blank cell erases nothing.</li>}
+                  {dry.summary.skip_duplicate_email > 0 && <li>Already on the board by email, nothing new: {dry.summary.skip_duplicate_email}</li>}
+                  {dry.summary.skip_duplicate_name > 0 && <li>Already on the board by name, nothing new: {dry.summary.skip_duplicate_name}</li>}
                   {dry.summary.skip_conflict > 0 && <li style={{ color: T.WRN_ORANGE }}>Domain and company name disagree: {dry.summary.skip_conflict}</li>}
                   {dry.summary.skip_invalid > 0 && <li>Not enough to file: {dry.summary.skip_invalid}</li>}
                   {dry.summary.emailDropped > 0 && <li>Created with the email left blank (the cell was not an address): {dry.summary.emailDropped}</li>}
@@ -441,8 +454,17 @@ export default function ImportPage() {
                         <td style={{ ...td, color: T.DIM }}>{r.rowNum}</td>
                         <td style={{ ...td, fontWeight: 700 }}>{r.display || <span style={{ color: T.DIM }}>-</span>}</td>
                         <td style={{ ...td, color: T.MUTED }}>{r.company || "-"}{r.companyAction === "create" ? " (new)" : ""}</td>
-                        <td style={{ ...td, color: r.disposition === "create" ? T.TEXT : T.MUTED, whiteSpace: "nowrap" }}>{DISPOSITION_LABEL[r.disposition]}</td>
-                        <td style={{ ...td, color: T.DIM }}>{r.detail ?? (r.emailDropped ? "Email cell was not an address." : "")}</td>
+                        <td style={{ ...td, color: r.disposition === "create" || r.disposition === "update" ? T.TEXT : T.MUTED, whiteSpace: "nowrap" }}>{DISPOSITION_LABEL[r.disposition]}</td>
+                        <td style={{ ...td, color: T.DIM }}>
+                          {r.changes?.length
+                            ? r.changes.map((c) => (
+                                <div key={c.field}>
+                                  <strong style={{ color: T.MUTED }}>{CHANGE_LABEL[c.field] ?? c.field}:</strong>{" "}
+                                  {c.from ? <><span style={{ textDecoration: "line-through" }}>{clip(c.from)}</span> → </> : ""}{clip(c.to)}
+                                </div>
+                              ))
+                            : r.detail ?? (r.emailDropped ? "Email cell was not an address." : "")}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -456,7 +478,7 @@ export default function ImportPage() {
                   <label style={{ display: "flex", gap: 10, alignItems: "flex-start", cursor: "pointer" }}>
                     <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} style={{ marginTop: 3 }} />
                     <span style={{ fontSize: 13.5, color: T.TEXT }}>
-                      These {dry.summary.create} contacts belong to <strong>{boardName ?? "this client"}</strong> and should be added to their networking board.
+                      These {dry.summary.create + (dry.summary.update ?? 0)} contacts belong to <strong>{boardName ?? "this client"}</strong> and should be added to or updated on their networking board.
                     </span>
                   </label>
 
@@ -483,9 +505,9 @@ export default function ImportPage() {
 
               <div style={{ marginTop: 16, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
                 <button onClick={commit} disabled={!canCommit} style={{ ...primaryBtn, opacity: canCommit ? 1 : 0.5, cursor: canCommit ? "pointer" : "not-allowed" }}>
-                  {busy ? "Importing…" : `Import ${dry.summary.create} contact${dry.summary.create === 1 ? "" : "s"}${boardName ? ` into ${boardName}'s board` : ""}`}
+                  {busy ? "Importing…" : `Import ${dry.summary.create} contact${dry.summary.create === 1 ? "" : "s"}${dry.summary.update ? `, update ${dry.summary.update}` : ""}${boardName ? ` on ${boardName}'s board` : ""}`}
                 </button>
-                <span style={{ color: T.DIM, fontSize: 12 }}>Existing contacts are never overwritten.</span>
+                <span style={{ color: T.DIM, fontSize: 12 }}>Contacts already on the board only change where the file has a value; blank cells erase nothing.</span>
               </div>
               {unanswered.length > 0 && (
                 <div style={{ marginTop: 10, color: T.WRN_ORANGE, fontSize: 13 }} data-testid="choices-pending">

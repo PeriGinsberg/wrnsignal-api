@@ -64,7 +64,10 @@ export async function loadBoardState(
 ): Promise<{ companies: ExistingCompany[]; contacts: ExistingContact[] }> {
   const [{ data: companies, error: coErr }, { data: contacts, error: cErr }] = await Promise.all([
     supabase.from("network_companies").select("id, name, domain, aliases").eq("client_profile_id", subjectId),
-    supabase.from("network_contacts").select("first_name, last_name, company_id, email").eq("client_profile_id", subjectId),
+    supabase
+      .from("network_contacts")
+      .select("id, first_name, last_name, company_id, email, title, linkedin_url, segment, priority, relationship, additional_info, message_set, in_common, preferred_channel, email_status")
+      .eq("client_profile_id", subjectId),
   ])
   // A failed read must not read as an empty board: that would turn every
   // existing contact into a fresh create.

@@ -1,8 +1,9 @@
 // app/api/network/import/commit/route.ts
 // POST the file again (multipart) + the confirmed { sheet, headerRow, mapping }.
 // Re-parses, RE-RESOLVES from scratch against the board, creates companies,
-// backfills a matched company's missing domain, inserts contacts, and returns a
-// result in the same shape as the dry run. Never overwrites a contact.
+// backfills a matched company's missing domain, inserts new contacts, updates
+// contacts already on the board with what the file adds (filled cells only),
+// and returns a result in the same shape as the dry run.
 //
 // NO LONGER OWNER-ONLY — the reversal is described in
 // docs/network-tracker/coach-contacts-import.md. This route was owner-only so
@@ -19,7 +20,7 @@ import { type NextRequest } from "next/server"
 import { corsOptionsResponse, withCorsJson } from "../../../_lib/cors"
 import { errorStatus } from "../../../_lib/routeError"
 import { getSupabaseAdmin } from "@/lib/collab/identity"
-import { createdBy, resolveRequestScope } from "@/lib/collab/scope"
+import { createdBy, editedBy, resolveRequestScope } from "@/lib/collab/scope"
 import { parseFile, dataRows, MAX_ROWS } from "@/lib/network-tracker/import-parse"
 import { detectHeaderRow } from "@/lib/network-tracker/import-parse"
 import { resolveDelegation } from "@/lib/collab/delegation"
@@ -201,6 +202,31 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // ── 3b. contacts already on the board that the file adds to ──
+    // resolveImport decided which fields change (a filled cell replaces, a
+    // blank one never erases). One row at a time: these are few, and a failure
+    // on one must not lose the rest.
+    let updated = 0
+    const updateFailures: { display: string; reason: string }[] = []
+    for (const r of resolved.rows) {
+      if (r.disposition !== "update" || !r.update) continue
+      const { error } = await supabase
+        .from("network_contacts")
+        .update({
+          ...r.update.set,
+          ...editedBy(scope),
+        })
+        .eq("id", r.update.id)
+        .eq("client_profile_id", scope.subjectId)
+      if (error) {
+        console.warn("[import/commit] contact update failed:", r.display, error.message)
+        updateFailures.push({
+          display: r.display,
+          reason: error.code === "23505" ? "That email is already on another contact." : error.message,
+        })
+      } else updated++
+    }
+
     // ── 4. a non-email "contact method" is kept, not thrown away ──
     // "call her", a phone number, an assistant's name: the cell is not an
     // address so it cannot be the email, and deleting what someone typed is
@@ -277,11 +303,13 @@ export async function POST(req: NextRequest) {
       ok: true,
       subject: { id: String(scope.subjectId), name: subjectName, isCoachView: scope.actorRole === "coach" },
       imported,
+      updated,
+      updateFailures,
       summary: { ...resolved.summary, domainsBackfilled, aliasesSaved },
       companiesCreated: resolved.companiesToCreate.map((c) => ({ name: c.name, domain: c.domain })),
       domainBackfills: resolved.domainBackfills.map((b) => ({ name: b.name, domain: b.domain })),
       skipped: resolved.rows
-        .filter((r) => r.disposition !== "create")
+        .filter((r) => r.disposition !== "create" && r.disposition !== "update")
         .map((r) => ({ rowNum: r.rowNum, display: r.display, disposition: r.disposition, detail: r.detail })),
       insertFailures,
       notesLogged,

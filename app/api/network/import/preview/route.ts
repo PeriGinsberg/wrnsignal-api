@@ -122,6 +122,8 @@ export async function POST(req: NextRequest) {
           companyAction: r.companyAction,
           emailDropped: r.emailDropped,
           detail: r.detail,
+          // What an update would change, so the coach sees old and new values.
+          changes: r.update?.changes ?? null,
         })),
         companiesToCreate: resolved.companiesToCreate.map((c) => ({ name: c.name, domain: c.domain })),
         domainBackfills: resolved.domainBackfills.map((b) => ({ name: b.name, domain: b.domain })),
