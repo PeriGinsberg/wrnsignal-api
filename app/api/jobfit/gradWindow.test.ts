@@ -35,6 +35,21 @@ win("Finance, with a strong academic record and an anticipated graduation date o
 win("Class of 2027 candidates only.", "2027-01", "2027-12")
 win("You must graduate by Summer 2027.", null, "2027-08")
 
+console.log("open-ended (DEF-075)")
+win("Must be currently enrolled in a degree program graduating December 2027 or later The internship program is 10-12 weeks", "2027-12", null)
+win("Expected graduation date of 2028 or after", "2028-01", null)
+win("Expected graduation date of May 2028 and beyond", "2028-05", null)
+win("Graduation date no earlier than December 2027", "2027-12", null)
+win("Graduating December 2027 or later; the internship runs June 2027 to August 2027", "2027-12", null)
+win("Expected graduation in May 2027 or earlier", null, "2027-05")
+{
+  const w = parseGradWindow("graduating December 2027 or later")
+  ok("May 2029 inside 'or later'", gradFit(w, "2029-05", 2029).kind === "inside")
+  ok("Dec 2027 inside 'or later'", gradFit(w, "2027-12", 2027).kind === "inside")
+  const early = gradFit(w, "2026-12", 2026)
+  ok("Dec 2026 outside 'or later' by 12", early.kind === "outside" && early.months === 12, JSON.stringify(early))
+}
+
 console.log("relative")
 win("We are seeking undergraduates who will have graduated within 12 months of the program starting on 09/2026", "2025-09", "2026-09")
 

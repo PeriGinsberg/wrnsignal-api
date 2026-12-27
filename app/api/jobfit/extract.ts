@@ -91,6 +91,8 @@ const SPONSORSHIP_NOT_PARTNERSHIP = [
   "visa", "immigration", "authorization", "authorized", "right to work", "work in the united states",
   "without sponsorship", "company sponsorship", "future sponsorship", "employer sponsorship",
   "need for sponsorship", "require sponsorship", "requires sponsorship", "sponsorship now",
+  // The line can split after "authorized to work" (DEF-076, C028).
+  "requiring sponsorship", "needing sponsorship", "need sponsorship",
   "offer sponsorship", "eligible for sponsorship", "sponsorship available", "relocation or sponsorship",
   "h-1b", "h1b", "green card",
   "license", "licensing", "certification", "series",

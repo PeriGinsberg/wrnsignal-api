@@ -40,6 +40,12 @@ const GRAD_CUE = /\b(graduat\w*|grads?|class(?:es)? of|degree (?:completion|conf
 const EXCLUSION = /\b(do not apply|don't apply|not eligible|ineligible|excluding|exclude[sd]?|except)\b[^.;()]*/gi
 const START_CUE = /\b(start(?:ing|s)?|begin(?:ning|s)?|commenc\w*)\b[^.;]{0,25}$/i
 
+// Open-ended dates (DEF-075, C028): "December 2027 or later" is an earliest
+// date with no end, "May 2028 or earlier" a latest one.
+const OPEN_LATER_AFTER = /^\s*,?\s*\(?(?:(?:or|and)\s+(?:later|after|beyond|thereafter|onwards?)|onwards?)\b/i
+const OPEN_LATER_BEFORE = /\b(?:no earlier than|not (?:before|earlier than)|(?:on or )?after)\s*$/i
+const OPEN_EARLIER_AFTER = /^\s*,?\s*\(?(?:or|and)\s+(?:earlier|before|sooner|prior)\b/i
+
 type Span = { from: number; to: number; at: number } // months since year 0
 
 const ym = (y: number, m: number) => y * 12 + (m - 1)
@@ -113,6 +119,18 @@ export function parseGradWindow(jobText: string): GradWindow | null {
     if (!dates.length) {
       if (excludedYears.length) return { from: null, to: null, excludedYears, line: raw }
       continue
+    }
+
+    // Dates listed before the open-ended one belong to it ("May 2027, December
+    // 2027 or later"); dates after it are something else (the programme's own).
+    const tail = (d: Span) => line.slice(d.at).replace(DATE_RX, (m, ...a) => (a[a.length - 2] === 0 ? "" : m))
+    const later = dates.findIndex((d) => OPEN_LATER_AFTER.test(tail(d)) || OPEN_LATER_BEFORE.test(line.slice(0, d.at)))
+    if (later >= 0) {
+      return { from: fmtYm(Math.min(...dates.slice(0, later + 1).map((d) => d.from))), to: null, excludedYears, line: raw }
+    }
+    const earlier = dates.findIndex((d) => OPEN_EARLIER_AFTER.test(tail(d)))
+    if (earlier >= 0) {
+      return { from: null, to: fmtYm(Math.max(...dates.slice(0, earlier + 1).map((d) => d.to))), excludedYears, line: raw }
     }
 
     if (dates.length === 1) {

@@ -32,14 +32,14 @@ Update at the end of the session.
 
 | Metric | Count |
 |---|---|
-| Cases run | 31 |
+| Cases run | 32 |
 | Verdicts CORRECT | 2 (C007: right band, wrong reason; C012: right band, wrong reason) |
-| Verdicts BUG | 29 |
-| False-fires | 46 |
+| Verdicts BUG | 30 |
+| False-fires | 48 |
 | False-clears | 11 (DEF-019, DEF-027, DEF-028, DEF-040, DEF-045, DEF-048, DEF-049, DEF-016/C009 AI-tools requirement verified; DEF-002 unverified; C021 game-night events DEF-027; C022 constituent services DEF-061) |
-| Wrong-verdicts (top-line APPLY/REVIEW/PASS wrong) | 28 |
+| Wrong-verdicts (top-line APPLY/REVIEW/PASS wrong) | 29 |
 | Known-bug repeats (family-mismatch etc.) | 4 (prod a4e1b70a Events Marketing Associate: Marketing vs Operations target, −12; C010 and C011: hospitality targets read as Sales only, −12; C026: hidden −12, DEF-035) |
-| New defects opened | 74 (DEF-005…074; DEF-008 closed NOT-A-DEFECT) |
+| New defects opened | 76 (DEF-005…076; DEF-008 closed NOT-A-DEFECT) |
 
 **Detector fire tally** (how often each detector fired, and how often that fire was wrong):
 
@@ -47,11 +47,11 @@ Update at the end of the session.
 |---|---|---|---|
 | knockout gate ledger | 0 | 0 | — |
 | RISK_OWNERSHIP_VERB_MISMATCH | 0 | ? | **unmeasurable** — detectors were OFF on both runs |
-| RISK_MISSING_PROOF | 20 | 15 | 75% (C027: client inquiries, follow up, DEF-073; C025: learning line, DEF-058) |
+| RISK_MISSING_PROOF | 21 | 16 | 76% (C028: work authorization sponsorship, DEF-076; C027: client inquiries, follow up, DEF-073; C025: learning line, DEF-058) |
 | RISK_MISSING_TOOLS | 7 | 5 | 71% (C024: a Bonus R line, DEF-065) |
 | RISK_LIMITED_MATCH_EVIDENCE | 10 | 9 | 90% (C025: one direct match, fair) |
-| GATE_GRAD_MISMATCH (force_pass) | 1 | 1 | 100% |
-| RISK_GRAD_WINDOW | 1 | 1 | 100% |
+| GATE_GRAD_MISMATCH (force_pass) | 2 | 2 | 100% (C028, DEF-075) |
+| RISK_GRAD_WINDOW | 2 | 2 | 100% (C028, DEF-075) |
 | GATE_FIELD_MISMATCH (force_pass) | 3 | 3 | 100% (C003; C019 PM intern read as IT_Software, DEF-055; C024 market-research RA read as lab, DEF-064) |
 | GATE_CREDENTIAL_REQUIRED (force_pass) | 1 | 1 | 100% |
 | RISK_SUBFAMILY_MISMATCH | 2 | 2 | 100% |
@@ -149,10 +149,12 @@ Severity key: **S1** = wrong top-line verdict, user acts on bad advice. **S2** =
 | DEF-068 | Title family rules read the body: `jobTitleSlice` = title + first 1500 chars of the posting (`extract.ts:4882-4884`), and `jobTitleIsSales` (`:4899-4901`), `jobTitleIsStrategyOps` (`:4929`) and `jobTitleIsOperations` (`:5033`) test it; all sit above `jobTitleIsGeneralistProgramme` in the cascade (`:5194-5234`) | wrong family → wrong-verdict | **S1** | 2 | C025, C026 | Rotational programmes list the departments they rotate through, and those words fire the "title" rules. Cintas Management Trainee: "aspects of our business operations" → StrategyOps → Consulting, −12 + RISK_FAMILY_MISMATCH against Sales/Operations targets → Pass/53. Molex Global Leadership Development Program: "Business Development, Strategic Marketing…" → Sales, so the generalist-programme rule (title matches "Leadership Development Program") never runs; −12 against a Consulting target → Pass/55. Same body-as-title root as DEF-052 and the finance_corp blurb anchor. | Check `jobTitleIsGeneralistProgramme` before the business-title rules, and move the body-prone business rules (business development, business operations, operations manager…) to title-only, as `jobTitleIsConsulting` already did for bare "consulting" (DEF-014). Needs a corpus pass: many sales/ops postings may lean on the body slice. | fixed on jobfit-flags-9-10 (not in prod), narrowed: for a programme title (rotational / development / leadership / training / trainee programme, graduate scheme, management / sales / leadership / executive / operations trainee) the sales, strategy-ops and operations title rules read the title only; every other posting keeps the body slice. The broad title-only version moved 21 corpus families incl. 4 Priority Apply→Apply on strategy / corporate-development interns whose body words were a real signal, so it was cut. Corpus (628): no family changes. C025 Apply/75 (Operations), C026 Apply/77 (Other). |
 | DEF-069 | Generalist programme titles missed: `jobTitleIsGeneralistProgramme` (`extract.ts:5189-5190`) has no trainee forms ("Management Trainee", "Sales Management Trainee", "Leader in Training") and `isTrainingProgram` (`extract.ts:5647`) has no "trainee program" | coverage gap | S2 | 1 | C025 | "Cintas is offering an exciting Management Trainee program … hands-on rotations in various departments" is neither a generalist programme (family falls to body rules, DEF-068) nor a training programme (no training-program bonus path). | Add `management trainee`, `trainee program(me)`, `\w+ trainee` with a rotation/program word in the body to both. | open |
 | DEF-070 | Years parser ignores preferred sections: `extractYearsRequired` (`extract.ts:3488-3523`) returns the first match anywhere; RISK_EXPERIENCE (`scoring.ts:1443-1460`) treats it as required. Student profiles read 0 years (`extract.ts:4267-4271` clamps to min(span,1); internships count 0) | false-fire → wrong-verdict | **S1** | 1 | C026 | "What Will Put You Ahead: One to three years of relevant work experience highly preferred, including internships…" became yearsRequired 1; the May 2027 candidate with a Capgemini consulting internship reads 0 years, gap 1 → −7, RISK_EXPERIENCE "Posting requires 1+ years". With DEF-068 fixed the run is Review/70; removing this line too gives Apply/77. | Apply the DEF-067 rule to years: clause wording (preferred / highly preferred / ideally / a plus) and section heading (Preferred / Nice to have / What Will Put You Ahead / Bonus) make years preferred: no penalty, at most a low note. Separately, a line that counts internships toward the years should not compare against a 0 internship-blind profile figure. | fixed on jobfit-flags-9-10 (not in prod): a years clause is skipped when it says preferred / desired / a plus / bonus / not required (no hard word in the same clause; clauses cut at ; . , and dashes, read from the posting line), or sits under a preferred heading while the posting also has a non-preferred list (a lone "Desired Background" list stays required). "preferably" / "ideally" do not count: they qualify the field ("8-10 years leasing experience, preferably retail"). New header rule "What Will Put You Ahead" / "What Sets You Apart". Corpus (628): 13 rows lose a preferred years ask, each checked by hand; 4 Apply→Priority Apply (Make-A-Wish, 3× Paul Hastings), no verdict down. The internship-years half is still open. Test: `app/api/jobfit/programmeYears.test.ts`. |
-| DEF-071 | Years parser reads a limit as a minimum: `extractYearsRequired` (`extract.ts`) skipped only "up to" (lookbehind in the `policy.ts` single-figure patterns) | false-fire → wrong-verdict | **S1** | 1 (+1 prod: 9e5b0b92 Intuit, also batch 40926q) | C027 | "No more than two years of work experience following completion of undergraduate program" became yearsRequired 2: RISK_EXPERIENCE high (−11) and RISK_SENIORITY_MISMATCH. | Skip a years match introduced by a limit word. | fixed on jobfit-flag-11 (not in prod): no more than / not more than / up to / at most / less than / fewer than / under / maximum of / not exceeding before the figure, "or less" / "or fewer" / "maximum" after it. "No less than" and "no fewer than" stay minimums. Test: `app/api/jobfit/privateBank.test.ts`. |
+| DEF-071 | Years parser reads a limit as a minimum: `extractYearsRequired` (`extract.ts`) skipped only "up to" (lookbehind in the `policy.ts` single-figure patterns) | false-fire → wrong-verdict | **S1** | 1 (+1 prod: 9e5b0b92 Intuit, also batch 40926q) | C027 | "No more than two years of work experience following completion of undergraduate program" became yearsRequired 2: RISK_EXPERIENCE high (−11) and RISK_SENIORITY_MISMATCH. | Skip a years match introduced by a limit word. | fixed on jobfit-flag-11 (not in prod): no more than / not more than / up to / at most / less than / fewer than / under / maximum of / not exceeding before the figure, "or less" / "or fewer" / "maximum" after it. "No less than" and "no fewer than" stay minimums. Test: `app/api/jobfit/flags11And12.test.ts`. |
 | DEF-072 | No title rule for private bank titles (`FINANCE_TITLE_RX`, `extract.ts`) + bare "lending" → credit sub-family (`inferJobFinanceSubFamily`) | wrong family → wrong-verdict | **S1** | 1 | C027 | "U.S. Private Bank – Program Analyst" fell to tags and read Sales: −12, no +10 family match, RISK_FAMILY_MISMATCH. Once Finance, "exposure to ... credit and lending" labelled it a credit role. | Title-only private bank rule; wealth sub-family for it. | fixed on jobfit-flag-11 (not in prod): title only (blurbs name the private bank on every posting), stands aside when the title names another function (data, technology, operations, marketing, compliance...). Sub-family asset_management unless the title says credit / lending. The bare "lending" keyword is unchanged on every other posting. |
 | DEF-073 | `customer_service_guest_experience` "client inquiries" and `post_sale_support` "follow up" on advisory analyst duties | false-fire | S2 | 1 | C027 | "Research client inquiries and manage follow up communication and materials" became two core requirements and two high RISK_MISSING_PROOF. | Drop both on private bank postings. | fixed on jobfit-flag-11 (not in prod), private bank titles only. Other finance titles (Client Service Associate) keep them: there the service desk is the job. |
 | DEF-074 | `financial_analysis` jobPhrases miss advisory analyst duties | coverage gap → wrong-verdict | **S1** | 1 | C027 | Customized financial strategies, pitch books and "analyze balance sheets" (plural) built no unit, so an equity research / UHNW portfolio résumé had no direct match and was capped at Review. | Add the wording. | fixed on jobfit-flag-11 (not in prod): "balance sheets", "pitch books", "financial strategies" near client(s). Corpus: 1 row (e9099511 Moody Street Wealth Management Associate, Apply → Priority Apply, checked by hand). |
+| DEF-075 | `parseGradWindow` (`gradWindow.ts`) reads one stated date as that whole class year and ignores "or later" | false-fire → wrong-verdict | **S1** | 1 | C028 | "graduating December 2027 or later" became January to December 2027, so a May 2029 student hit GATE_GRAD_MISMATCH (force_pass) and RISK_GRAD_WINDOW −20. | Open-ended dates give a one-sided window. | fixed on jobfit-flag-12: "or later / or after / and beyond / onward", "no earlier than", "on or after" set only the earliest date; "or earlier / or before / or sooner" only the latest. No corpus posting has the wording, so the tests carry it: `app/api/jobfit/gradWindow.test.ts`. |
+| DEF-076 | `partnerships_sponsorships` bare "sponsorship" on work authorization wording (`SPONSORSHIP_NOT_PARTNERSHIP`, `extract.ts`) | false-fire | S2 | 1 | C028 | "Must be authorized to work in the U.S. on a permanent basis without requiring sponsorship": the line split after "authorized to work", so the immigration guard saw no guard word and a core brand sponsorship requirement was built (RISK_MISSING_PROOF high, −8.4). | Add the wording. | fixed on jobfit-flag-12: requiring / needing / need sponsorship. Test: `app/api/jobfit/flags11And12.test.ts`. |
 
 ---
 
@@ -1394,6 +1396,26 @@ KNOWN-BUG?:     family-mismatch class. New: DEF-071 to DEF-074.
 COUNTERFACTUAL: years line removed: Pass/38. Finance title: Pass/55. Both: Review/74 (no direct WHY).
 FIX RESULT:     Apply/91 on jobfit-flag-11. Family Finance / asset_management; financial_analysis direct; only risk is
                 prospecting (RISK_MISSING_PROOF).
+```
+
+### CASE C028: Z.P. → Takeda, Quality Systems & Data Analytics Intern, Summer 2027 (JobFit Flag #12)
+
+```
+CASE ID:        C028
+DATE:           2026-12-27 (flagged and diagnosed)
+RUN IDS:        JobFit Flag #12, persona 8c9a670b.
+RÉSUMÉ:         Vanderbilt B.A. Political Science and Philosophy, Data Science minor (May 2029). Data analysis intern (Excel,
+                Tableau), Python (Pandas), R, Java. Targets include Data Analyst, Business Analytics, Operations.
+JD:             Quality data analytics internship: process data, dashboards, statistics. Currently enrolled, graduating
+                December 2027 or later; authorized to work without requiring sponsorship.
+PROD RESULT:    Pass/55 (raw 69). GATE_GRAD_MISMATCH, RISK_GRAD_WINDOW −20, RISK_MISSING_PROOF high (brand partnerships).
+COACH NOTE:     Reading the date requirement wrong. It says 2027 or later. Zach graduates in 2029 so should qualify on date
+VERDICT CHECK:  BUG. Coach is right.
+IF BUG:         DEF-075 (primary, forces the Pass) + DEF-076
+LAYER:          extraction-jd (graduation window, capability phrases)
+KNOWN-BUG?:     New: DEF-075, DEF-076.
+COUNTERFACTUAL: date only: Apply/89. Sponsorship only: Pass/55.
+FIX RESULT:     Apply/95, no risks.
 ```
 
 ## 5. OPEN QUESTIONS / PAYLOAD GAPS

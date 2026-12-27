@@ -1,8 +1,8 @@
 #!/usr/bin/env tsx
-// JobFit Flag #11 / C027: DEF-071 (experience limits are not minimums),
+// JobFit Flags #11 (C027) and #12 (C028): DEF-071 (experience limits are not minimums),
 // DEF-072 (private bank titles are Finance), DEF-073 (client inquiries and
 // follow-up there are not service or after-sales work), DEF-074 (advisory
-// analyst duties). Run: npx tsx app/api/jobfit/privateBank.test.ts
+// analyst duties). Run: npx tsx app/api/jobfit/flags11And12.test.ts
 
 import { extractJobSignals } from "./extract"
 
@@ -58,6 +58,12 @@ ok("a credit title there stays credit", job("Private Bank Credit Analyst").finan
 ok("a data title there is not Finance by title", job("Software Engineer, Private Bank").jobFamily === "IT_Software")
 ok("elsewhere client inquiries stay service work",
   (job("Client Support Specialist").requirement_units ?? []).some((u) => u.key === "customer_service_guest_experience"))
+
+// DEF-076 / C028: work authorization wording is not brand sponsorship work.
+const partner = (line: string) =>
+  (extractJobSignals(`Responsibilities:\n- ${line}\n`, { userJobTitle: "Intern" }).requirement_units ?? []).some((u) => u.key === "partnerships_sponsorships")
+ok("'without requiring sponsorship' is not sponsorship work", !partner("Must be able to work on a permanent basis without requiring sponsorship and support the team"))
+ok("event sponsorships still count", partner("Support corporate events and sponsorships, including researching venues"))
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail > 0) process.exit(1)
