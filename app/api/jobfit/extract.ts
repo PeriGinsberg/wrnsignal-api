@@ -1464,6 +1464,10 @@ const CAPABILITY_RULES: CapabilityRule[] = [
 "cash flow",
 "profitability analysis",
 "balance sheet",
+// Private banking / advisory analyst duties (DEF-074, C027).
+"balance sheets",
+"pitch books",
+{ phrase: "financial strategies", requiresNearby: ["client", "clients"] },
 "revenue reporting",
 "financial package",
 "budgeting and forecasting",
@@ -3494,6 +3498,14 @@ const ACADEMIC_YEARS_AFTER =
 const YEARS_SOFT_WORDS = /\b(preferred|desired|desirable|helpful|advantageous|an advantage|a plus|nice[- ]to[- ]haves?|bonus|not required)\b/i
 const YEARS_HARD_WORDS = /\b(required|requires?|must|minimum|mandatory|essential)\b/i
 
+// A stated limit on experience, not a floor (DEF-071, C027: "No more than two
+// years of work experience" on an analyst programme read as "requires 2+
+// years"). Tested on the text just before the match. "no less than" and "no
+// fewer than" are floors and stay required.
+const YEARS_CEILING_BEFORE =
+  /\b(?:(?:no|not) more than|up to|at most|(?<!\b(?:no|not) )(?:less|fewer) than|under|max(?:imum)?(?: of)?|not (?:to )?exceed(?:ing)?)\s+(?:\d+\s*)?$/i
+const YEARS_CEILING_AFTER = /^\s*(?:or (?:less|fewer|under)|max(?:imum)?)\b/i
+
 // Lines of the posting that sit under a preferred heading ("Preferred
 // Qualifications", "Nice to have", "What Will Put You Ahead"), squashed the
 // way extractYearsRequired squashes its own lines. Only when the posting
@@ -3532,6 +3544,7 @@ function extractYearsRequired(jobText: string, jobTextRaw?: string): number | nu
       // on a Dow Jones internship (prod run 9875d6c0).
       const after = matchText.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 60)
       if (ACADEMIC_YEARS_AFTER.test(after)) continue
+      if (YEARS_CEILING_BEFORE.test(matchText.slice(Math.max(0, (m.index ?? 0) - 40), m.index ?? 0)) || YEARS_CEILING_AFTER.test(after)) continue
       // Preferred years are not a requirement (DEF-070, C026: "One to three
       // years of relevant work experience highly preferred" under "What Will
       // Put You Ahead" cost a student 7 points as "requires 1+ years"). Same
@@ -4947,12 +4960,19 @@ export function extractJobSignals(
   const businessTitleText = titleIsProgramme ? titleTextForProgramme : jobTitleSlice
   const FINANCE_TITLE_RX =
     /\b(finance intern|financial analyst|fp&a|fpa intern|fpa analyst|fpa associate|treasury analyst|treasury associate|treasury|investment banking|accounting intern|financial intern|finance associate|finance coordinator|corporate finance|financial planning|financial reporting|project finance|investor relations|investment analyst|investment associate|capital markets|private equity analyst|private equity associate|private equity|venture capital analyst|vc analyst|asset management analyst|asset management|portfolio analyst|portfolio associate|wealth management|wealth advisor|financial advisor|financial professional|financial consultant|financial planner|client associate|client service associate|advisor development|wealth relationship|relationship manager|series 7|finra|securities|broker dealer|credit analyst|credit associate|risk analyst|risk associate|controller|assistant controller|budget analyst|financial coordinator)\b/i
-  const jobTitleIsFinance = FINANCE_TITLE_RX.test(jobTitleSlice)
+  // Private bank titles (DEF-072, C027: "U.S. Private Bank – Program Analyst"
+  // matched no title rule and read Sales off "prospecting"). Title only: bank
+  // blurbs name their private bank on every kind of posting. A title that
+  // names another function there ("Data Analyst, Private Bank") keeps it.
+  const jobTitleIsPrivateBank =
+    /\bprivate bank(?:er|ers|ing)?\b/i.test(titleTextForProgramme) &&
+    !/\b(data|analytics|technology|software|product|operations|marketing|compliance|legal|counsel|human resources|audit|assistant|receptionist)\b/i.test(titleTextForProgramme)
+  const jobTitleIsFinance = FINANCE_TITLE_RX.test(jobTitleSlice) || jobTitleIsPrivateBank
   // Title only, no body. jobTitleSlice includes the first 1500 chars of the
   // body, so a company blurb ("we serve law firms, banks and private equity
   // firms") reads as a finance title. Fine as a family hint, not as grounds
   // to invent a core financial_analysis requirement below.
-  const actualTitleIsFinance = FINANCE_TITLE_RX.test(userTitleNorm || norm(jobTitle || ""))
+  const actualTitleIsFinance = FINANCE_TITLE_RX.test(userTitleNorm || norm(jobTitle || "")) || jobTitleIsPrivateBank
   // Real estate brokerage titles ("New Grad Broker", "Leasing Associate") are sales roles.
   // Title only: JD bodies mention "broker-dealer", "customs broker" etc. in other fields.
   const brokerTitle = userTitleNorm || normalized.slice(0, 120)
@@ -5310,6 +5330,20 @@ export function extractJobSignals(
   ) {
     jobFamilyOverrideNote = `Fix C: family overridden ${jobFamily} → ${jobFamilyFromTags} (tag top=${tagAggregate.topScore}, margin=${tagAggregate.margin}, distance>=2).`
     jobFamily = jobFamilyFromTags
+  }
+
+  // On a private bank posting "research client inquiries" and "follow up" are
+  // the analyst's client work, not a service desk or after-sales support
+  // (DEF-073, C027).
+  if (jobTitleIsPrivateBank && jobFamily === "Finance") {
+    for (let i = requirementUnits.length - 1; i >= 0; i--) {
+      const u = requirementUnits[i]
+      const n = norm(u.snippet)
+      if (
+        (u.key === "customer_service_guest_experience" && /\bclient inquiries\b/.test(n) && !/\b(customer|guest)\b/.test(n)) ||
+        (u.key === "post_sale_support" && /\bfollow[- ]up\b/.test(n) && !/\b(post[- ]sale|after[- ]sales?)\b/.test(n))
+      ) requirementUnits.splice(i, 1)
+    }
   }
 
   const analytics = detectAnalytics(jobTextRaw, functionTags, requirementUnits)
@@ -5991,7 +6025,11 @@ export function extractJobSignals(
 // Compute finance sub-family when job is Finance
   const jobFinanceSubFamily: import("./signals").FinanceSubFamily =
     jobFamily === "Finance"
-      ? inferJobFinanceSubFamily(normalized, requirementUnits, functionTags)
+      // Private banking is wealth work whatever business areas the posting
+      // lists ("exposure to credit and lending, ..."), unless the title says credit.
+      ? jobTitleIsPrivateBank && !/\b(credit|lending|loan|mortgage|underwrit\w*)\b/i.test(titleTextForProgramme)
+        ? "asset_management"
+        : inferJobFinanceSubFamily(normalized, requirementUnits, functionTags)
       : null
 
   // Compute sales sub-family when job is Sales (or has sales_bd tag).

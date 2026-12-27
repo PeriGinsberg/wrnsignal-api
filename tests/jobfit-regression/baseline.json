@@ -8901,7 +8901,7 @@
     "id": "batch-40926q",
     "label": "40926q — Dimitri / Software Engineer",
     "decision": "Apply",
-    "score": 90,
+    "score": 95,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -9490,13 +9490,7 @@
         "match_key": "react"
       }
     ],
-    "risk_codes": [
-      {
-        "code": "RISK_EXPERIENCE",
-        "severity": "medium",
-        "weight": -7
-      }
-    ],
+    "risk_codes": [],
     "scalars": {
       "job": {
         "analytics": {
@@ -9557,7 +9551,7 @@
             "c++"
           ]
         ],
-        "yearsRequired": 2,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -9635,12 +9629,12 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
@@ -9649,12 +9643,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -7,
-          "note": "7"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 90,
-      "clamped_score": 90
+      "raw_score": 97,
+      "clamped_score": 95
     }
   },
   "batch-40926r": {

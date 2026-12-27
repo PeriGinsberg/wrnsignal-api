@@ -32,14 +32,14 @@ Update at the end of the session.
 
 | Metric | Count |
 |---|---|
-| Cases run | 30 |
+| Cases run | 31 |
 | Verdicts CORRECT | 2 (C007: right band, wrong reason; C012: right band, wrong reason) |
-| Verdicts BUG | 28 |
-| False-fires | 42 |
+| Verdicts BUG | 29 |
+| False-fires | 46 |
 | False-clears | 11 (DEF-019, DEF-027, DEF-028, DEF-040, DEF-045, DEF-048, DEF-049, DEF-016/C009 AI-tools requirement verified; DEF-002 unverified; C021 game-night events DEF-027; C022 constituent services DEF-061) |
-| Wrong-verdicts (top-line APPLY/REVIEW/PASS wrong) | 27 |
+| Wrong-verdicts (top-line APPLY/REVIEW/PASS wrong) | 28 |
 | Known-bug repeats (family-mismatch etc.) | 4 (prod a4e1b70a Events Marketing Associate: Marketing vs Operations target, −12; C010 and C011: hospitality targets read as Sales only, −12; C026: hidden −12, DEF-035) |
-| New defects opened | 70 (DEF-005…070; DEF-008 closed NOT-A-DEFECT) |
+| New defects opened | 74 (DEF-005…074; DEF-008 closed NOT-A-DEFECT) |
 
 **Detector fire tally** (how often each detector fired, and how often that fire was wrong):
 
@@ -47,7 +47,7 @@ Update at the end of the session.
 |---|---|---|---|
 | knockout gate ledger | 0 | 0 | — |
 | RISK_OWNERSHIP_VERB_MISMATCH | 0 | ? | **unmeasurable** — detectors were OFF on both runs |
-| RISK_MISSING_PROOF | 17 | 13 | 76% (C025: learning line, DEF-058) |
+| RISK_MISSING_PROOF | 20 | 15 | 75% (C027: client inquiries, follow up, DEF-073; C025: learning line, DEF-058) |
 | RISK_MISSING_TOOLS | 7 | 5 | 71% (C024: a Bonus R line, DEF-065) |
 | RISK_LIMITED_MATCH_EVIDENCE | 10 | 9 | 90% (C025: one direct match, fair) |
 | GATE_GRAD_MISMATCH (force_pass) | 1 | 1 | 100% |
@@ -60,11 +60,11 @@ Update at the end of the session.
 | unsupported_skill_claim | 0 | 0 | — |
 | hard_credential_absent | 0 | 0 | — |
 | people_mgmt_absent | 0 | 0 | — |
-| RISK_FAMILY_MISMATCH (known bug) | 6 | 5 | 83% (C010 wrong; C011 penalty applied but risk hidden, DEF-035; C018 Legal from blurbs, DEF-052/053; C020 + C021 target "Other", DEF-057; C025 Consulting from body words, DEF-068) |
+| RISK_FAMILY_MISMATCH (known bug) | 7 | 6 | 86% (C027 private bank read as Sales, DEF-072; C010 wrong; C011 penalty applied but risk hidden, DEF-035; C018 Legal from blurbs, DEF-052/053; C020 + C021 target "Other", DEF-057; C025 Consulting from body words, DEF-068) |
 | RISK_DEGREE_IN_PROGRESS | 1 | 1 | 100% (C018, DEF-051) |
 | RISK_FINANCIAL_MODELING | 1 | 1 | 100% (C018, DEF-054) |
 | RISK_EXPERIENCE seniority | 0 | 0 | — |
-| RISK_EXPERIENCE years gap | 1 | 1 | 100% (C026: preferred-section years, DEF-070) |
+| RISK_EXPERIENCE years gap | 2 | 2 | 100% (C027: a maximum read as a minimum, DEF-071; C026: preferred-section years, DEF-070) |
 
 > **Caveat on this tally.** The detector flags (`JOBFIT_DETECTORS*`) were off for C001 and
 > their state is disputed for C002 (§5). Only `scope_inversion` is confirmed to have come
@@ -149,6 +149,10 @@ Severity key: **S1** = wrong top-line verdict, user acts on bad advice. **S2** =
 | DEF-068 | Title family rules read the body: `jobTitleSlice` = title + first 1500 chars of the posting (`extract.ts:4882-4884`), and `jobTitleIsSales` (`:4899-4901`), `jobTitleIsStrategyOps` (`:4929`) and `jobTitleIsOperations` (`:5033`) test it; all sit above `jobTitleIsGeneralistProgramme` in the cascade (`:5194-5234`) | wrong family → wrong-verdict | **S1** | 2 | C025, C026 | Rotational programmes list the departments they rotate through, and those words fire the "title" rules. Cintas Management Trainee: "aspects of our business operations" → StrategyOps → Consulting, −12 + RISK_FAMILY_MISMATCH against Sales/Operations targets → Pass/53. Molex Global Leadership Development Program: "Business Development, Strategic Marketing…" → Sales, so the generalist-programme rule (title matches "Leadership Development Program") never runs; −12 against a Consulting target → Pass/55. Same body-as-title root as DEF-052 and the finance_corp blurb anchor. | Check `jobTitleIsGeneralistProgramme` before the business-title rules, and move the body-prone business rules (business development, business operations, operations manager…) to title-only, as `jobTitleIsConsulting` already did for bare "consulting" (DEF-014). Needs a corpus pass: many sales/ops postings may lean on the body slice. | fixed on jobfit-flags-9-10 (not in prod), narrowed: for a programme title (rotational / development / leadership / training / trainee programme, graduate scheme, management / sales / leadership / executive / operations trainee) the sales, strategy-ops and operations title rules read the title only; every other posting keeps the body slice. The broad title-only version moved 21 corpus families incl. 4 Priority Apply→Apply on strategy / corporate-development interns whose body words were a real signal, so it was cut. Corpus (628): no family changes. C025 Apply/75 (Operations), C026 Apply/77 (Other). |
 | DEF-069 | Generalist programme titles missed: `jobTitleIsGeneralistProgramme` (`extract.ts:5189-5190`) has no trainee forms ("Management Trainee", "Sales Management Trainee", "Leader in Training") and `isTrainingProgram` (`extract.ts:5647`) has no "trainee program" | coverage gap | S2 | 1 | C025 | "Cintas is offering an exciting Management Trainee program … hands-on rotations in various departments" is neither a generalist programme (family falls to body rules, DEF-068) nor a training programme (no training-program bonus path). | Add `management trainee`, `trainee program(me)`, `\w+ trainee` with a rotation/program word in the body to both. | open |
 | DEF-070 | Years parser ignores preferred sections: `extractYearsRequired` (`extract.ts:3488-3523`) returns the first match anywhere; RISK_EXPERIENCE (`scoring.ts:1443-1460`) treats it as required. Student profiles read 0 years (`extract.ts:4267-4271` clamps to min(span,1); internships count 0) | false-fire → wrong-verdict | **S1** | 1 | C026 | "What Will Put You Ahead: One to three years of relevant work experience highly preferred, including internships…" became yearsRequired 1; the May 2027 candidate with a Capgemini consulting internship reads 0 years, gap 1 → −7, RISK_EXPERIENCE "Posting requires 1+ years". With DEF-068 fixed the run is Review/70; removing this line too gives Apply/77. | Apply the DEF-067 rule to years: clause wording (preferred / highly preferred / ideally / a plus) and section heading (Preferred / Nice to have / What Will Put You Ahead / Bonus) make years preferred: no penalty, at most a low note. Separately, a line that counts internships toward the years should not compare against a 0 internship-blind profile figure. | fixed on jobfit-flags-9-10 (not in prod): a years clause is skipped when it says preferred / desired / a plus / bonus / not required (no hard word in the same clause; clauses cut at ; . , and dashes, read from the posting line), or sits under a preferred heading while the posting also has a non-preferred list (a lone "Desired Background" list stays required). "preferably" / "ideally" do not count: they qualify the field ("8-10 years leasing experience, preferably retail"). New header rule "What Will Put You Ahead" / "What Sets You Apart". Corpus (628): 13 rows lose a preferred years ask, each checked by hand; 4 Apply→Priority Apply (Make-A-Wish, 3× Paul Hastings), no verdict down. The internship-years half is still open. Test: `app/api/jobfit/programmeYears.test.ts`. |
+| DEF-071 | Years parser reads a limit as a minimum: `extractYearsRequired` (`extract.ts`) skipped only "up to" (lookbehind in the `policy.ts` single-figure patterns) | false-fire → wrong-verdict | **S1** | 1 (+1 prod: 9e5b0b92 Intuit, also batch 40926q) | C027 | "No more than two years of work experience following completion of undergraduate program" became yearsRequired 2: RISK_EXPERIENCE high (−11) and RISK_SENIORITY_MISMATCH. | Skip a years match introduced by a limit word. | fixed on jobfit-flag-11 (not in prod): no more than / not more than / up to / at most / less than / fewer than / under / maximum of / not exceeding before the figure, "or less" / "or fewer" / "maximum" after it. "No less than" and "no fewer than" stay minimums. Test: `app/api/jobfit/privateBank.test.ts`. |
+| DEF-072 | No title rule for private bank titles (`FINANCE_TITLE_RX`, `extract.ts`) + bare "lending" → credit sub-family (`inferJobFinanceSubFamily`) | wrong family → wrong-verdict | **S1** | 1 | C027 | "U.S. Private Bank – Program Analyst" fell to tags and read Sales: −12, no +10 family match, RISK_FAMILY_MISMATCH. Once Finance, "exposure to ... credit and lending" labelled it a credit role. | Title-only private bank rule; wealth sub-family for it. | fixed on jobfit-flag-11 (not in prod): title only (blurbs name the private bank on every posting), stands aside when the title names another function (data, technology, operations, marketing, compliance...). Sub-family asset_management unless the title says credit / lending. The bare "lending" keyword is unchanged on every other posting. |
+| DEF-073 | `customer_service_guest_experience` "client inquiries" and `post_sale_support` "follow up" on advisory analyst duties | false-fire | S2 | 1 | C027 | "Research client inquiries and manage follow up communication and materials" became two core requirements and two high RISK_MISSING_PROOF. | Drop both on private bank postings. | fixed on jobfit-flag-11 (not in prod), private bank titles only. Other finance titles (Client Service Associate) keep them: there the service desk is the job. |
+| DEF-074 | `financial_analysis` jobPhrases miss advisory analyst duties | coverage gap → wrong-verdict | **S1** | 1 | C027 | Customized financial strategies, pitch books and "analyze balance sheets" (plural) built no unit, so an equity research / UHNW portfolio résumé had no direct match and was capped at Review. | Add the wording. | fixed on jobfit-flag-11 (not in prod): "balance sheets", "pitch books", "financial strategies" near client(s). Corpus: 1 row (e9099511 Moody Street Wealth Management Associate, Apply → Priority Apply, checked by hand). |
 
 ---
 
@@ -1366,6 +1370,30 @@ REASON:         "Business Development" in the body matched jobTitleIsSales (extr
 KNOWN-BUG?:     New: DEF-068 (shared with C025), DEF-070. Repeat: DEF-035.
 COUNTERFACTUAL: "Business Development" removed: family Other, Review/70 (RISK_EXPERIENCE remains). Also dropping the
                 years line: Apply/77, no risks.
+```
+
+### CASE C027: L.V. → JPMorgan Chase, U.S. Private Bank Program Analyst (JobFit Flag #11)
+
+```
+CASE ID:        C027
+DATE:           2026-12-27 (flagged and diagnosed)
+RUN IDS:        JobFit Flag #11, client 332d2908, persona ed394ed9.
+RÉSUMÉ:         UF B.S. Business Administration (May 2027). Wealth management summer analyst ($400M+ UHNW portfolios),
+                equity research intern, student hedge fund analyst. Target: Wealth Management (family Finance).
+JD:             Two-year analyst programme with private bankers: financial strategies for clients, pitch books, balance
+                sheet analysis, research, prospecting support. Required: bachelor's with 3.2 GPA, no more than two years
+                of work experience, aptitude for sales and client relationship management.
+PROD RESULT:    Pass/27. Family Sales. Risks: RISK_EXPERIENCE high, RISK_SENIORITY_MISMATCH, RISK_FAMILY_MISMATCH,
+                RISK_MISSING_PROOF x3 high.
+COACH NOTE:     this reads as a true entry level role and I don't agree with any of the risks
+VERDICT CHECK:  BUG. Entry-level by its own terms, and in the client's target field. The prospecting / sales note is the one
+                fair gap: the posting asks for sales aptitude and the résumé shows little direct client contact.
+IF BUG:         DEF-071 + DEF-072 + DEF-073 + DEF-074
+LAYER:          extraction-jd (years parser, title family, capability phrases)
+KNOWN-BUG?:     family-mismatch class. New: DEF-071 to DEF-074.
+COUNTERFACTUAL: years line removed: Pass/38. Finance title: Pass/55. Both: Review/74 (no direct WHY).
+FIX RESULT:     Apply/91 on jobfit-flag-11. Family Finance / asset_management; financial_analysis direct; only risk is
+                prospecting (RISK_MISSING_PROOF).
 ```
 
 ## 5. OPEN QUESTIONS / PAYLOAD GAPS

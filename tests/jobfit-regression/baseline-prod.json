@@ -223380,7 +223380,7 @@
     "id": "prod-9e5b0b92-c1f8-4891-a19b-2d56615c7519",
     "label": "prod 9e5b0b92 — Software Engineer @ ABC Company (2026-04-11)",
     "decision": "Apply",
-    "score": 86,
+    "score": 95,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -223910,18 +223910,7 @@
         "match_key": "react"
       }
     ],
-    "risk_codes": [
-      {
-        "code": "RISK_EXPERIENCE",
-        "severity": "high",
-        "weight": -11
-      },
-      {
-        "code": "RISK_SENIORITY_MISMATCH",
-        "severity": "medium",
-        "weight": 0
-      }
-    ],
+    "risk_codes": [],
     "scalars": {
       "job": {
         "analytics": {
@@ -223983,7 +223972,7 @@
             "c++"
           ]
         ],
-        "yearsRequired": 2,
+        "yearsRequired": null,
         "bachelorRequired": false,
         "mbaRequired": false
       },
@@ -224057,12 +224046,12 @@
         {
           "label": "decision_initial",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_after_gate",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "decision_final",
@@ -224071,12 +224060,12 @@
         },
         {
           "label": "penalty_sum",
-          "points": -11,
-          "note": "11"
+          "points": 0,
+          "note": "0"
         }
       ],
-      "raw_score": 86,
-      "clamped_score": 86
+      "raw_score": 97,
+      "clamped_score": 95
     }
   },
   "prod-9f2084a7-3cfe-4abc-a42c-20d952e465c9": {
@@ -335653,8 +335642,8 @@
     "schema_version": 2,
     "id": "prod-e9099511-289b-492d-bbaa-fabbf2edbdf3",
     "label": "prod e9099511 — Wealth Management Associate @ The Moody Street Group, LLC (2026-04-15)",
-    "decision": "Apply",
-    "score": 95,
+    "decision": "Priority Apply",
+    "score": 97,
     "gateType": "none",
     "traceMissing": false,
     "requirement_units": [
@@ -335665,6 +335654,14 @@
         "strength": 7,
         "label": "accounting and financial operations work",
         "requiredness": "supporting"
+      },
+      {
+        "id": "d30fa94997e9a7cb",
+        "key": "financial_analysis",
+        "kind": "function",
+        "strength": 7,
+        "label": "financial analysis and investment work",
+        "requiredness": "core"
       },
       {
         "id": "ffd75250a165173e",
@@ -336030,6 +336027,186 @@
         "match_key": "communications_writing",
         "job_unit_key": "communications_writing",
         "profile_unit_id": "9dc1f0077435a217"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 105,
+        "coverageScore": 83,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "053eb04105534c97"
+      },
+      {
+        "match_strength": "adjacent",
+        "weight": 84,
+        "coverageScore": 59,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "0c3109fd3312b19f"
+      },
+      {
+        "match_strength": "adjacent",
+        "weight": 86,
+        "coverageScore": 61,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "11686a28217efd59"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 104,
+        "coverageScore": 82,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "11fa10e8dd9e2982"
+      },
+      {
+        "match_strength": "adjacent",
+        "weight": 86,
+        "coverageScore": 61,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "2125645c0ae51728"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 105,
+        "coverageScore": 83,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "303deb7eba0bfa1a"
+      },
+      {
+        "match_strength": "adjacent",
+        "weight": 86,
+        "coverageScore": 61,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "35d19c07769daf61"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 105,
+        "coverageScore": 83,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "4558df6389cf1c42"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 104,
+        "coverageScore": 83,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "4a45104e2315bdc6"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 104,
+        "coverageScore": 83,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "651c3289534f650c"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 104,
+        "coverageScore": 82,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "72fa2c67a179a5f3"
+      },
+      {
+        "match_strength": "adjacent",
+        "weight": 86,
+        "coverageScore": 61,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "9070b2d530fac5d9"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 105,
+        "coverageScore": 83,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "9dcf91a3e563204f"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 106,
+        "coverageScore": 85,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "b7e38f6abc913c19"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 106,
+        "coverageScore": 85,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "bb4c364094379bbd"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 105,
+        "coverageScore": 83,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "bfb9d7a0d5353724"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 105,
+        "coverageScore": 83,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "cd26ffcb98b2cf17"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 106,
+        "coverageScore": 85,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "d1c396534ed2011f"
+      },
+      {
+        "match_strength": "direct",
+        "weight": 105,
+        "coverageScore": 83,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "f8bafb3b61b54746"
+      },
+      {
+        "match_strength": "adjacent",
+        "weight": 83,
+        "coverageScore": 58,
+        "match_kind": "function",
+        "match_key": "financial_analysis",
+        "job_unit_key": "financial_analysis",
+        "profile_unit_id": "ffe7ad89d27e0bd7"
       }
     ],
     "why_codes": [
@@ -336044,6 +336221,12 @@
         "weight": 100,
         "match_strength": "direct",
         "match_key": "accounting_operations"
+      },
+      {
+        "code": "WHY_DIRECT_EXPERIENCE_PROOF",
+        "weight": 106,
+        "match_strength": "direct",
+        "match_key": "financial_analysis"
       }
     ],
     "risk_codes": [
@@ -336189,7 +336372,7 @@
         {
           "label": "decision_final",
           "points": 0,
-          "note": "Apply"
+          "note": "Priority Apply"
         },
         {
           "label": "penalty_sum",
@@ -336198,7 +336381,7 @@
         }
       ],
       "raw_score": 97,
-      "clamped_score": 95
+      "clamped_score": 97
     }
   },
   "prod-e93579f2-94eb-45a7-9438-b41f164bd095": {
