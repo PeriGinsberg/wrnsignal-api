@@ -834,8 +834,7 @@ export default function CoachClientPage() {
                               clicked section. With a JobFit run, Positioning and Cover
                               Letter always show: the panel is where a coach runs them.
                               Without one, Cover Letter shows only when one was run. */}
-                          {(app.has_jobfit || app.has_cover_letter) && (
-                            <div style={{ display: "flex", gap: 16, marginBottom: 12 }}>
+                          <div style={{ display: "flex", gap: 16, marginBottom: 12, flexWrap: "wrap" }}>
                               {app.has_jobfit && (
                                 <button
                                   onClick={() => { setJobPanelAppId(app.id); setJobPanelSection("jobfit"); setJobPanelOpen(true) }}
@@ -860,8 +859,17 @@ export default function CoachClientPage() {
                                   Cover Letter
                                 </button>
                               )}
-                            </div>
-                          )}
+                              {/* Links the job's company and opens it on the client's
+                                  board: the same page the client's own Networking
+                                  step opens. */}
+                              <a
+                                href={`/dashboard/network/job/${encodeURIComponent(app.id)}?client_profile_id=${encodeURIComponent(clientId)}`}
+                                data-testid="coach-job-networking"
+                                style={{ fontSize: TYPE.secondary, fontWeight: 700, color: T.INK_LINK, textDecoration: "underline" }}
+                              >
+                                Networking
+                              </a>
+                          </div>
                           <div style={{ marginBottom: 12 }}>
                             <LinkCompanyControl
                               clientProfileId={clientId}

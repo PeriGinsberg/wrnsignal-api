@@ -168,6 +168,7 @@ const LIGHT_ROUTES: string[] = [
                                     // roster URL that now redirects.
   "/dashboard/network",             // the merged roster. EXACT: nothing
                                     // below it is converted by implication.
+  "/dashboard/network/job/*",       // one job's company, from the JobFit bar.
   "/dashboard/network/companies",   // the retired board, now a redirect to
                                     // the roster. Listed so the hop does not
                                     // flash the dark shell on the way.

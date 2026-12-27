@@ -1040,21 +1040,17 @@ function JobContextBlock({
  * for that decision. Results already computed are held in the component's state
  * and survive every switch.
  *
- * JOB DETAILS IS THE ONE LINK THAT LEAVES. The tracker lives in the Next.js app,
+ * NETWORKING AND JOB DETAILS LEAVE. The tracker and the networking board live in the Next.js app,
  * not in this Framer component, so it is a full app switch carrying the session:
  * window.top with the token on the query string, because an <a href> would open
  * the dashboard inside the Framer iframe. It addresses the specific application,
  * never the list.
- *
- * NETWORKING IS ABSENT ON PURPOSE. It is out of scope for this task, and its
- * three surfaces do not agree on what a job even is yet.
  */
 function JobContextBar({
     ctx,
     tab,
     runId,
     applicationId,
-    busy,
     onSelect,
     onJobDetails,
     onNetworking,
@@ -1063,8 +1059,6 @@ function JobContextBar({
     tab: TabKey
     runId: string | null
     applicationId: string | null
-    /** True while the Networking stop is resolving its link state. */
-    busy: boolean
     onSelect: (t: TabKey) => void
     onJobDetails: () => void
     onNetworking: () => void
@@ -1119,31 +1113,14 @@ function JobContextBar({
                 })}
 
                 {/* Networking, the fifth stop, after Cover Letter and before
-                    Job Details. Same leaves-the-bundle treatment as Job Details
-                    because it does the same thing: /dashboard/network/companies
-                    is the Next.js app, not a tab in here.
-
-                    UNCONDITIONAL, unlike Job Details. It needs no id to be
-                    useful: with no application and no company name there is
-                    simply nothing to offer linking, and it goes straight to the
-                    board. The handler decides that; the bar does not have to
-                    know the rules to render the entry.
-
-                    Disabled only while the click is resolving. That check hits
-                    the network, so without this the second and third impatient
-                    press would each start their own lookup. */}
+                    Job Details. Leaves for the dashboard, like Job Details:
+                    the page there links this job's company and opens it. */}
                 <button
                     type="button"
                     onClick={onNetworking}
-                    disabled={busy}
-                    style={{
-                        ...jcStop,
-                        ...jcStopLeaves,
-                        cursor: busy ? "default" : "pointer",
-                        opacity: busy ? 0.6 : 1,
-                    }}
+                    style={{ ...jcStop, ...jcStopLeaves }}
                 >
-                    {busy ? "Networking…" : "Networking ↗"}
+                    Networking ↗
                 </button>
 
                 {/* Only when there is an application to open. Null is a normal
@@ -1354,23 +1331,6 @@ export default function WRNSignalTabs(props: {
     // error. runNewJob() clears both — see the note there.
     const [jobfitRunId, setJobfitRunId] = React.useState<string | null>(null)
     const [jobfitApplicationId, setJobfitApplicationId] = React.useState<string | null>(null)
-    // ── Networking hand-off ───────────────────────────────────────────────
-    //
-    // Replaces netPromptState / netPromptCompany, which described a button on
-    // the JobFit verdict card that no longer exists. That machine had "added"
-    // and "dismissed" states because the button stayed on screen after being
-    // used; this one always ends by leaving the component, so the only states
-    // that matter are the ones the user can still be waiting in.
-    //
-    // "dismissed" is deliberately NOT among them. Saying No returns to idle,
-    // so the question comes back the next time Networking is pressed. A
-    // decision not to link this job today is not a decision to never link it,
-    // and the old dismissal quietly made it one for the rest of the session.
-    const [netNav, setNetNav] = React.useState<
-        "idle" | "checking" | "prompting" | "linking"
-    >("idle")
-    const [netNavError, setNetNavError] = React.useState<string | null>(null)
-
     // Hydration guard — state declared here with all other hooks
     const [mounted, setMounted] = React.useState(false)
 
@@ -2022,11 +1982,17 @@ export default function WRNSignalTabs(props: {
     // Same mechanism as goToDashboard: this component runs inside a Framer
     // iframe, so an <a href> would open the dashboard INSIDE the frame. The
     // token rides along for the same reason it does there.
-    // /dashboard/network, not the in-component Networking tab. That tab is
-    // being retired — the left nav already leaves for the board — and Cover
-    // Letter's CTA was the last thing still pointing at it.
-    function goToNetworkBoard() {
-        void openDashboard("/dashboard/network")
+    // Networking, from the job bar and from Cover Letter's button. With a tracked
+    // job it opens that job's page in Networking, which links the company (and
+    // asks Match or Create new when a name is unclear) and then shows it. All of
+    // that lives in the dashboard, so nothing here has to know the rules. With
+    // no tracked job there is no company to open, so it is the board.
+    function goToNetworking() {
+        void openDashboard(
+            jobfitApplicationId
+                ? `/dashboard/network/job/${encodeURIComponent(jobfitApplicationId)}`
+                : "/dashboard/network"
+        )
     }
 
     // The tracker card for ONE application. Goes through openDashboard like
@@ -2041,10 +2007,6 @@ export default function WRNSignalTabs(props: {
         void openDashboard(
             `/dashboard/tracker/${encodeURIComponent(applicationId)}`
         )
-    }
-
-    function goToNetworkCompanies() {
-        void openDashboard("/dashboard/network/companies")
     }
 
     function runNewJob(isSilent = false) {
@@ -2072,8 +2034,7 @@ export default function WRNSignalTabs(props: {
         setTab("jobfit")
         setJobInputOpen(true)
         setJobContext({ title: "", company: "" })
-        // The two job ids, and the networking prompt that hangs off one of
-        // them. This reset did not clear any of them before. It did not show
+        // The two job ids. This reset did not clear any of them before. It did not show
         // because the only reader also required ctxCompany, which IS cleared
         // one line up — so a stale application id sat in state, harmless, until
         // the next scan overwrote it. JobContextBar reads the ids DIRECTLY, so
@@ -2083,8 +2044,6 @@ export default function WRNSignalTabs(props: {
         // where "no current job" is declared.
         setJobfitRunId(null)
         setJobfitApplicationId(null)
-        setNetNav("idle")
-        setNetNavError(null)
         const defaultPersona =
             personas.find((p: any) => p.is_default) ?? personas[0]
         if (defaultPersona) setSelectedPersonaId(defaultPersona.id)
@@ -2379,12 +2338,6 @@ export default function WRNSignalTabs(props: {
                     window.history.replaceState({}, "", u.pathname + u.search)
                 }
             }
-            // A new scan is a new question. Drop any half-finished networking
-            // hand-off so a prompt raised for the previous job cannot land on
-            // this one and link the wrong company.
-            setNetNav("idle")
-            setNetNavError(null)
-
             const ctxFromApi = extractJobContextFromJobFit(normalized)
             setJobContext((prev) => {
                 if (ctxFromApi.title || ctxFromApi.company) return ctxFromApi
@@ -2397,140 +2350,6 @@ export default function WRNSignalTabs(props: {
         } finally {
             setLoadingJobFit(false)
         }
-    }
-
-    // Add this job's company to the networking board and link the tracked
-    // application to it, in one server-side call.
-    //
-    // BY NAME, not by id. The endpoint find-or-creates against
-    // uq_network_companies_name (client_profile_id, lower(name)) and treats a
-    // unique violation as success, so pressing this for a company already on
-    // the board links to the existing row instead of erroring. Every query on
-    // that path pins client_profile_id, so this cannot reach another user's
-    // board even in principle.
-    //
-    // JOB TRACKING IS NOT TOUCHED. The application already exists by the time
-    // this runs; this is only about the networking board.
-    //
-    // THE CALL IS UNCHANGED. What changed is who owns the outcome: it used to
-    // drive the verdict-card button's own state machine, and now it throws and
-    // lets the caller decide. A function that both performs the link and paints
-    // a button cannot be reused by a second caller that paints something else.
-    async function addCompanyToNetworkBoard(companyName: string): Promise<string> {
-        if (!jobfitApplicationId) throw new Error("No tracked application for this job.")
-        if (!accessToken) throw new Error("Please log in again.")
-        const data = await postJsonWithDebug(
-            `${API_BASE}/api/network/companies/link-application`,
-            {
-                application_id: jobfitApplicationId,
-                company_name: companyName,
-            },
-            setDebug,
-            accessToken
-        )
-        // The board's own spelling wins over the one extracted from the
-        // posting: linking to an existing "Globex" from a scan that read
-        // "GLOBEX" should confirm the name the user will actually see on
-        // their board. Falls back to what we sent if the field is absent.
-        return data?.company?.name ?? companyName
-    }
-
-    /**
-     * Does this job's tracked application already point at a company?
-     *
-     * NO SERVER CHANGE WAS NEEDED FOR THIS. GET /api/applications selects "*"
-     * off signal_applications and spreads it into every row it returns, so
-     * company_id has always been in that payload; nothing had ever read it.
-     * The application id we already hold is enough to find the row.
-     *
-     * THE COST IS HONEST AND DELIBERATE: that endpoint embeds each row's full
-     * job_description, so this is a heavy response for one boolean. It runs on
-     * the Networking click ONLY, never on render, so it costs nothing until
-     * somebody asks for it. If it ever needs to be cheap, the fix is to return
-     * company_id from POST /api/jobfit's existing application lookup rather
-     * than to add an endpoint here.
-     *
-     * Throws rather than returning false on failure. "I could not find out" and
-     * "there is no link" lead to different handling, and collapsing them would
-     * silently skip the prompt for someone whose network dropped.
-     */
-    async function applicationHasLinkedCompany(appId: string): Promise<boolean> {
-        if (!accessToken) throw new Error("Please log in again.")
-        const res = await fetch(`${API_BASE}/api/applications`, {
-            headers: { Authorization: `Bearer ${accessToken}` },
-        })
-        if (!res.ok) throw new Error(`Applications lookup failed (${res.status})`)
-        const data = await res.json()
-        const rows = Array.isArray(data?.applications) ? data.applications : []
-        const row = rows.find((a: any) => a?.id === appId)
-        return Boolean(row?.company_id)
-    }
-
-    /**
-     * The bar's Networking stop. Leaves the Framer bundle for the board, and
-     * offers to put this job's company on that board first.
-     *
-     * The three ways through, in the order they are checked:
-     *
-     *   no company name, or no tracked application -> go straight to the board.
-     *     There is nothing to offer, and an empty "Add  to Networking?" is
-     *     worse than no question.
-     *   already linked -> go straight to the board. Asking again would be
-     *     asking the user to confirm something already true.
-     *   not linked -> ask. Yes links then navigates; No changes nothing and
-     *     stays put.
-     *
-     * A FAILED LOOKUP ASKS RATHER THAN ASSUMES. If we cannot tell, the prompt
-     * is the safe branch: the link endpoint find-or-creates and treats a unique
-     * violation as success, so saying Yes to an already-linked company is a
-     * no-op, whereas skipping the prompt would lose the only route to linking.
-     */
-    async function goToNetworking() {
-        if (netNav !== "idle") return
-        setNetNavError(null)
-
-        const company = jobCtx.ctxCompany.trim()
-        if (!company || !jobfitApplicationId) {
-            goToNetworkCompanies()
-            return
-        }
-
-        setNetNav("checking")
-        try {
-            const linked = await applicationHasLinkedCompany(jobfitApplicationId)
-            if (linked) {
-                setNetNav("idle")
-                goToNetworkCompanies()
-                return
-            }
-        } catch (e: any) {
-            console.warn("[networking] link lookup failed, asking anyway:", e?.message || String(e))
-        }
-        setNetNav("prompting")
-    }
-
-    async function confirmAddToNetworking() {
-        if (netNav === "linking") return
-        setNetNav("linking")
-        setNetNavError(null)
-        try {
-            await addCompanyToNetworkBoard(jobCtx.ctxCompany.trim())
-            setNetNav("idle")
-            goToNetworkCompanies()
-        } catch (e: any) {
-            // Stay on the prompt with the reason showing. Navigating anyway
-            // would land the user on a board that does not have the company
-            // they just asked for, with nothing saying why.
-            setNetNavError(e?.message || String(e))
-            setNetNav("prompting")
-        }
-    }
-
-    // No means no, for now. Not dismissed, not remembered: back to idle, so the
-    // next press asks again.
-    function declineAddToNetworking() {
-        setNetNav("idle")
-        setNetNavError(null)
     }
 
     async function runPositioning() {
@@ -2769,11 +2588,6 @@ export default function WRNSignalTabs(props: {
         // NOT gone: it moved to the Networking stop on JobContextBar, where it
         // sits beside the other four destinations and is reachable from every
         // tab rather than only from a fresh verdict.
-        //
-        // addCompanyToNetworkBoard survived the move intact and is still the
-        // only caller of /api/network/companies/link-application. "Not now"
-        // did not survive, and was checked before removal: netPromptState
-        // "dismissed" gated nothing but the button it hid.
 
         // ── Location label ───────────────────────────────────────
         // ── Risk rows ────────────────────────────────────────────
@@ -3752,7 +3566,7 @@ export default function WRNSignalTabs(props: {
                     </button>
                     <button
                         style={primaryBtn}
-                        onClick={goToNetworkBoard}
+                        onClick={goToNetworking}
                         type="button"
                     >
                         Proceed to Networking
@@ -4153,72 +3967,6 @@ export default function WRNSignalTabs(props: {
 .wrn-scan-field::placeholder { color: ${L_PLACEHOLDER}; opacity: 1; }
 `}</style>
 
-            {/* ADD-TO-NETWORKING CONFIRMATION. Top level for the same reason
-                the blocked-site modal below it is: it is raised from the
-                context bar, which renders on every tab, so it cannot live
-                inside anything that one tab owns. Putting a modal inside a
-                collapsible card is the exact bug that cost three diagnostic
-                passes last week, and this is the first modal added since.
-
-                "linking" keeps it up rather than swapping to a spinner
-                elsewhere, so the answer stays on screen while it is acted on
-                and the buttons have somewhere to disable to. */}
-            {netNav === "prompting" || netNav === "linking" ? (
-                <div style={scanModalScrim}>
-                    <div style={scanModalCard}>
-                        <div style={scanModalTitle}>
-                            Add {jobCtx.ctxCompany} to Networking?
-                        </div>
-                        <div style={scanModalBody}>
-                            This puts {jobCtx.ctxCompany} on your networking
-                            board and links it to this job, so anyone you add
-                            there shows up against this application.
-                        </div>
-                        {netNavError ? (
-                            <div
-                                style={{
-                                    fontSize: 12.5,
-                                    color: "#FFB4A8",
-                                    fontWeight: 700,
-                                    marginBottom: 12,
-                                }}
-                            >
-                                {netNavError}
-                            </div>
-                        ) : null}
-                        <div style={{ display: "flex", gap: 10 }}>
-                            <button
-                                type="button"
-                                onClick={confirmAddToNetworking}
-                                disabled={netNav === "linking"}
-                                style={{
-                                    ...scanModalPrimaryBtn,
-                                    flex: 1,
-                                    opacity: netNav === "linking" ? 0.6 : 1,
-                                    cursor:
-                                        netNav === "linking"
-                                            ? "default"
-                                            : "pointer",
-                                }}
-                            >
-                                {netNav === "linking" ? "Adding…" : "Yes"}
-                            </button>
-                            <button
-                                type="button"
-                                onClick={declineAddToNetworking}
-                                disabled={netNav === "linking"}
-                                style={{
-                                    ...scanModalSecondaryBtn,
-                                    flex: 1,
-                                }}
-                            >
-                                No
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            ) : null}
-
             {/* THE BLOCKED-SITE MODAL, at the top level of the return and
                 deliberately outside <div style={shell}>. It is the only
                 thing the user gets when a posting cannot be read, so its
@@ -4362,7 +4110,6 @@ export default function WRNSignalTabs(props: {
                         tab={tab}
                         runId={jobfitRunId}
                         applicationId={jobfitApplicationId}
-                        busy={netNav === "checking" || netNav === "linking"}
                         onSelect={(t) => goTo(t)}
                         onJobDetails={() => goToJobDetails(jobfitApplicationId)}
                         onNetworking={goToNetworking}

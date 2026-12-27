@@ -140,6 +140,14 @@ describe("NetworkAtCompany, linked", () => {
     expect(screen.getByDisplayValue("Initech")).toBeTruthy()
   })
 
+  // A job linked by a match ("Globex Corp" to "Globex") must add people to
+  // Globex. Under the job's spelling the pop-up would create a second company.
+  it("uses the board's spelling of the company, not the job's", async () => {
+    render(<NetworkAtCompany applicationId="app-1" companyName="Globex Corp" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
+    fireEvent.click(await screen.findByRole("button", { name: "Add a contact at Globex" }))
+    expect(await screen.findByDisplayValue("Globex")).toBeTruthy()
+  })
+
   it("links straight to the company in Networking", async () => {
     render(<NetworkAtCompany applicationId="app-1" companyName="Globex" jobTitle="Operations Analyst" companyId="co-1" onChanged={() => {}} />)
     const a = await screen.findByTestId("open-in-networking")
