@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 import { T } from "../../../../lib/dashboard-theme"
+import { NotAppliedFlag } from "../../NotAppliedFlag"
 
 export type ContactRequestRow = {
   id: string
@@ -31,6 +32,8 @@ export type ContactRequestRow = {
   contact_id: string | null
   /** The contact this request was notified with. */
   contact_name?: string | null
+  /** The job is Networking only right now: the client has not applied. */
+  not_applied?: boolean
 }
 
 type Fetcher = (url: string, opts?: RequestInit) => Promise<Response>
@@ -93,7 +96,10 @@ function Cells({ r }: { r: ContactRequestRow }) {
       <td style={{ ...td, fontWeight: 700 }}>
         <a href={rowHref(r)} style={{ color: T.INK_LINK, textDecoration: "none" }}>{r.client_name}</a>
       </td>
-      <td style={td}>{r.job_title || "-"}</td>
+      <td style={td}>
+        {r.job_title || "-"}
+        {r.not_applied && <div style={{ marginTop: 4 }}><NotAppliedFlag /></div>}
+      </td>
       <td style={td}>{r.company_name || "-"}</td>
       <td style={{ ...td, whiteSpace: "nowrap" }}>{day(r.requested_at)}</td>
     </>

@@ -188,6 +188,8 @@ export async function GET(req: NextRequest) {
         // All apps created in 30d. transition_timestamp = latest history
         // event's changed_at, fallback to created_at.
         if (a.created_at < since30dIso) continue
+        // Not an application, and the tile that opens this list leaves it out.
+        if (a.application_status === "networking_only") continue
         const latest = appLatestHistory.get(a.id)
         transitionTs = latest?.changed_at || a.created_at
       } else {

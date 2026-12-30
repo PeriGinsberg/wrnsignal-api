@@ -461,7 +461,7 @@ function AppRow({ clientId, app: a }: { clientId: string; app: App }) {
             {a.added_by_role === "supporter" && (
               <span style={{ fontSize: 13, color: S.text.muted }}>Added by {a.added_by_name ?? "a supporter"}</span>
             )}
-            {a.applied_date && <span style={{ fontSize: 13, color: S.text.muted }}>Applied {formatShort(a.applied_date)}</span>}
+            {a.applied_date && a.application_status !== "networking_only" && <span style={{ fontSize: 13, color: S.text.muted }}>Applied {formatShort(a.applied_date)}</span>}
           </div>
           {a.interviews.length > 0 && (
             <div style={{ fontSize: 13.5, color: S.text.secondary, marginTop: 6 }}>

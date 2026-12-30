@@ -11,7 +11,9 @@
 // contact-added links straight to the contact; a signed-out client is brought
 // back to it after sign-in (lib/auth/returnAfterSignIn.ts).
 //
-// New aliases only, so pushing them changes no email production sends today.
+// ONE POSTMARK SERVER FOR STAGING AND PRODUCTION: a push changes the live
+// production template. Any new wording therefore sits behind a flag that
+// production code does not send yet.
 //
 //   POSTMARK_API_KEY=... npx tsx tests/email/sync-contact-request-templates.ts
 //
@@ -69,10 +71,13 @@ const button = (hrefVar: string, label: string) => `
 const REQUEST = {
   alias: "contact-request",
   name: "Contact request (to coach)",
-  subject: "{{subject_prefix}}{{client_name}} asked for a contact at {{company}}",
+  // not_applied is true for a "Networking only, not applying" job. Code that
+  // does not send it gets the original text, word for word.
+  subject: "{{subject_prefix}}{{client_name}} asked for a contact at {{company}}{{#not_applied}} (not applied){{/not_applied}}",
   html: shell(`
           <p style="margin:0 0 6px 0;font-size:11px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:${LABEL};">Contact request</p>
-          <p style="margin:0 0 14px 0;font-size:19px;font-weight:700;">{{client_name}} asked for a contact at {{company}}</p>
+          <p style="margin:0 0 14px 0;font-size:19px;font-weight:700;">{{client_name}} asked for a contact at {{company}}</p>{{#not_applied}}
+          <p style="margin:0 0 14px 0;">{{../client_name}} saw {{../job_title}} at {{../company}} and wants a contact to network with. <strong>They have NOT applied.</strong></p>{{/not_applied}}
 
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;">
             <tr><td width="92" style="padding:3px 0;color:${MUTED};">Client</td><td style="padding:3px 0;">{{client_name}}</td></tr>
@@ -85,7 +90,9 @@ ${button("{{board_url}}", "Open {{client_first_name}}'s Networking board")}
           <p style="margin:0;font-size:13px;color:${MUTED};">Reply to this email to write to {{client_first_name}} directly.</p>`),
   text: `Contact request
 
-{{client_name}} asked for a contact at {{company}}.
+{{client_name}} asked for a contact at {{company}}.{{#not_applied}}
+
+{{../client_name}} saw {{../job_title}} at {{../company}} and wants a contact to network with. They have NOT applied.{{/not_applied}}
 
 Client: {{client_name}}
 Job: {{job_title}}
@@ -97,7 +104,7 @@ Open {{client_first_name}}'s Networking board: {{board_url}}
 
 Reply to this email to write to {{client_first_name}} directly.`,
   layout: null as string | null,
-  variants: [] as Record<string, unknown>[],
+  variants: [{ not_applied: true }, { not_applied: false }] as Record<string, unknown>[],
   model: {
     subject_prefix: "", coach_first_name: "Erin", client_name: "Lily Chen", client_first_name: "Lily",
     job_title: "Operations Analyst", company: "Globex", board_url: "https://example.com/board",
@@ -117,7 +124,7 @@ const ADDED = {
   html: `
 <p style="margin:0 0 16px 0;">Hi {{first_name}},</p>
 
-<p style="margin:0 0 16px 0;">You asked for a contact at {{company}} for your {{job_title}} application. {{coach_name}} added <strong>{{contact_name}}</strong> to your Networking board{{#has_message}}, with a suggested message ready to send{{/has_message}}.</p>
+<p style="margin:0 0 16px 0;">You asked for a contact at {{company}} for {{^not_applied}}your{{/not_applied}}{{#not_applied}}the{{/not_applied}} {{job_title}} {{^not_applied}}application{{/not_applied}}{{#not_applied}}job{{/not_applied}}. {{coach_name}} added <strong>{{contact_name}}</strong> to your Networking board{{#has_message}}, with a suggested message ready to send{{/has_message}}.</p>
 ${button("{{contact_url}}", "Open {{contact_name}}")}
 <p style="margin:0 0 16px 0;">{{#has_message}}Make the message your own{{/has_message}}{{^has_message}}Write a short message{{/has_message}}, send it from your own email or LinkedIn, then click <strong>I sent this</strong> so SIGNAL can flag your follow-ups.</p>
 
@@ -125,7 +132,7 @@ ${button("{{contact_url}}", "Open {{contact_name}}")}
 `.trim(),
   text: `Hi {{first_name}},
 
-You asked for a contact at {{company}} for your {{job_title}} application. {{coach_name}} added {{contact_name}} to your Networking board{{#has_message}}, with a suggested message ready to send{{/has_message}}.
+You asked for a contact at {{company}} for {{^not_applied}}your{{/not_applied}}{{#not_applied}}the{{/not_applied}} {{job_title}} {{^not_applied}}application{{/not_applied}}{{#not_applied}}job{{/not_applied}}. {{coach_name}} added {{contact_name}} to your Networking board{{#has_message}}, with a suggested message ready to send{{/has_message}}.
 
 Open {{contact_name}}: {{contact_url}}
 
@@ -137,7 +144,7 @@ Best,`,
     subject_prefix: "", first_name: "Lily", coach_name: "Erin", job_title: "Operations Analyst",
     company: "Globex", contact_name: "Pat Lee", contact_url: "https://example.com/contact", has_message: true,
   },
-  variants: [{ has_message: false }] as Record<string, unknown>[],
+  variants: [{ has_message: false }, { not_applied: true }] as Record<string, unknown>[],
 }
 
 async function push(t: typeof REQUEST) {

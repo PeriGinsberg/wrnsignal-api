@@ -36,7 +36,7 @@ import { formatShort } from "../../../lib/localDate"
 import { statusLabel, statusMeaning, NEED_LABELS } from "./vocab"
 import { COACH_SOURCED_LABEL, COACH_SOURCED_MEANING } from "../../../lib/coachRecommendations"
 import { needOf, type TrackedApp } from "./applicationOrder"
-import { isHiddenStatus } from "../../_lib/applicationStatuses"
+import { isHiddenStatus, isNetworkingOnly } from "../../_lib/applicationStatuses"
 
 const quietBtn: React.CSSProperties = {
   background: "none", border: "none", padding: 0, cursor: "pointer", fontFamily: "inherit",
@@ -91,7 +91,8 @@ const shortDate = (d: string | null) => formatShort(d) || null
  * place the card says what happened rather than what state it is in.
  */
 function subtitle(a: Application): string {
-  const saved = a.application_status === "saved"
+  // Networking only was never applied to, whatever date an earlier status left.
+  const saved = a.application_status === "saved" || isNetworkingOnly(a.application_status)
   const when = shortDate(saved ? a.created_at : a.applied_date || a.created_at)
   const verb = saved ? "saved" : "applied"
   return [a.company_name, when ? `${verb} ${when}` : null].filter(Boolean).join(" · ")
@@ -305,8 +306,9 @@ export function ApplicationCard({
           // No action means no button, never a disabled one. "waiting" is only
           // true of a live job whose ball is in the company's court. An OFFER
           // is not waiting, it arrived; a closed job is not waiting, it ended.
-          // Both say nothing, which is the third tier working as designed.
-          !closed && a.application_status !== "offer" && (
+          // Both say nothing, which is the third tier working as designed. A
+          // networking only job is not waiting either: nothing was sent.
+          !closed && a.application_status !== "offer" && !isNetworkingOnly(a.application_status) && (
             <span style={{ fontSize: 13.5, color: S.text.dim, fontStyle: "italic" }}>waiting</span>
           )
         )}

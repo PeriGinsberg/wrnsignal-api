@@ -26,6 +26,7 @@ import {
   isValidApplicationStatus,
 } from "../../../../../../../_lib/applicationStatuses"
 import { resolveDelegation } from "@/lib/collab/delegation"
+import { linkIfNetworkingOnly } from "@/lib/network-tracker/networking-only"
 import { getAuthedUser, getProfileId } from "@/lib/collab/identity"
 import { errorStatus } from "@/app/api/_lib/routeError"
 
@@ -160,6 +161,12 @@ export async function PATCH(
       nextStatus,
       coachProfileId,
     )
+
+    const link = await linkIfNetworkingOnly(supabase, {
+      profileId: clientProfileId, applicationId, fromStatus, toStatus: nextStatus,
+      createdBy: { created_by_role: "coach", created_by_id: coachProfileId },
+    })
+    if (link?.state === "linked") updated.company_id = link.company.id
 
     return withCorsJson(req, { ok: true, application: updated })
   } catch (err: any) {

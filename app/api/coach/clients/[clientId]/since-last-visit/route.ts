@@ -22,6 +22,7 @@ import { describeClientStatus } from "@/lib/coachRecommendations"
 import { practiceCoachIds, resolveDelegation } from "@/lib/collab/delegation"
 import { getAuthedUser, getProfileId } from "@/lib/collab/identity"
 import { errorStatus } from "@/app/api/_lib/routeError"
+import { statusText } from "@/app/_lib/applicationStatuses"
 
 
 export const runtime = "nodejs"
@@ -123,7 +124,7 @@ export async function GET(
       const co = ctx?.company_name || "an application"
       items.push({
         kind: "status_change",
-        text: `Moved ${co} → ${(h.to_status as string).replace(/_/g, " ")}`,
+        text: `Moved ${co} → ${statusText(h.to_status as string)}`,
         occurred_at: h.changed_at as string,
       })
     }

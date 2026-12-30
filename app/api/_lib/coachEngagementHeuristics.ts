@@ -203,8 +203,9 @@ export async function runHeuristics(
       .not("signal_score", "is", null)
       .lt("signal_score", 60)
       .lt("created_at", daysAgoIso(5))
-      // Closed and Not Interested jobs are hidden from every next-action queue.
-      .not("application_status", "in", "(rejected,withdrawn,closed,not_interested)"),
+      // Closed and Not Interested jobs are hidden from every next-action queue;
+      // a poor fit does not matter on a job they are not applying to.
+      .not("application_status", "in", "(rejected,withdrawn,closed,not_interested,networking_only)"),
 
     // ...and the coach recs that already answer them.
     supabase

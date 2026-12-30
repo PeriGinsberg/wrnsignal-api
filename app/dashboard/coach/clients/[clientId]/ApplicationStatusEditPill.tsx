@@ -13,14 +13,15 @@ import { SPACE, TYPE } from "../../../../../lib/theme/surfaces"
 import {
   APP_STATUSES,
   APP_STATUS_STYLE,
+  statusText,
   type ApplicationStatus,
 } from "../../../../_lib/applicationStatuses"
 import { useDropdownPlacement } from "../../useDropdownPlacement"
 
-// Estimated dropdown height for placement detection. 6 options × ~28px
-// row + 8px padding = ~176px. Bumped to 200 to leave headroom. See
+// Estimated dropdown height for placement detection. 9 options × ~28px
+// row + 8px padding = ~260px. 280 leaves headroom. See
 // useDropdownPlacement.ts for why a hardcoded estimate is used.
-const DROPDOWN_HEIGHT_ESTIMATE = 200
+const DROPDOWN_HEIGHT_ESTIMATE = 280
 
 type Props = {
   value: string
@@ -122,7 +123,7 @@ export function ApplicationStatusEditPill({
           letterSpacing: 0.2,
         }}
       >
-        {value.replace(/_/g, " ")} ▾
+        {statusText(value)} ▾
       </button>
       {error && (
         <div
@@ -202,7 +203,7 @@ export function ApplicationStatusEditPill({
                     border: `1px solid ${s.color}`,
                   }}
                 />
-                {opt.replace(/_/g, " ")}
+                {statusText(opt)}
                 {isCurrent && (
                   <span style={{ marginLeft: "auto", color: T.MUTED }}>
                     ✓

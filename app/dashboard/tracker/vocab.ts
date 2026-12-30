@@ -40,6 +40,7 @@ export const STATUS_LABELS: Record<string, string> = {
   withdrawn: "Withdrawn",
   closed: "Closed",
   not_interested: "Not interested",
+  networking_only: "Networking only, not applying",
 }
 
 /**
@@ -57,6 +58,7 @@ export const STATUS_MEANING: Record<string, MeaningKey> = {
   withdrawn: "dormant",
   closed: "dormant",
   not_interested: "dormant",
+  networking_only: "sequence",
 }
 
 export function statusLabel(s: string | null | undefined): string {
@@ -71,7 +73,7 @@ export function statusMeaning(s: string | null | undefined): MeaningKey {
 
 /** The filter row, in board order. `withdrawn` is reachable by status edit but
  *  is not a chip: it is rare, and a sixth chip costs more than it returns. */
-export const STATUS_FILTERS = ["saved", "applied", "interviewing", "offer"] as const
+export const STATUS_FILTERS = ["saved", "applied", "interviewing", "offer", "networking_only"] as const
 
 // ── The action a card offers, worded for a student ──────────────────────────
 

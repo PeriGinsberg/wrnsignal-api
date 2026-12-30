@@ -81,7 +81,7 @@ export function AppliedHere({
       {/* Down with the list. At 15px/800 over 13px lines this was the loudest
           thing in a block that is CONTEXT for the message, not the message. */}
       <div style={{ fontSize: 13.5, fontWeight: 700, color: S.text.secondary, lineHeight: "19px" }}>
-        {appliedHeadline(apps.length, companyName)}
+        {appliedHeadline(apps, companyName)}
       </div>
 
       <div style={{ marginTop: 6 }}>

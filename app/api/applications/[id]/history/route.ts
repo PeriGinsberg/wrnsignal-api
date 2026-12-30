@@ -97,6 +97,7 @@ const STATUS_WORDS: Record<string, string> = {
   offer: "Offer",
   rejected: "No offer",
   withdrawn: "Withdrawn",
+  networking_only: "Networking only, not applying",
 }
 const word = (s: string | null | undefined) =>
   s ? STATUS_WORDS[s] ?? s.replace(/_/g, " ") : "-"

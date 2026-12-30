@@ -261,6 +261,29 @@ describe("listForCoach", () => {
   })
 })
 
+describe("Networking only jobs", () => {
+  it("both emails and the coach list say not applied, until the job moves to Applied", async () => {
+    const tables = seed()
+    tables.signal_applications[0].application_status = "networking_only"
+    const db = makeFake(tables)
+    const made = await createContactRequest(db, { clientId: CLIENT, applicationId: "app-1", appUrl: "x" })
+    if (!made.ok) throw new Error("setup")
+    expect(sentToCoach[0].notApplied).toBe(true)
+    expect((await listForCoach(db, COACH))[0].not_applied).toBe(true)
+
+    await notifyContactRequest(db, { requestId: made.value.request.id, clientId: CLIENT, contactId: "ct-1", actorId: COACH, appUrl: "x" })
+    expect(sentToClient[0].notApplied).toBe(true)
+
+    tables.signal_applications[0].application_status = "applied"
+    expect((await listForCoach(db, COACH))[0].not_applied).toBe(false)
+  })
+
+  it("a saved job sends the original email", async () => {
+    await createContactRequest(makeFake(seed()), { clientId: CLIENT, applicationId: "app-1", appUrl: "x" })
+    expect(sentToCoach[0].notApplied).toBe(false)
+  })
+})
+
 describe("closeContactRequest", () => {
   async function opened() {
     const db = makeFake(seed())

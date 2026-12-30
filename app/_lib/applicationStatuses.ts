@@ -8,9 +8,9 @@
 //   - app/api/coach/clients/[clientId]/applications/[applicationId]/status
 //                                                  server validation
 //
-// These eight are the whole of the DB CHECK constraint on
+// These nine are the whole of the DB CHECK constraint on
 // signal_applications.application_status
-// (supabase/migrations/20261115_client_supporters.sql). It used to accept a
+// (supabase/migrations/20261231_networking_only_status.sql). It used to accept a
 // seventh, 'coach_recommended', which nothing ever wrote: recommend-job saves
 // coach jobs as 'saved'. Who added a job is signal_applications.added_by_role.
 
@@ -26,7 +26,23 @@ export const APP_STATUSES = [
   // brings it back; any other status restores it.
   "closed",
   "not_interested",
+  // The client likes the job but is not applying (usually the timing) and
+  // wants a way into the company. Stays on the active list; never counts as an
+  // application (20261231_networking_only_status.sql).
+  "networking_only",
 ] as const
+
+export const NETWORKING_ONLY = "networking_only"
+
+/** On the tracker to network into the company. Not applied to, not counted. */
+export function isNetworkingOnly(s: unknown): boolean {
+  return s === NETWORKING_ONLY
+}
+
+/** The words on the coach-side pills, which show the raw value de-underscored. */
+export function statusText(s: string): string {
+  return isNetworkingOnly(s) ? "networking only, not applying" : s.replace(/_/g, " ")
+}
 
 /** Closed (the posting is gone) and Not Interested: off the active view. */
 export const HIDDEN_STATUSES = ["closed", "not_interested"] as const
@@ -76,4 +92,5 @@ export const APP_STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   withdrawn: { bg: "#E9EEF4", color: "#3D5878" },
   closed: { bg: "#EEF0F3", color: "#4A5568" },
   not_interested: { bg: "#EEF0F3", color: "#4A5568" },
+  networking_only: { bg: "#DCFEFF", color: "#0F6478" },
 }

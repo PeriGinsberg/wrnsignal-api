@@ -21,6 +21,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { logCoachClientEvent } from "@/app/api/_lib/coachClientEvents"
 import { resolveDelegation } from "@/lib/collab/delegation"
+import { isNetworkingOnly } from "@/app/_lib/applicationStatuses"
 import { sendContactAddedToClient, sendContactRequestToCoach } from "@/lib/email/sendContactRequestEmails"
 
 const UNIQUE_VIOLATION = "23505"
@@ -95,7 +96,7 @@ export async function createContactRequest(
 
   const { data: app, error: appErr } = await db
     .from("signal_applications")
-    .select("id, profile_id, job_title, company_name, company_id")
+    .select("id, profile_id, job_title, company_name, company_id, application_status")
     .eq("id", applicationId)
     .maybeSingle()
   if (appErr) return { ok: false, status: 500, error: `Application lookup failed: ${appErr.message}` }
@@ -161,6 +162,7 @@ export async function createContactRequest(
       jobTitle,
       company,
       boardUrl: boardUrl(args.appUrl, args.clientId, app.company_id),
+      notApplied: isNetworkingOnly(app.application_status),
     })
     emailed = r.ok
     if (!r.ok) emailError = r.error
@@ -179,6 +181,8 @@ export type ContactRequestView = ContactRequestRow & {
   contact_name: string | null
   /** Who closed it, when status is closed. */
   closed_by_name: string | null
+  /** The job is Networking only NOW. Read live, so moving it to Applied clears it. */
+  not_applied: boolean
 }
 
 async function decorate(db: SupabaseClient, rows: ContactRequestRow[]): Promise<ContactRequestView[]> {
@@ -189,7 +193,7 @@ async function decorate(db: SupabaseClient, rows: ContactRequestRow[]): Promise<
   const contactIds = [...new Set(rows.map((r) => r.contact_id).filter(Boolean))] as string[]
 
   const [apps, cos, links, contacts] = await Promise.all([
-    db.from("signal_applications").select("id, job_title, company_name").in("id", appIds),
+    db.from("signal_applications").select("id, job_title, company_name, application_status").in("id", appIds),
     coIds.length ? db.from("network_companies").select("id, name").in("id", coIds) : Promise.resolve({ data: [] as any[] }),
     linkIds.length ? db.from("coach_clients").select("id, coach_profile_id").in("id", linkIds) : Promise.resolve({ data: [] as any[] }),
     contactIds.length ? db.from("network_contacts").select("id, first_name, last_name").in("id", contactIds) : Promise.resolve({ data: [] as any[] }),
@@ -217,6 +221,7 @@ async function decorate(db: SupabaseClient, rows: ContactRequestRow[]): Promise<
       coach_name: (r.coach_client_id && coachName.get(coachOfLink.get(r.coach_client_id))) || null,
       contact_name: (r.contact_id && contactName.get(r.contact_id)) || null,
       closed_by_name: (r.closed_by && coachName.get(r.closed_by)) || null,
+      not_applied: isNetworkingOnly(app?.application_status),
     }
   })
 }
@@ -307,7 +312,7 @@ export async function notifyContactRequest(
   if (dErr) return { ok: false, status: 500, error: `Message lookup failed: ${dErr.message}` }
 
   const [{ data: app }, { data: co }, client, coach] = await Promise.all([
-    db.from("signal_applications").select("job_title, company_name").eq("id", req.application_id).maybeSingle(),
+    db.from("signal_applications").select("job_title, company_name, application_status").eq("id", req.application_id).maybeSingle(),
     req.company_id
       ? db.from("network_companies").select("name").eq("id", req.company_id).maybeSingle()
       : Promise.resolve({ data: null as any }),
@@ -339,6 +344,7 @@ export async function notifyContactRequest(
     company,
     contactName,
     hasMessage: !!draft,
+    notApplied: isNetworkingOnly(app?.application_status),
     // Straight to the contact. A signed-out client signs in on that page
     // and is brought back to it (lib/auth/returnAfterSignIn.ts).
     contactUrl: `${args.appUrl}/dashboard/network/contacts/${encodeURIComponent(contactId)}`,

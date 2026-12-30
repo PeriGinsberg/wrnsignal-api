@@ -36,7 +36,8 @@ import { ClientHeaderStrip } from "./dashboard/ClientHeaderStrip"
 import { LanesPanel } from "../../../lanes/LanesPanel"
 import type { LifecycleStatus } from "../../LifecycleStatusPill"
 import { ApplicationStatusEditPill } from "./ApplicationStatusEditPill"
-import { isHiddenStatus } from "../../../../_lib/applicationStatuses"
+import { NETWORKING_ONLY, isHiddenStatus, isNetworkingOnly } from "../../../../_lib/applicationStatuses"
+import { NotAppliedFlag } from "../../../NotAppliedFlag"
 import { hiddenByLine, type HiddenInfo } from "../../../tracker/ApplicationCard"
 import type { ApplicationStatus } from "../../../../_lib/applicationStatuses"
 import { SavingSpinner } from "../../SavingSpinner"
@@ -1582,8 +1583,11 @@ export default function CoachClientPage() {
                                   setClientApps((prev) =>
                                     prev.map((a) => (a.id === recApp.id ? { ...a, application_status: next as ApplicationStatus } : a)),
                                   )
+                                  // The server linked the job's company; show it.
+                                  if (next === NETWORKING_ONLY) void loadAll({ silent: true })
                                 }}
                               />
+                              {isNetworkingOnly(recApp.application_status) && <NotAppliedFlag />}
                             </div>
                           )}
                           {recApp && recOpen && renderAppDetails(recApp)}
@@ -1723,8 +1727,11 @@ export default function CoachClientPage() {
                                 a.id === app.id ? { ...a, application_status: next as ApplicationStatus } : a,
                               ),
                             )
+                            // The server linked the job's company; show it.
+                            if (next === NETWORKING_ONLY) void loadAll({ silent: true })
                           }}
                         />
+                        {isNetworkingOnly(app.application_status) && <NotAppliedFlag />}
                         {app.signal_decision && (
                           <Badge text={app.signal_decision} style={DECISION_STYLE[app.signal_decision] || { bg: T.BORDER_SOFT, color: T.MUTED }} />
                         )}

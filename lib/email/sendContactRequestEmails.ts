@@ -31,6 +31,8 @@ export async function sendContactRequestToCoach(args: {
   jobTitle: string
   company: string
   boardUrl: string
+  /** Networking only: the email says they have NOT applied. */
+  notApplied: boolean
 }): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
   const r = await sendToCoach({
     to: args.to,
@@ -43,6 +45,7 @@ export async function sendContactRequestToCoach(args: {
       job_title: args.jobTitle,
       company: args.company,
       board_url: args.boardUrl,
+      not_applied: args.notApplied,
     },
   })
   return r.ok ? { ok: true, to: r.to } : { ok: false, error: r.error }
@@ -58,6 +61,8 @@ export async function sendContactAddedToClient(args: {
   /** A suggested message is saved on the contact; the email says which. */
   hasMessage: boolean
   contactUrl: string
+  /** Networking only: the email must not call the job an application. */
+  notApplied: boolean
   coachClientId: string | null
   actor: string | null
 }): Promise<{ ok: true; to: string } | { ok: false; error: string }> {
@@ -73,6 +78,7 @@ export async function sendContactAddedToClient(args: {
       contact_name: args.contactName,
       contact_url: args.contactUrl,
       has_message: args.hasMessage,
+      not_applied: args.notApplied,
     },
   })
   return r.ok ? { ok: true, to: r.to } : { ok: false, error: r.error }

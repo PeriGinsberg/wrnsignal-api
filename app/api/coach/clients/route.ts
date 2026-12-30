@@ -171,8 +171,8 @@ export async function GET(req: NextRequest) {
           const apps = appsByClient[clientProfileId] ?? []
 
           if (apps.length > 0) {
-            // Closed and Not Interested jobs are hidden from the active count.
-            stats.total_applications = apps.filter((a: any) => a.application_status !== "closed" && a.application_status !== "not_interested").length
+            // Closed and Not Interested jobs are hidden; Networking only is not an application.
+            stats.total_applications = apps.filter((a: any) => a.application_status !== "closed" && a.application_status !== "not_interested" && a.application_status !== "networking_only").length
             stats.applied_count = apps.filter((a: any) =>
               ["applied", "interviewing", "offer", "rejected", "withdrawn"].includes(a.application_status)
             ).length

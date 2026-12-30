@@ -101,7 +101,7 @@ export type NeedRank = 0 | 1 | 2 | 3 | 4 | 5 | 6
  *   1  applied and gone quiet: follow up
  *   2  interviewing, no date set yet
  *   3  offer
- *   4  saved: apply
+ *   4  saved: apply, and networking only: find someone there
  *   5  applied recently: waiting
  *   6  rejected or withdrawn: closed
  *
@@ -128,7 +128,7 @@ export function needRank(
   if (need === "followup") return 1
   if (a.application_status === "interviewing") return 2
   if (a.application_status === "offer") return 3
-  if (need === "apply") return 4
+  if (need === "apply" || a.application_status === "networking_only") return 4
   return 5
 }
 

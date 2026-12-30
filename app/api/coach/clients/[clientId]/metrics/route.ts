@@ -117,7 +117,8 @@ export async function GET(
       created_at: string
     }>
 
-    const totalJobs = appList.length
+    // Networking only jobs were never applied to, so they are not performance.
+    const totalJobs = appList.filter((a) => a.application_status !== "networking_only").length
 
     const appIds = appList.map((a) => a.id)
     let historyRows: Array<{ application_id: string; to_status: string; changed_at: string }> = []

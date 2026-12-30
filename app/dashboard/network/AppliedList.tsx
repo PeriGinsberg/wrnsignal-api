@@ -18,6 +18,8 @@
 import { LIGHT as S, status as statusStyle } from "../../../lib/theme/surfaces"
 import { statusLabel, statusMeaning } from "../tracker/vocab"
 import { formatShort } from "../../../lib/localDate"
+import { isNetworkingOnly } from "../../_lib/applicationStatuses"
+import { NotAppliedFlag } from "../NotAppliedFlag"
 
 /** Exactly the columns GET /api/applications?company_id= returns. */
 export type ScopedApp = {
@@ -39,7 +41,8 @@ export function AppliedList({ applications }: { applications: ScopedApp[] }) {
         // applied_date is the honest date and is null until they actually
         // applied. created_at is when our row appeared, which is a fact about
         // us rather than about them, so it is never shown here.
-        const when = a.applied_date ? formatShort(a.applied_date) : null
+        const notApplied = isNetworkingOnly(a.application_status)
+        const when = a.applied_date && !notApplied ? formatShort(a.applied_date) : null
         return (
           <div key={a.id} style={line}>
             {/* A LINK THAT LOOKS LIKE ONE. It was 14.5px bold with no underline,
@@ -60,6 +63,7 @@ export function AppliedList({ applications }: { applications: ScopedApp[] }) {
               {statusLabel(a.application_status)}
             </span>
             {when && <span style={meta}>{when}</span>}
+            {notApplied && <NotAppliedFlag />}
           </div>
         )
       })}
@@ -81,8 +85,13 @@ const meta: React.CSSProperties = {
   fontSize: 12.5, color: S.text.muted, whiteSpace: "nowrap",
 }
 
-/** "a job" reads better than "1 jobs", and the count is the point of the line. */
-export function appliedHeadline(count: number, companyName: string): string {
+/**
+ * "a job" reads better than "1 jobs", and the count is the point of the line.
+ * Networking only jobs are never counted as applied to.
+ */
+export function appliedHeadline(applications: Pick<ScopedApp, "application_status">[], companyName: string): string {
+  const count = applications.filter((a) => !isNetworkingOnly(a.application_status)).length
+  if (count === 0) return `You haven't applied at ${companyName}. You're networking only.`
   return count === 1
     ? `You've applied to a job at ${companyName}.`
     : `You've applied to ${count} jobs at ${companyName}.`

@@ -25,6 +25,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { LIGHT as S, action as actionStyle } from "../../../../../lib/theme/surfaces"
 import { authFetch, subjectId } from "../../authFetch"
 import { ACTION_TYPE_OPTIONS } from "../../vocab"
+import { isNetworkingOnly, statusText } from "../../../../_lib/applicationStatuses"
+import { NotAppliedFlag } from "../../../NotAppliedFlag"
 import {
   defaultKindFor, prefillFrom, resolveLibraryMessage,
   type LibraryMessage, type MatchedOn, type Prefill, type ResolvedMessage, type SegmentDefault,
@@ -267,6 +269,8 @@ export function MessageComposer({
     }
   }, [copyText])
 
+  const notApplied = (apps ?? []).filter((a) => isNetworkingOnly(a.application_status))
+
   const appNote = useMemo(() => {
     if (!companyId) return `${firstName} has no company on your board, so there is no application to link.`
     if (apps === null) return "Looking for applications…"
@@ -339,6 +343,16 @@ export function MessageComposer({
         />
       )}
 
+      {notApplied.length > 0 && (
+        <div style={{ ...note, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }} data-testid="composer-not-applied">
+          <NotAppliedFlag />
+          <span>
+            Networking only for {notApplied.map((a) => a.job_title || "a job").join(", ")}
+            {companyName ? ` at ${companyName}` : ""}. The message shouldn&apos;t say there&apos;s an application.
+          </span>
+        </div>
+      )}
+
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
@@ -360,7 +374,7 @@ export function MessageComposer({
           <option value="">Not about a specific job</option>
           {(apps ?? []).map((a) => (
             <option key={a.id} value={a.id}>
-              {[a.job_title, a.application_status].filter(Boolean).join(" · ")}
+              {[a.job_title, a.application_status && statusText(a.application_status)].filter(Boolean).join(" · ")}
             </option>
           ))}
         </select>

@@ -21,7 +21,7 @@ import { T, card, eyebrow } from "../../../../lib/dashboard-theme"
 import { BackToDashboard } from "../BackToDashboard"
 import { LoadingShell } from "../LoadingShell"
 import { onCoachRowEnter, onCoachRowLeave, COACH_ROW_DEFAULT_BG, COACH_ROW_TRANSITION } from "../coachRowHover"
-import { APP_STATUS_STYLE } from "../../../_lib/applicationStatuses"
+import { APP_STATUS_STYLE, statusText } from "../../../_lib/applicationStatuses"
 
 type StatusFilter = "all" | "interviewing" | "offer"
 const STATUS_LABELS: Record<StatusFilter, string> = {
@@ -243,7 +243,7 @@ export default function ApplicationsRecentPage() {
                     background: ss.bg, color: ss.color,
                     fontSize: 10, fontWeight: 900, padding: "3px 10px", borderRadius: 999,
                     whiteSpace: "nowrap", justifySelf: "start",
-                  }}>{row.application_status}</span>
+                  }}>{statusText(row.application_status)}</span>
                   <span style={{ fontSize: 12, color: T.DIM, textAlign: "right" }}>
                     {relativeDate(row.transition_timestamp)}
                   </span>

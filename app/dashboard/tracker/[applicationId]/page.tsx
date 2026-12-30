@@ -54,7 +54,8 @@ import {
   INTERVIEW_STAGES, INTERVIEW_STATUSES, INTERVIEW_FORMATS,
 } from "../vocab"
 import { needOf, daysSinceApplied, FOLLOW_UP_AFTER_DAYS } from "../applicationOrder"
-import { APP_STATUSES } from "../../../_lib/applicationStatuses"
+import { APP_STATUSES, NETWORKING_ONLY, isNetworkingOnly } from "../../../_lib/applicationStatuses"
+import { NotAppliedFlag } from "../../NotAppliedFlag"
 
 type App = {
   id: string
@@ -195,6 +196,10 @@ export default function ApplicationDetailPage({
     if (!res.ok) {
       setErr("That change didn't save.")
       void load()
+    } else if (body.application_status === NETWORKING_ONLY) {
+      // The server linked the job's company; read it so the Networking section
+      // below shows Request a contact.
+      void load()
     }
   }
 
@@ -216,6 +221,7 @@ export default function ApplicationDetailPage({
   const need = needOf(app, nextInterview?.interview_date ?? null)
   const quietDays = daysSinceApplied(app)
   const annotations = app.coach_annotations ?? []
+  const networkingOnly = isNetworkingOnly(app.application_status)
 
   return (
     <main style={{ maxWidth: 1080 }}>
@@ -254,13 +260,14 @@ export default function ApplicationDetailPage({
             {app.job_title}
           </h1>
           <p style={{ color: S.text.muted, fontSize: 15, margin: "4px 0 0" }}>
-            {[app.company_name, app.location, app.applied_date ? `applied ${shortDate(app.applied_date)}` : null]
+            {[app.company_name, app.location, app.applied_date && !networkingOnly ? `applied ${shortDate(app.applied_date)}` : null]
               .filter(Boolean).join(" · ")}
           </p>
         </div>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
           <span style={st.dot} />
           <span style={{ ...st.text, fontSize: 16 }}>{statusLabel(app.application_status)}</span>
+          {networkingOnly && <NotAppliedFlag />}
         </span>
       </header>
 
@@ -324,6 +331,17 @@ export default function ApplicationDetailPage({
           title="You saved this one but haven't applied."
           body="Nothing happens until it goes out. If it's still a yes, send it."
           cta={app.job_url ? { label: "Open the posting →", href: app.job_url } : null}
+          secondary={{ label: "Mark as applied", onClick: () => patch({ application_status: "applied", applied_date: new Date().toISOString().slice(0, 10) }) }}
+        />
+      )}
+
+      {need !== "prep" && networkingOnly && (
+        <ActionStrip
+          title="You're networking here, not applying."
+          body={app.company_id
+            ? `Find someone at ${app.company_name} below: add a contact yourself, or request one from your coach.`
+            : `${app.company_name} isn't linked to your Networking board yet. Open it in Networking to link it, then add a contact or request one from your coach.`}
+          cta={app.company_id ? null : { label: "Open in Networking →", href: `/dashboard/network/job/${encodeURIComponent(app.id)}`, sameTab: true }}
           secondary={{ label: "Mark as applied", onClick: () => patch({ application_status: "applied", applied_date: new Date().toISOString().slice(0, 10) }) }}
         />
       )}
@@ -559,7 +577,7 @@ function ActionStrip({
 }: {
   title: string
   body: string
-  cta: { label: string; href: string } | null
+  cta: { label: string; href: string; sameTab?: boolean } | null
   secondary: { label: string; onClick: () => void } | null
 }) {
   return (
@@ -576,7 +594,7 @@ function ActionStrip({
         <div style={{ display: "flex", alignItems: "center", gap: 14, marginTop: 16, flexWrap: "wrap" }}>
           {cta && (
             <a
-              href={cta.href} target="_blank" rel="noopener noreferrer"
+              href={cta.href} {...(cta.sameTab ? {} : { target: "_blank", rel: "noopener noreferrer" })}
               style={{ ...actionStyle(S, "primary"), textDecoration: "none", borderRadius: 10, padding: "10px 18px", fontSize: 14 }}
             >
               {cta.label}

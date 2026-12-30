@@ -356,7 +356,7 @@ export function CompanyCard({
               style={{ paddingLeft: 14, borderLeft: `3px solid ${S.meaning.replied.accent}` }}
             >
               <div style={{ fontSize: 14.5, fontWeight: 800, color: S.text.primary, lineHeight: "21px" }}>
-                {appliedHeadline(apps.length, co.name)}
+                {appliedHeadline(apps, co.name)}
               </div>
               <div style={{ marginTop: 8 }}>
                 <AppliedList applications={apps} />

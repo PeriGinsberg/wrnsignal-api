@@ -3,6 +3,7 @@ import { type NextRequest } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { corsOptionsResponse, withCorsJson } from "../../_lib/cors"
 import { logStatusChange } from "../../_lib/applicationStatusHistory"
+import { linkIfNetworkingOnly } from "@/lib/network-tracker/networking-only"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -138,6 +139,13 @@ export async function PUT(
       updated.application_status,
       profileId
     )
+
+    const link = await linkIfNetworkingOnly(supabase, {
+      profileId, applicationId: appId,
+      fromStatus: existing.application_status, toStatus: updated.application_status,
+      createdBy: { created_by_role: "client", created_by_id: profileId },
+    })
+    if (link?.state === "linked") updated.company_id = link.company.id
 
     return withCorsJson(req, { ok: true, application: updated })
   } catch (err: any) {
