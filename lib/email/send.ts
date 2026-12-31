@@ -287,18 +287,22 @@ export async function sendToCoach(args: {
   model: Record<string, unknown>
   /** So a reply reaches the person the email is about, e.g. the client. */
   replyTo?: string | null
+  /** A copy. Outside production it is named in the subject, not mailed. */
+  cc?: string | null
 }): Promise<SendResult> {
   const intended = String(args.to || "").trim()
   if (!intended) return { ok: false, error: "No email address for this coach." }
+  const cc = String(args.cc ?? "").trim()
 
   const production = isProduction()
   const to = production ? intended : NON_PROD_REDIRECT
-  const subjectPrefix = production ? "" : `[${environmentLabel()} -> ${intended}] `
+  const subjectPrefix = production ? "" : `[${environmentLabel()} -> ${intended}${cc ? `, cc ${cc}` : ""}] `
 
   try {
     const res = await getPostmarkClient().sendEmailWithTemplate({
       From: FROM_EMAIL,
       To: to,
+      ...(production && cc ? { Cc: cc } : {}),
       TemplateAlias: args.templateAlias,
       ...(args.replyTo ? { ReplyTo: args.replyTo } : {}),
       MessageStream: INTERNAL_STREAM,

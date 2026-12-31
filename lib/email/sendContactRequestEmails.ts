@@ -4,7 +4,8 @@
 //
 //   contact-request   to the client's LEAD coach when the client asks.
 //                     Coach-facing: internal stream, no signature, Reply-To
-//                     the client so a reply reaches them.
+//                     the client so a reply reaches them. Copied to
+//                     CONTACT_REQUEST_CC_EMAIL.
 //   contact-added     to the client when a coach presses Notify client.
 //                     Client-facing: signal-client layout, so the signature,
 //                     the coach's blind copy and the Communications log all
@@ -12,6 +13,7 @@
 //
 // Both templates are pushed by tests/email/sync-contact-request-templates.ts.
 
+import { resolveCc } from "./cc"
 import { sendToClient, sendToCoach } from "./send"
 
 export const CONTACT_REQUEST_TEMPLATE = "contact-request"
@@ -21,6 +23,18 @@ export function firstNameOf(name: string | null | undefined, fallback: string): 
   const cleaned = String(name ?? "").replace(/^\s*coach\s*:\s*/i, "").trim()
   const given = cleaned.includes(",") ? cleaned.slice(cleaned.indexOf(",") + 1) : cleaned
   return given.trim().split(/\s+/)[0] || fallback
+}
+
+/**
+ * Who is copied on every contact request: CONTACT_REQUEST_CC_EMAIL, one address
+ * or several, comma-separated. Unset means nobody. A mistyped setting is
+ * skipped with a warning, so it can never stop the request reaching the coach.
+ */
+function contactRequestCc(to: string): string | null {
+  const r = resolveCc({ ccParent: false, cc: process.env.CONTACT_REQUEST_CC_EMAIL ?? "", parentEmail: null, to })
+  if (r.ok) return r.cc
+  console.warn("[contact-requests] CONTACT_REQUEST_CC_EMAIL ignored:", r.error)
+  return null
 }
 
 export async function sendContactRequestToCoach(args: {
@@ -38,6 +52,7 @@ export async function sendContactRequestToCoach(args: {
     to: args.to,
     templateAlias: CONTACT_REQUEST_TEMPLATE,
     replyTo: args.clientEmail,
+    cc: contactRequestCc(args.to),
     model: {
       coach_first_name: firstNameOf(args.coachName, "there"),
       client_name: args.clientName,
